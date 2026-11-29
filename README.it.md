@@ -335,7 +335,7 @@ if (r.ok) {
 - La richiesta parte dal backend dell'app, quindi non valgono le regole CORS del sito.
   Delle intestazioni della risposta tornano solo `content-type`, `etag`, `last-modified` e
   `cache-control`; il corpo arriva come testo, fino a 5 MB. Tempo massimo: 25 secondi.
-- `fetch()` del browser funziona solo per i file che l'app serve alle skill. Immagini (`<img>`) e
+- `fetch()` del browser funziona solo per i file della skill stessa e per l'SDK. Immagini (`<img>`) e
   media si possono caricare dagli host in `net.allow`.
 
 ### Aprire un link
@@ -399,7 +399,7 @@ Una skill è codice scaricato da Internet, quindi l'app non si fida:
   cookie, e non può aprire finestre né far cambiare pagina all'app.
 - **Non può collegarsi a nulla da sé, tranne per caricare immagini e media dagli host in
   `net.allow`.** I suoi file arrivano con una Content-Security-Policy costruita dal
-  manifest: script, stili, caratteri e worker solo dai file che l'app serve alle skill
+  manifest: script, stili, caratteri e worker solo dalla cartella della skill e dall'SDK
   (sono ammessi gli script in linea e WebAssembly), immagini e media anche dagli host in
   `net.allow`, nessun'altra connessione, nessun riquadro, nessun plugin, nessun invio di
   moduli. Ogni altra richiesta di rete passa da `personal.net.fetch`, che il backend
