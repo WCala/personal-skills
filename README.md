@@ -1,62 +1,474 @@
-# Skill di WCala
+# WCala's skills
 
-Il catalogo di skill per Personal.
-L'app lo usa già come repository predefinito. Se lo hai tolto, riaggiungilo dalle Impostazioni:
-`WCala/personal-skills`.
+**English** · [Italiano](README.it.md)
 
-## Le skill
+The skill catalog for [Personal](https://github.com/WCala/personal-app), an app that hosts
+small programs (skills) downloaded from GitHub repositories and opened inside the app. The
+app already uses this catalog as its default repository. If you removed it, add it again in
+the app's Settings: `WCala/personal-skills`.
 
-| Skill | Cosa fa | Permessi |
+This file is also the guide for anyone who wants to write a skill or publish a catalog.
+
+## The skills in this catalog
+
+| Skill | What it does | Permissions |
 | --- | --- | --- |
-| [Blocco note](skills/blocco-note) | Appunti veloci, salvati nell'app. | Nessuno |
-| [Lista desideri](skills/lista-desideri) | I giochi che vuoi comprare, con la chiave più conveniente su Allkeyshop che si attiva nel tuo paese. Impostazioni: siti da evitare, soglia per il negozio ufficiale. | Rete: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
+| [Blocco note](skills/blocco-note) | Quick notes, saved in the app. | None |
+| [Lista desideri](skills/lista-desideri) | The games you want to buy, with the cheapest key on Allkeyshop that activates in your country. Settings: sites to avoid, threshold for the official store. | Network: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
 
-## Com'è organizzato
+The skills' interface and their README files (which the app shows as the description) are
+in Italian.
+
+## How a catalog repository is organized
+
+Any repository laid out like this one can be a catalog:
 
 ```
-catalog.json        nome del catalogo e di chi lo cura
-index.json          l'elenco che l'app legge (generato, non modificarlo a mano)
-skills/<id>/        una cartella per skill: manifest.json, README.md, icona, pagina
-scripts/            lo script che genera index.json
+catalog.json            name of the catalog and who maintains it (optional)
+index.json              the list the app reads (generated: do not edit it by hand)
+skills/<id>/            one folder per skill: manifest.json, README.md, icon, page
+scripts/build-index.mjs the script that generates index.json
+.gitattributes          * -text: files reach the app byte for byte
 ```
 
-## Aggiungere una skill
+- **`catalog.json`**: `{ "name": "…", "maintainer": "…" }`, each up to 80 characters. The
+  app shows them next to the skills.
+- **`index.json`**: for every skill, its manifest plus the list of its files with size and
+  sha256. The app reads it first, and after each download it checks every file against
+  it: a file that does not match cancels the installation, and the previous version stays.
+  Generate it with `node scripts/build-index.mjs`; `node scripts/build-index.mjs --check`
+  only checks, and exits with an error if it needs regenerating. The script reads the
+  folder, not the commit, and skips file names that start with a dot.
+- **`.gitattributes`**: `* -text` stops git from changing line endings. The hashes are
+  computed on the exact bytes, so a converted file would no longer match.
+- **Adding the catalog to the app**: in Settings, field «Repository delle skill», type
+  `owner/repo` (or `owner/repo@branch` for a branch other than `main`) and press
+  «Aggiungi». The app reads `index.json` and the files from `raw.githubusercontent.com`.
+  The same field also accepts an https address of the catalog's root folder, or the
+  absolute path of a folder on the computer. The app adds up the skills of all the
+  catalogs in the list; if two publish a skill with the same id, the one listed first wins,
+  but a skill already in use stays tied to the catalog it came from.
+  Add only catalogs whose maintainers you trust: they decide which skills you are offered.
 
-1. Crea `skills/<id>/` con `manifest.json`, `README.md`, l'icona e la pagina: la via più
-   semplice è partire da una copia di `skills/blocco-note/`. L'id è in minuscolo, con cifre
-   e trattini, e deve coincidere con `id` nel manifest.
-2. Scrivi la skill con l'SDK che l'app le offre (`window.personal`). `skills/blocco-note` è
-   l'esempio minimo, con il solo archivio; `skills/lista-desideri` usa anche la rete, il
-   paese e le impostazioni.
-3. Aggiungi una riga alla tabella qui sopra.
-4. Rigenera l'elenco con `node scripts/build-index.mjs` e metti `index.json` nello stesso
-   commit. L'app legge da lì versione, manifest e impronte dei file: se non lo rigeneri non
-   vede la novità e rifiuta i file modificati.
-5. Controlla con `git status --short --ignored skills/` che nella cartella non ci siano
-   file fuori dal commit: lo script legge la cartella, e un file che non arriva su GitHub
-   blocca l'installazione della skill.
-6. Apri una pull request. Dopo il merge su `main` l'app vede la skill entro qualche minuto.
+## Creating a skill
 
-Il catalogo non usa i workflow di GitHub: `node scripts/build-index.mjs --check` si lancia
-a mano (serve Node 22 o successivo) prima di ogni commit e di nuovo dopo un merge, prima
-di spingere `main`. Se due rami hanno rigenerato `index.json`, dopo il merge va
-rigenerato ancora, non scelto tra le due versioni.
+A skill is a folder with a web page inside. The app shows it in an isolated frame and
+offers it a few functions through `window.personal`.
 
-## Aggiornare una skill
+```
+skills/my-skill/
+  manifest.json     who it is and what it asks for
+  README.md         the description shown in the app (up to 512 KB)
+  icon.svg          the icon: svg, png, webp or jpg, up to 96 KB
+  index.html        the page
+  …                 any other files it needs
+```
 
-Modifica i file, **aumenta `version`** nel manifest (è così che l'app propone
-l'aggiornamento) e rigenera `index.json` come sopra.
+File names: letters, digits, `-`, `_` and `.`, with `/` between folders; no part may start
+with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB per file,
+60 MB in total.
 
-## Regole del catalogo
+### manifest.json
 
-- Una skill chiede solo i permessi che usa, e nel README spiega perché.
-- Con il permesso `net`, in `net.allow` vanno solo gli host davvero necessari.
-- Ogni file può pesare al massimo 20 MB, una skill 60 MB.
-- `index.json` contiene l'impronta sha256 di ogni file: l'app rifiuta i file che non coincidono.
+```json
+{
+  "id": "my-skill",
+  "name": "My skill",
+  "version": "1.0.0",
+  "description": "One line that says what it is for.",
+  "author": "Your name",
+  "kind": "skill",
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "permissions": ["net"],
+  "net": { "allow": ["api.example.com", "*.example.com"] },
+  "platforms": ["windows", "linux", "android"],
+  "settings": [
+    { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 }
+  ]
+}
+```
 
-## Licenza
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Same as the folder name. Lowercase letters, digits and hyphens, 2–48 characters; starts with a letter, does not end with a hyphen. |
+| `name` | yes | Up to 60 bytes, with no line breaks, control characters or hidden characters (for example those that reverse the writing direction). |
+| `version` | yes | 1–32 characters: letters, digits, `.`, `-`, `+`. Change it at every release: that is how the app offers the update. |
+| `description` | no | Up to 300 bytes. |
+| `author` | no | Who created the skill, up to 80 characters. If missing, the app shows who maintains the catalog. |
+| `kind` | no | `skill` (default) or `connector`. Connectors are not active yet. |
+| `entry` | no | The page to open, an `.html` file inside the skill. Default `index.html`. |
+| `icon` | no | Path of the icon inside the skill: `.svg`, `.png`, `.webp`, `.jpg` or `.jpeg`, up to 96 KB. |
+| `permissions` | no | `net` (network). `notifications` is accepted but not active yet. The private storage needs no permission. |
+| `net.allow` | with `net` | The reachable hosts, as lowercase names with at least one dot (no IP addresses). `*.example.com` matches the subdomains, not `example.com`. Not allowed without the `net` permission. |
+| `platforms` | no | Empty or missing = all. Values: `windows`, `linux`, `macos`, `android`. The app does not install a skill on a platform it does not list. |
+| `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
+| `requires` | no | Connectors only: the skills whose data they read. |
+| `settings` | no | The settings the app shows for the skill: see «Settings» below. |
+
+The app checks every manifest. An invalid one does not appear in the catalog: at the bottom
+of the list of skills the app says which skills it ignored, and why.
+
+### The page
+
+The page loads the SDK from the app, at a fixed path: do not copy it into the skill.
+
+```html
+<script src="/__sdk__/sdk.js"></script>
+```
+
+A complete minimal skill, with storage only. `skills/my-notes/manifest.json`:
+
+```json
+{
+  "id": "my-notes",
+  "name": "My notes",
+  "version": "1.0.0",
+  "description": "Quick notes, saved in the app.",
+  "author": "Your name"
+}
+```
+
+`skills/my-notes/index.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My notes</title>
+  </head>
+  <body>
+    <form id="add">
+      <input id="text" required maxlength="500" />
+      <button>Add</button>
+    </form>
+    <ul id="list"></ul>
+    <script src="/__sdk__/sdk.js"></script>
+    <script>
+      (async () => {
+        await personal.ready();
+        const notes = personal.storage.collection("notes");
+        const list = document.getElementById("list");
+        const text = document.getElementById("text");
+
+        async function draw() {
+          const docs = await notes.list();
+          list.replaceChildren(...docs.map(({ data }) => {
+            const li = document.createElement("li");
+            li.textContent = typeof data.text === "string" ? data.text : "";
+            return li;
+          }));
+        }
+
+        document.getElementById("add").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          await notes.add({ text: text.value });
+          text.value = "";
+        });
+
+        notes.onChange(draw); // also when data arrives from a backup or another device
+        draw();
+      })();
+    </script>
+  </body>
+</html>
+```
+
+Then `node scripts/build-index.mjs`, and the skill is in the catalog. The script checks only
+part of the manifest: if the app rejects it, the reason is at the bottom of the list of
+skills. A `README.md` and an icon are optional, but the app shows them in the skill's card.
+
+## Tools you need
+
+- **To write a skill**: nothing but a text editor. No library, no build step: HTML,
+  JavaScript and CSS as the browser reads them.
+- **To generate `index.json`**: Node 22 or later, for `scripts/build-index.mjs`.
+- **To try it in the app**: the development version of
+  [personal-app](https://github.com/WCala/personal-app), which needs Node 22+, Rust and the
+  [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system. Then, in
+  `personal-app`: `npm ci`, and
+  `PERSONAL_REGISTRY="<catalog folder>" npm run tauri dev` (see «Trying a skill» below).
+
+## Working with the app: `window.personal`
+
+Every request to the app returns a promise. When the app refuses, the promise is rejected with an `Error`
+whose message says why. The app's messages are in Italian; the main ones are quoted below.
+
+### Ready and limits
+
+```js
+const ctx = await personal.ready();
+// { sdk, skill: { id, name, version }, theme: { accent, accentInk }, platform, locale, maxInFlight }
+```
+
+Call it once at startup; later calls return the same answer, also available as
+`personal.context`. `platform` is the app's system (`linux`, `windows`, `android`…),
+`locale` the language of the device.
+
+A skill can have **at most 128 requests in progress** (`maxInFlight`) towards the app:
+storage, network, settings, country, links (an `openExternal` holds its place while the
+user decides). Beyond that, a request fails at once with «Troppe richieste in
+corso (al massimo 128): aspetta le risposte prima di mandarne altre» (too many requests in
+progress). Do not retry in a loop: wait for the answers (`await`) or write in batches. A
+request holds its place until the app answers, even if the page reloads in the meantime.
+
+### Storage
+
+JSON documents grouped in named collections. Each skill sees only its own. No permission
+needed.
+
+```js
+const expenses = personal.storage.collection("expenses");
+
+const doc = await expenses.add({ amount: -12.5, bank: "Example" }); // generated id, ordered in time
+await expenses.put("preferences", { currency: "EUR" });           // id chosen by you
+const one = await expenses.get(doc.id);       // { id, data, updated } or null
+const all = await expenses.list();            // [{ id, data, updated }] in id order
+const some = await expenses.list({ prefix: "2026-11", limit: 100 });
+await expenses.delete(doc.id);                // true if it existed
+
+const stop = expenses.onChange(({ collection, id }) => redraw()); // id may be null: see below
+```
+
+- Collection names (up to 64 characters), ids and prefixes (up to 128): letters, digits,
+  `-`, `_`, `.`, `:`. A document can weigh at most 256 KB as JSON («Documento troppo
+  grande (max 256 KB)»). `list()` returns at most 5000 documents.
+- `add()` makes ids that sort by creation time, so `list()` returns documents in the order
+  they were created.
+- **One document per item** (an expense, a note), not one document holding the whole list:
+  when two devices change the same document, the last change wins, for the whole document.
+- Collections whose name starts with `_` belong to the app: a skill can read them but not
+  write them («le raccolte che iniziano con «_» sono riservate all'app»). For the settings,
+  use `personal.settings`.
+- **`onChange` can arrive without `id`.** Usually `id` is the changed document. When many
+  change together (the user imports a backup, data arrives from another device) the app
+  sends **one notice per collection, with `id: null`**. Everyday writes are grouped too:
+  notices for a collection leave 16 ms after the first change and at most 20 per second; if
+  more documents changed in that time, there is one notice without `id`. The last change
+  always gets its notice. The rule that always works: at every `onChange`, **read the
+  collection again** with `list()` and redraw. Do not count notices: one may mean thousands
+  of documents. `onChange` returns a function that stops the notices.
+- Redraw from `onChange`, not after each of your own writes: it also fires for changes that
+  did not come from the page.
+- `localStorage`, `IndexedDB` and cookies are not available in the frame: use the storage.
+- The user can export the skill's data to a file and import it back, from the app's menu
+  («Altre azioni»): all the collections, settings included. The app does it; there is no
+  SDK function. What you read may therefore come from a file written elsewhere or by
+  another version of the skill: **check the data before using it** (an address before a
+  request, a number before a calculation), as you would with a network response.
+
+### Settings
+
+Declared in the manifest, field `settings`. The app shows them in its Settings, in a
+section with the skill's icon and name, draws them with its own components and keeps their
+values: the skill's code does not run there.
+
+```json
+"settings": [
+  { "id": "alerts", "type": "boolean", "label": "Show alerts", "default": true },
+  { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 },
+  { "id": "greeting", "type": "text", "label": "Greeting", "default": "Hello" },
+  { "id": "order", "type": "choice", "label": "Order", "default": "price",
+    "options": [{ "value": "price", "label": "By price" }, { "value": "date", "label": "By date" }] },
+  { "id": "avoided-sites", "type": "list", "label": "Sites to avoid", "default": [] }
+]
+```
+
+| Field | Notes |
+| --- | --- |
+| `id` | Like a skill id: lowercase letters, digits and hyphens, 2–48 characters. Different for each entry. |
+| `type` | `boolean`, `number`, `text` (up to 200 characters), `choice`, `list` (up to 200 non-empty texts, each up to 200 characters). Texts cannot contain line breaks, other control characters or hidden characters. |
+| `label` | The name shown to the user, 1–60 characters, same rules as texts. Shown as text, never as HTML. |
+| `default` | Required, and must be a valid value for the entry. All defaults together: at most 16 KB. |
+| `min`, `max` | `number` only, optional. |
+| `options` | `choice` only, required: 2 to 30 choices `{ value, label }`, each up to 60 characters. `value` is what is saved. |
+
+At most 20 entries. A manifest with a wrong declaration is rejected.
+
+```js
+const values = await personal.settings.get();   // { alerts: true, threshold: 5.99, … }
+await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMPLE"]);
+```
+
+- `get()` returns every declared entry; an entry never changed has its `default`, even
+  when a new version of the skill changes it: the app saves only the values the user (or
+  the skill) chose.
+- `set(id, value)` changes one entry and returns all the values. For a `list`, write the
+  whole list. The app rejects an undeclared entry («La skill non ha dichiarato
+  l'impostazione …») and a value of the wrong type or out of bounds («Impostazione …: …»).
+- In the app's Settings the user can change every entry; of a `list` they see the items
+  and can remove them, but not add them: the skill adds them.
+- The app warns the user that the skill defined these entries and reads what they write:
+  never use them to ask for passwords or other secrets.
+- The values live in the skill's storage, in the reserved collection `_impostazioni`, as a
+  single document (256 KB at most): they are in the backup, they are deleted with the
+  skill's data, and between devices the last change wins for all the entries together.
+
+### Network
+
+Needs the `net` permission and the hosts in `net.allow`.
+
+```js
+const r = await personal.net.fetch("https://api.example.com/v1/prices?game=x", {
+  method: "GET",
+  headers: { accept: "application/json" },
+});
+if (r.ok) {
+  const data = await r.json(); // or await r.text()
+}
+// r = { status, ok, url, headers, text(), json() }
+```
+
+- Only https, standard port, no credentials in the address, only hosts in `net.allow`;
+  redirects are followed (at most 5) and must respect the same rules. Otherwise the promise
+  is rejected (for example «l'host «…» non è tra quelli dichiarati dalla skill»: the host is
+  not among the declared ones).
+- Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` is a string. The app
+  drops the headers `host`, `cookie`, `content-length`, `connection`, `proxy-*` and
+  `sec-*`.
+- The request leaves from the app's backend, so the site's CORS rules do not apply. Of the
+  response headers only `content-type`, `etag`, `last-modified` and `cache-control` come
+  back; the body arrives as text, up to 5 MB. Timeout: 25 seconds.
+- The browser's `fetch()` works only for the files the app serves to skills. Images (`<img>`) and media
+  can load from the hosts in `net.allow`.
+
+### Opening a link
+
+The frame cannot open pages by itself (`<a target="_blank">` and `window.open` do not
+work). To send the user to a page:
+
+```js
+await personal.app.openExternal("https://www.example.com/product/42");
+```
+
+- Needs the `net` permission, with the same rules as `net.fetch`: only https, only the
+  hosts in `net.allow`.
+- **The app asks the user for confirmation every time**, showing the full address. The
+  promise resolves when the link has been opened and is rejected if the user cancels
+  («Apertura annullata»): handle the refusal without retrying by yourself.
+- One request at a time: while the user is deciding, others are rejected. After a refusal
+  wait 3 seconds, after an opening 1 second («Troppe richieste di apertura di seguito»).
+  Call it only in response to a tap by the user.
+- If the user leaves the skill while the request is open, it counts as a refusal.
+
+### Country
+
+```js
+const country = await personal.app.paese(); // "IT"
+```
+
+The user's country as a two-letter code (ISO 3166-1): the one chosen in the app's Settings,
+otherwise the one the app derives from the device's language, otherwise `IT`. No
+permission needed, and it does not use location. If the user changes it while the skill is
+open, the app reloads the skill, so the value read at startup stays valid. (`paese` is
+Italian for country: the name is part of the API and stays as it is.)
+
+### Theme
+
+After `personal.ready()`, the SDK sets two CSS variables and updates them when the user
+changes the color:
+
+```css
+button { background: var(--gp-accent); color: var(--gp-accent-ink); }
+```
+
+```js
+personal.app.onThemeChange(({ accent, accentInk }) => { /* for charts and canvas */ });
+```
+
+### Older versions of the app
+
+Settings, country and links came later than storage and network. To support older versions
+of the app, check `typeof personal.settings === "object"`,
+`typeof personal.app.paese === "function"` and
+`typeof personal.app.openExternal === "function"` before using them.
+
+## What a skill cannot do, and why
+
+A skill is code downloaded from the Internet, so the app does not trust it:
+
+- **It runs in an isolated frame** (`<iframe sandbox="allow-scripts allow-forms">`, without
+  `allow-same-origin`): it has an opaque origin of its own, cannot see or change the app's
+  page, cannot read other skills' data, has no `localStorage`, `IndexedDB` or cookies, and
+  cannot open windows or navigate the app.
+- **It cannot connect anywhere by itself, except to load images and media from the hosts
+  in `net.allow`.** Its files arrive with a Content-Security-Policy built from the
+  manifest: scripts, styles, fonts and workers only from the files the app serves to skills
+  (inline scripts and WebAssembly are allowed), images and media also from the hosts in
+  `net.allow`, no other connections, no frames, no plugins, no form submission. Every other
+  network request goes through `personal.net.fetch`, which the backend checks.
+- **It gets only what the manifest declared**: the app checks every request against the
+  manifest saved when the user installed the skill, not against what the page says while
+  it runs.
+- **It does not run the app's commands.** The app's commands that read or change data
+  require a session key that only the app's own page receives; a skill reaches the backend
+  only through `window.personal`, on its own behalf.
+- **It has no access to the device's files**: it only sees a file the user picks in a file
+  field of its page. Backups are made by the app, never by the skill.
+
+## Sync between devices
+
+Personal will sync the skills' data between the user's devices on the local network,
+without a server. **Today sync exists only in the development build of the app, on
+Linux**; the release build does not have it yet. What matters for a skill author:
+
+- A skill's data passes from one device to another **only if the skill is the same**: same
+  `id`, same `version` and same catalog of origin. Any difference and nothing passes, in
+  either direction, until the versions match again. A skill installed from a local folder
+  never syncs.
+- **A new version pauses sync** between two devices with different versions, until they
+  match. Do not change `version` without reason; data written in the meantime stays on each
+  device and passes when the versions are equal again.
+- **Read documents with tolerance**: one may come from an earlier version (written before
+  an update) or from another device. Check the fields, do not take them for granted.
+- **One document per item**: the last change wins, document by document.
+- The user can turn sync off for a skill and back on keeping one device's data: the others
+  make an automatic backup and receive that data in full. The skill only sees that its data
+  changed (the `storage` notices).
+
+## Trying a skill before publishing it
+
+With a catalog in a local folder:
+
+1. Create a folder with `skills/<id>/` inside, and copy `scripts/build-index.mjs` from this
+   repository into its `scripts/`.
+2. Run `node scripts/build-index.mjs` in that folder.
+3. In `personal-app`, start the app with that folder (absolute path):
+   `PERSONAL_REGISTRY="<catalog folder>" npm run tauri dev` (on Windows, in PowerShell:
+   `$env:PERSONAL_REGISTRY="<catalog folder>"; npm run tauri dev`). Several folders can be
+   separated by `;`. Without the variable, you can add the folder's absolute path in
+   Settings instead.
+4. Install the skill from the app and open it.
+
+After each change, run step 2 again and raise `version`: the app offers «Aggiorna» (update)
+and checks the new files against the new `index.json`.
+
+## Updating a skill, and the rules of this catalog
+
+To update a skill: change the files, **raise `version`** in the manifest and regenerate
+`index.json`, in the same commit. Without the new `index.json` the app does not see the new
+version and rejects the changed files.
+
+Rules of this catalog:
+
+- A skill asks only for the permissions it uses, and explains why in its README.
+- With the `net` permission, `net.allow` lists only the hosts really needed.
+- The README of each skill is in Italian: it is the text the app shows.
+- When you add a skill, add a row to the table at the top, in both READMEs.
+- Before committing, check with `git status --short --ignored skills/` that the folder
+  holds no files outside the commit: the script reads the folder, and a file that does not
+  reach GitHub blocks the skill's installation.
+- The catalog does not use GitHub workflows: `node scripts/build-index.mjs --check` is run
+  by hand (Node 22 or later) before every commit and again after a merge, before pushing
+  `main`. If two branches regenerated `index.json`, regenerate it again after the merge
+  instead of choosing between the two versions.
+- After a merge into `main`, the app sees the change within a few minutes.
+
+## License
 
 [Apache License 2.0](LICENSE). Copyright 2026 WCala.
 
-I caratteri dentro le skill hanno la loro licenza, scritta accanto ai file (per esempio
+The fonts inside the skills have their own license, written next to the files (for example
 `skills/lista-desideri/fonts/LICENZA.txt`).
