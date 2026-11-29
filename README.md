@@ -331,7 +331,7 @@ if (r.ok) {
 - The request leaves from the app's backend, so the site's CORS rules do not apply. Of the
   response headers only `content-type`, `etag`, `last-modified` and `cache-control` come
   back; the body arrives as text, up to 5 MB. Timeout: 25 seconds.
-- The browser's `fetch()` works only for the files the app serves to skills. Images (`<img>`) and media
+- The browser's `fetch()` works only for the skill's own files and the SDK. Images (`<img>`) and media
   can load from the hosts in `net.allow`.
 
 ### Opening a link
@@ -395,7 +395,7 @@ A skill is code downloaded from the Internet, so the app does not trust it:
   cannot open windows or navigate the app.
 - **It cannot connect anywhere by itself, except to load images and media from the hosts
   in `net.allow`.** Its files arrive with a Content-Security-Policy built from the
-  manifest: scripts, styles, fonts and workers only from the files the app serves to skills
+  manifest: scripts, styles, fonts and workers only from the skill's own folder and the SDK
   (inline scripts and WebAssembly are allowed), images and media also from the hosts in
   `net.allow`, no other connections, no frames, no plugins, no form submission. Every other
   network request goes through `personal.net.fetch`, which the backend checks.
