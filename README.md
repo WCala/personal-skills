@@ -46,7 +46,8 @@ scripts/build-index.mjs the script that generates index.json
   «Aggiungi». The app reads `index.json` and the files from `raw.githubusercontent.com`.
   The same field also accepts an https address of the catalog's root folder, or the
   absolute path of a folder on the computer. The app adds up the skills of all the
-  catalogs in the list; if two publish a skill with the same id, the one listed first wins.
+  catalogs in the list; if two publish a skill with the same id, the one listed first wins,
+  but a skill already in use stays tied to the catalog it came from.
   Add only catalogs whose maintainers you trust: they decide which skills you are offered.
 
 ## Creating a skill
@@ -99,7 +100,7 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 | `entry` | no | The page to open, an `.html` file inside the skill. Default `index.html`. |
 | `icon` | no | Path of the icon inside the skill: `.svg`, `.png`, `.webp`, `.jpg` or `.jpeg`, up to 96 KB. |
 | `permissions` | no | `net` (network). `notifications` is accepted but not active yet. The private storage needs no permission. |
-| `net.allow` | with `net` | The reachable hosts, as names (no IP addresses). `*.example.com` matches the subdomains, not `example.com`. Not allowed without the `net` permission. |
+| `net.allow` | with `net` | The reachable hosts, as lowercase names with at least one dot (no IP addresses). `*.example.com` matches the subdomains, not `example.com`. Not allowed without the `net` permission. |
 | `platforms` | no | Empty or missing = all. Values: `windows`, `linux`, `macos`, `android`. The app does not install a skill on a platform it does not list. |
 | `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
 | `requires` | no | Connectors only: the skills whose data they read. |
@@ -175,8 +176,9 @@ A complete minimal skill, with storage only. `skills/my-notes/manifest.json`:
 </html>
 ```
 
-Then `node scripts/build-index.mjs`, and the skill is in the catalog. A `README.md` and an
-icon are optional, but the app shows them in the skill's card.
+Then `node scripts/build-index.mjs`, and the skill is in the catalog. The script checks only
+part of the manifest: if the app rejects it, the reason is at the bottom of the list of
+skills. A `README.md` and an icon are optional, but the app shows them in the skill's card.
 
 ## Tools you need
 
@@ -191,7 +193,7 @@ icon are optional, but the app shows them in the skill's card.
 
 ## Working with the app: `window.personal`
 
-Every call returns a promise. When the app refuses, the promise is rejected with an `Error`
+Every request to the app returns a promise. When the app refuses, the promise is rejected with an `Error`
 whose message says why. The app's messages are in Italian; the main ones are quoted below.
 
 ### Ready and limits
@@ -206,7 +208,8 @@ Call it once at startup; later calls return the same answer, also available as
 `locale` the language of the device.
 
 A skill can have **at most 128 requests in progress** (`maxInFlight`) towards the app:
-storage, network, settings. Beyond that, a request fails at once with «Troppe richieste in
+storage, network, settings, country, links (an `openExternal` holds its place while the
+user decides). Beyond that, a request fails at once with «Troppe richieste in
 corso (al massimo 128): aspetta le risposte prima di mandarne altre» (too many requests in
 progress). Do not retry in a loop: wait for the answers (`await`) or write in batches. A
 request holds its place until the app answers, even if the page reloads in the meantime.
@@ -328,7 +331,7 @@ if (r.ok) {
 - The request leaves from the app's backend, so the site's CORS rules do not apply. Of the
   response headers only `content-type`, `etag`, `last-modified` and `cache-control` come
   back; the body arrives as text, up to 5 MB. Timeout: 25 seconds.
-- The browser's `fetch()` works only for the skill's own files. Images (`<img>`) and media
+- The browser's `fetch()` works only for the files the app serves to skills. Images (`<img>`) and media
   can load from the hosts in `net.allow`.
 
 ### Opening a link
@@ -364,7 +367,8 @@ Italian for country: the name is part of the API and stays as it is.)
 
 ### Theme
 
-The SDK sets two CSS variables and updates them when the user changes the color:
+After `personal.ready()`, the SDK sets two CSS variables and updates them when the user
+changes the color:
 
 ```css
 button { background: var(--gp-accent); color: var(--gp-accent-ink); }
@@ -389,17 +393,18 @@ A skill is code downloaded from the Internet, so the app does not trust it:
   `allow-same-origin`): it has an opaque origin of its own, cannot see or change the app's
   page, cannot read other skills' data, has no `localStorage`, `IndexedDB` or cookies, and
   cannot open windows or navigate the app.
-- **It cannot connect anywhere by itself.** Its files arrive with a Content-Security-Policy
-  built from the manifest: scripts, styles, fonts and workers only from the skill's own
-  files (inline scripts and WebAssembly are allowed), images and media also from the hosts
-  in `net.allow`, no other connections, no frames, no plugins, no form submission. Every
+- **It cannot connect anywhere by itself, except to load images and media from the hosts
+  in `net.allow`.** Its files arrive with a Content-Security-Policy built from the
+  manifest: scripts, styles, fonts and workers only from the files the app serves to skills
+  (inline scripts and WebAssembly are allowed), images and media also from the hosts in
+  `net.allow`, no other connections, no frames, no plugins, no form submission. Every other
   network request goes through `personal.net.fetch`, which the backend checks.
 - **It gets only what the manifest declared**: the app checks every request against the
   manifest saved when the user installed the skill, not against what the page says while
   it runs.
-- **It does not run the app's commands.** Every command of the app's backend requires a key
-  that only the app's own page receives; a skill reaches the backend only through
-  `window.personal`, on its own behalf.
+- **It does not run the app's commands.** The app's commands that read or change data
+  require a session key that only the app's own page receives; a skill reaches the backend
+  only through `window.personal`, on its own behalf.
 - **It has no access to the device's files**: it only sees a file the user picks in a file
   field of its page. Backups are made by the app, never by the skill.
 
@@ -413,9 +418,9 @@ Linux**; the release build does not have it yet. What matters for a skill author
   `id`, same `version` and same catalog of origin. Any difference and nothing passes, in
   either direction, until the versions match again. A skill installed from a local folder
   never syncs.
-- **Every new version pauses sync** until all the devices update. Do not change `version`
-  without reason; data written in the meantime stays on each device and passes when the
-  versions are equal again.
+- **A new version pauses sync** between two devices with different versions, until they
+  match. Do not change `version` without reason; data written in the meantime stays on each
+  device and passes when the versions are equal again.
 - **Read documents with tolerance**: one may come from an earlier version (written before
   an update) or from another device. Check the fields, do not take them for granted.
 - **One document per item**: the last change wins, document by document.

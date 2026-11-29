@@ -47,8 +47,8 @@ scripts/build-index.mjs lo script che genera index.json
   `raw.githubusercontent.com`. Lo stesso campo accetta anche un indirizzo https della
   cartella principale del catalogo, oppure il percorso assoluto di una cartella del
   computer. L'app somma le skill di tutti i cataloghi in elenco; se due pubblicano una
-  skill con lo stesso id, vale quella del primo in elenco. Aggiungi solo cataloghi di cui
-  ti fidi: chi li cura decide quali skill ti vengono proposte.
+  skill con lo stesso id, vale quella del primo in elenco, ma una skill già usata resta legata
+  al catalogo da cui è arrivata. Aggiungi solo cataloghi di cui ti fidi: chi li cura decide quali skill ti vengono proposte.
 
 ## Creare una skill
 
@@ -100,7 +100,7 @@ skill, 20 MB per file, 60 MB in tutto.
 | `entry` | no | La pagina da aprire, un file `.html` dentro la skill. Predefinito `index.html`. |
 | `icon` | no | Percorso dell'icona dentro la skill: `.svg`, `.png`, `.webp`, `.jpg` o `.jpeg`, fino a 96 KB. |
 | `permissions` | no | `net` (rete). `notifications` è accettato ma non ancora attivo. L'archivio privato non richiede permessi. |
-| `net.allow` | con `net` | Gli host raggiungibili, come nomi (niente indirizzi IP). `*.example.com` vale per i sottodomini, non per `example.com`. Non ammesso senza il permesso `net`. |
+| `net.allow` | con `net` | Gli host raggiungibili, come nomi in minuscolo con almeno un punto (niente indirizzi IP). `*.example.com` vale per i sottodomini, non per `example.com`. Non ammesso senza il permesso `net`. |
 | `platforms` | no | Vuoto o assente = tutte. Valori: `windows`, `linux`, `macos`, `android`. L'app non installa una skill su una piattaforma che non elenca. |
 | `provides` | no | Dati che la skill offrirà ai connettori, in sola lettura: `[{ "id": "…", "description": "…" }]`. Non ancora usato. |
 | `requires` | no | Solo per i connettori: le skill di cui leggono i dati. |
@@ -176,8 +176,9 @@ Una skill minima completa, con il solo archivio. `skills/my-notes/manifest.json`
 </html>
 ```
 
-Poi `node scripts/build-index.mjs`, e la skill è nel catalogo. `README.md` e icona sono
-facoltativi, ma l'app li mostra nella scheda della skill.
+Poi `node scripts/build-index.mjs`, e la skill è nel catalogo. Lo script controlla solo una
+parte del manifest: se l'app lo rifiuta, il motivo è in fondo all'elenco delle skill.
+`README.md` e icona sono facoltativi, ma l'app li mostra nella scheda della skill.
 
 ## Strumenti che servono
 
@@ -193,7 +194,7 @@ facoltativi, ma l'app li mostra nella scheda della skill.
 
 ## Lavorare con l'app: `window.personal`
 
-Ogni chiamata restituisce una promessa. Quando l'app rifiuta, la promessa viene rifiutata
+Ogni richiesta all'app restituisce una promessa. Quando l'app rifiuta, la promessa viene rifiutata
 con un `Error` il cui messaggio dice perché. I messaggi dell'app sono in italiano; i
 principali sono citati qui sotto.
 
@@ -209,7 +210,8 @@ anche come `personal.context`. `platform` è il sistema dell'app (`linux`, `wind
 `android`…), `locale` la lingua del dispositivo.
 
 Una skill può avere **al massimo 128 richieste in corso** (`maxInFlight`) verso l'app:
-archivio, rete, impostazioni. Oltre, la richiesta fallisce subito con «Troppe richieste in
+archivio, rete, impostazioni, paese, link (un `openExternal` occupa il posto mentre
+l'utente decide). Oltre, la richiesta fallisce subito con «Troppe richieste in
 corso (al massimo 128): aspetta le risposte prima di mandarne altre». Non riprovare in un
 ciclo: aspetta le risposte (`await`) o scrivi a blocchi. Una richiesta occupa il posto
 finché l'app non risponde, anche se nel frattempo la pagina si ricarica.
@@ -333,7 +335,7 @@ if (r.ok) {
 - La richiesta parte dal backend dell'app, quindi non valgono le regole CORS del sito.
   Delle intestazioni della risposta tornano solo `content-type`, `etag`, `last-modified` e
   `cache-control`; il corpo arriva come testo, fino a 5 MB. Tempo massimo: 25 secondi.
-- `fetch()` del browser funziona solo per i file della skill stessa. Immagini (`<img>`) e
+- `fetch()` del browser funziona solo per i file che l'app serve alle skill. Immagini (`<img>`) e
   media si possono caricare dagli host in `net.allow`.
 
 ### Aprire un link
@@ -369,7 +371,8 @@ buono. (Il nome `paese` fa parte dell'API e resta così anche nella guida ingles
 
 ### Tema
 
-L'SDK imposta due variabili CSS e le aggiorna quando l'utente cambia colore:
+Dopo `personal.ready()`, l'SDK imposta due variabili CSS e le aggiorna quando l'utente
+cambia colore:
 
 ```css
 button { background: var(--gp-accent); color: var(--gp-accent-ink); }
@@ -394,18 +397,19 @@ Una skill è codice scaricato da Internet, quindi l'app non si fida:
   `allow-same-origin`): ha un'origine opaca tutta sua, non vede né cambia la pagina
   dell'app, non legge i dati delle altre skill, non ha `localStorage`, `IndexedDB` né
   cookie, e non può aprire finestre né far cambiare pagina all'app.
-- **Non può collegarsi a nulla da sé.** I suoi file arrivano con una
-  Content-Security-Policy costruita dal manifest: script, stili, caratteri e worker solo dai
-  file della skill (sono ammessi gli script in linea e WebAssembly), immagini e media anche
-  dagli host in `net.allow`, nessun'altra connessione, nessun riquadro, nessun plugin,
-  nessun invio di moduli. Ogni richiesta di rete passa da `personal.net.fetch`, che il
-  backend controlla.
+- **Non può collegarsi a nulla da sé, tranne per caricare immagini e media dagli host in
+  `net.allow`.** I suoi file arrivano con una Content-Security-Policy costruita dal
+  manifest: script, stili, caratteri e worker solo dai file che l'app serve alle skill
+  (sono ammessi gli script in linea e WebAssembly), immagini e media anche dagli host in
+  `net.allow`, nessun'altra connessione, nessun riquadro, nessun plugin, nessun invio di
+  moduli. Ogni altra richiesta di rete passa da `personal.net.fetch`, che il backend
+  controlla.
 - **Ha solo ciò che il manifest ha dichiarato**: l'app controlla ogni richiesta sul
   manifest salvato quando l'utente ha installato la skill, non su ciò che la pagina dice
   mentre gira.
-- **Non esegue i comandi dell'app.** Ogni comando del backend dell'app chiede una chiave
-  che riceve solo la pagina dell'app; una skill raggiunge il backend solo attraverso
-  `window.personal`, a nome proprio.
+- **Non esegue i comandi dell'app.** I comandi dell'app che leggono o cambiano dati
+  chiedono una chiave di sessione che riceve solo la pagina dell'app; una skill raggiunge il
+  backend solo attraverso `window.personal`, a nome proprio.
 - **Non ha accesso ai file del dispositivo**: vede solo un file che l'utente sceglie in un
   campo per i file della sua pagina. I backup li fa l'app, mai la skill.
 
@@ -419,9 +423,9 @@ Linux**; la build di rilascio non ce l'ha ancora. Che cosa conta per chi scrive 
   stesso `id`, stessa `version` e stesso catalogo di provenienza. Basta una differenza e
   non passa nulla, in nessuno dei due sensi, finché le versioni non tornano uguali. Una
   skill installata da una cartella locale non si sincronizza mai.
-- **Ogni versione nuova ferma la sincronizzazione** finché tutti i dispositivi non si
-  aggiornano. Non cambiare `version` senza motivo; i dati scritti nel frattempo restano su
-  ciascun dispositivo e passano quando le versioni tornano uguali.
+- **Una versione nuova ferma la sincronizzazione** tra due dispositivi con versioni
+  diverse, finché non tornano uguali. Non cambiare `version` senza motivo; i dati scritti nel
+  frattempo restano su ciascun dispositivo e passano quando le versioni tornano uguali.
 - **Leggi i documenti con tolleranza**: uno può venire da una versione precedente (scritto
   prima di un aggiornamento) o da un altro dispositivo. Controlla i campi, non darli per
   scontati.
