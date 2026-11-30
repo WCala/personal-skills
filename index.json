@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-11-30T21:08:16.166Z",
+  "generatedAt": "2026-11-30T21:59:13.837Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
       "kind": "skill",
@@ -91,8 +91,8 @@
       "files": [
         {
           "path": "README.md",
-          "sha256": "f9979d4c2422c3702af28c3858eb06b6cadc90eed9000e696479980474935cc6",
-          "size": 7953
+          "sha256": "f43a733d4c2b614a2deed1420f9ccb4dfedb82f95c7ef36770b7c81d7211f144",
+          "size": 8094
         },
         {
           "path": "aggiorna.js",
@@ -101,13 +101,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "b1ce4156990d2fffb9f419b5fe8ab3bd6220d93e86264cf20740c4b72c0d7dcb",
-          "size": 16483
+          "sha256": "bda18c81c010a9708047c66a1e94e58d31d9d6d3d1e1c12dd16656e3da492f85",
+          "size": 17665
         },
         {
           "path": "app.js",
-          "sha256": "6727133457898c4f744f7acc51cb2ab8df7229598892900e97ac858111ad07fc",
-          "size": 37993
+          "sha256": "aff1c9fb05e6922e3b065861f069ea301fc604e966fdb33ea7771b8557d31f6d",
+          "size": 40718
         },
         {
           "path": "avvisi.js",
@@ -156,7 +156,7 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "a6c1c1afc2caf3f8d6d416cf3942750aca9d29f7e56ecec5c2bfb38025bfc2a9",
+          "sha256": "392ff734e394bd755d8796409b1231ef0c9ea734d1eada98c877d956e3b876d4",
           "size": 829
         },
         {
@@ -176,8 +176,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "5b8b42edc5850d8a8b1df4fe877c31bc24a43000e682138cb58299e09f1ba2e8",
-          "size": 8601
+          "sha256": "76c892219b334617a1269468d2cd62192b6a3ae3392c18cb4f0464ce1b921189",
+          "size": 9383
         }
       ]
     }

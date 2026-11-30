@@ -7,6 +7,7 @@ il negozio ufficiale.
 ## Cosa fa
 
 - Cerca un gioco per titolo, con i filtri del sito: piattaforma, tipo, genere, giocatori.
+  Arrivando in fondo ai risultati carica i 24 successivi; da tastiera c'è «Mostra altri».
 - Per ogni gioco mostra la chiave più economica che puoi usare, da quale negozio arriva e
   quanto risparmi rispetto al negozio della piattaforma (Steam, PS Store…). Un bottone
   mostra tutti gli altri prezzi, account e dischi compresi.
@@ -19,15 +20,15 @@ il negozio ufficiale.
   della chiave migliore. Quanto è «poco» lo decidi tu.
 - Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
   quando lo chiedi tu.
-- Aprendo un gioco della lista mostra subito i prezzi salvati, con la loro data, mentre
-  legge quelli di adesso.
+- Aprendo un gioco della lista mostra subito i prezzi salvati, mentre legge quelli di adesso.
 - La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
   gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
   alla lista. Dalla lista si torna alla Home dell'app. Da tastiera, Esc fa lo stesso.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare
-controlla sempre sulla pagina del sito.
+controlla sempre sulla pagina del sito. La scheda di ogni gioco ha il bottone «Apri la pagina
+su Allkeyshop».
 
 ## Il paese e le regioni
 
@@ -68,7 +69,7 @@ Il permesso serve per due soli siti:
 La skill rispetta le regole che il sito dà ai programmi automatici: una richiesta alla
 volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle offerte
 lasciati intatti. Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
-e vedi solo la prima pagina di risultati: per restringere usa un titolo più preciso o i filtri.
+e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
 
 ## Dove finiscono i dati
 

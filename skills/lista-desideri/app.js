@@ -9,7 +9,7 @@ import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
   immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
-  risparmio, SITO, urlRicerca,
+  mergeResults, readMoreResults, risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { creaCoda } from "./coda.js";
@@ -93,10 +93,14 @@ const coda = creaCoda({
 // own. Older apps have no onBack, and keep them.
 const conOnBack = typeof personal.app.onBack === "function";
 
-/** Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore. */
-function avvisa(testo, errore = false) {
+/**
+ * Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore.
+ * `waiting`: a wait (at most the 5 seconds of the queue) is said only to screen readers.
+ */
+function avvisa(testo, errore = false, { waiting = false } = {}) {
   stato.textContent = testo;
   stato.classList.toggle("errore", errore);
+  stato.classList.toggle("solo-lettori", waiting && !errore);
 }
 
 /**
@@ -253,17 +257,11 @@ function conIlFuoco(disegna) {
 async function chiedi(messaggio, lavoro) {
   const questa = ++richiesta;
   const attuale = () => questa === richiesta;
-  avvisa(messaggio);
-  const lenta = setTimeout(
-    () => attuale() && avvisa(`${messaggio} Può volerci qualche secondo: il sito chiede 5 secondi tra una richiesta e l'altra.`),
-    1500,
-  );
+  avvisa(messaggio, false, { waiting: true });
   try {
     await lavoro(attuale);
   } catch (errore) {
     if (attuale()) avvisa(errore.message, true);
-  } finally {
-    clearTimeout(lenta);
   }
 }
 
@@ -296,18 +294,72 @@ function rigaGioco({ titolo, immagine, dettaglio }, alClic, fuoco) {
 }
 
 let ultimaRicerca = null;
+// Loads the next results when the end of the list comes into view (one observer at a time).
+let moreObserver = null;
+
+const rigaRisultato = (r) =>
+  el("li", {}, rigaGioco({ ...r, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
+
+/** How many results there are, under the search (not a wait: it stays on screen). */
+function contaRisultati() {
+  const { testo, risultati, page, pages, totale } = ultimaRicerca;
+  if (!risultati.length) avvisa(`Nessun risultato per «${testo}». Prova con un titolo più corto o togli un filtro.`);
+  else if (page < pages) avvisa(`${risultati.length} risultati di ${totale}. Per restringere, scrivi un titolo più preciso o usa i filtri.`);
+  else avvisa(risultati.length === 1 ? "1 risultato." : `${risultati.length} risultati.`);
+}
 
 function mostraRisultati() {
-  const { testo, risultati, nellaPagina, totale } = ultimaRicerca;
+  moreObserver?.disconnect();
+  const { risultati, page, pages } = ultimaRicerca;
   cambiaVista("risultati", () => {});
-  vista.replaceChildren(
-    conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista),
-    el("ul", { className: "giochi" }, ...risultati.map((r) =>
-      el("li", {}, rigaGioco({ ...r, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`)))),
-  );
-  if (!risultati.length) avvisa(`Nessun risultato per «${testo}». Prova con un titolo più corto o togli un filtro.`);
-  else if (totale > nellaPagina) avvisa(`I primi ${risultati.length} risultati di ${totale}. Per restringere, scrivi un titolo più preciso o usa i filtri.`);
-  else avvisa(risultati.length === 1 ? "1 risultato." : `${risultati.length} risultati.`);
+  const elenco = el("ul", { className: "giochi" }, ...risultati.map(rigaRisultato));
+  const altri = page < pages ? el("div", { className: "altri" },
+    el("div", { className: "caricamento" }),
+    bottone("quieto", "Mostra altri", () => caricaAltri(elenco, altri), { fuoco: "altri" })) : "";
+  vista.replaceChildren(conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista), elenco, altri);
+  contaRisultati();
+  if (altri) {
+    moreObserver = new IntersectionObserver((voci) => voci.some((v) => v.isIntersecting) && caricaAltri(elenco, altri));
+    moreObserver.observe(altri);
+  }
+}
+
+/**
+ * The next 24 results, in the same queue as every request (5 seconds apart), added under the
+ * ones shown without a game twice. Only while these results are still on screen.
+ */
+async function caricaAltri(elenco, altri) {
+  const questa = ultimaRicerca;
+  if (altri.classList.contains("in-corso") || questa.page >= questa.pages) return;
+  const ancoraQui = () => ultimaRicerca === questa && document.body.dataset.vista === "risultati";
+  const daTastiera = document.activeElement?.dataset?.fuoco === "altri";
+  altri.classList.add("in-corso");
+  avvisa("Carico altri risultati…", false, { waiting: true });
+  try {
+    const html = await pagina(urlRicerca(questa.testo, questa.filtri, questa.page + 1), { priorita: true, anche404: true, utile: ancoraQui });
+    if (html === undefined || !ancoraQui()) return;
+    const letta = readMoreResults(html, questa.page + 1);
+    const nuovi = mergeResults(questa.risultati, letta.risultati).slice(questa.risultati.length);
+    ultimaRicerca = { ...questa, risultati: [...questa.risultati, ...nuovi], page: letta.page, pages: letta.pages, totale: letta.totale };
+    elenco.append(...nuovi.map(rigaRisultato));
+    if (ultimaRicerca.page >= ultimaRicerca.pages) {
+      moreObserver?.disconnect();
+      altri.remove();
+    }
+    contaRisultati();
+    // Keyboard: on to the first new game. Scrolling: where the finger already is.
+    if (daTastiera && nuovi.length) conFuoco(`apri:${nuovi[0].pagina}`)?.focus();
+  } catch (errore) {
+    if (!ancoraQui()) return;
+    if (errore.pageIgnored) {
+      moreObserver?.disconnect();
+      altri.remove();
+      ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
+    }
+    avvisa(errore.message, !errore.pageIgnored);
+  } finally {
+    altri.classList.remove("in-corso");
+  }
 }
 
 function cerca(testo) {
@@ -320,7 +372,7 @@ function cerca(testo) {
     for (const [, elenco] of CAMPI) if (filtri[elenco].length) elenchi = { ...elenchi, [elenco]: filtri[elenco] };
     disegnaFiltri();
     impostazioni.put("main", { elenchi, filtri: scelti }).catch(() => {});
-    ultimaRicerca = { testo, ...ricerca };
+    ultimaRicerca = { testo, filtri: scelti, ...ricerca };
     mostraRisultati();
   });
 }
@@ -507,8 +559,9 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   mostra.setAttribute("aria-controls", elenco.id);
   mostra.setAttribute("aria-expanded", String(!elenco.hidden));
 
+  // The user chose (30/11/2026) not to show «Prezzi letti alle…» here: the README says the
+  // prices are a snapshot. The site's page stays one tap away.
   const fotografia = el("p", { className: "nota" },
-    `Prezzi letti alle ${oraBreve(letto)}. Sono una fotografia di quel momento: prima di comprare controlla sul sito. `,
     bottone("quieto", "Apri la pagina su Allkeyshop", () => apriNelBrowser(gioco.pagina)));
 
   cambiaVista("scheda", aggiornaBottone);
@@ -550,7 +603,9 @@ function showSaved(gioco, dati, indietro) {
   else price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale)}.` }), label ? el("p", { className: "stato-chiave" }, label) : "");
 
   const readAt = quando(sheet.readAt);
-  const note = el("p", { className: "nota", textContent: `Prezzi salvati ${readAt}. Leggo quelli di adesso da Allkeyshop…` });
+  // Empty while the fresh prices arrive (at most the 5 seconds of the queue): it says only
+  // why they are missing, if they do not arrive.
+  const note = el("p", { className: "nota", hidden: true });
   // A late answer for a sheet opened before must not draw over this one (see `ancoraQui`).
   schedaAperta = null;
   cambiaVista("scheda", () => {});
@@ -560,6 +615,7 @@ function showSaved(gioco, dati, indietro) {
     /** Says on the sheet why the fresh prices are missing; «Riprova» only when trying again can help. */
     failed(error, retry) {
       const sentence = /[.!?]$/.test(error.message) ? error.message : `${error.message}.`;
+      note.hidden = false;
       if (error.soloQuestaPagina || error.noOffers) {
         note.replaceChildren(`${sentence} I prezzi qui sopra sono quelli salvati ${readAt}.`);
       } else {
