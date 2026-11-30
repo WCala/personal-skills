@@ -398,7 +398,10 @@ A skill is code downloaded from the Internet, so the app does not trust it:
   manifest: scripts, styles, fonts and workers only from the skill's own folder and the SDK
   (inline scripts and WebAssembly are allowed), images and media also from the hosts in
   `net.allow`, no other connections, no frames, no plugins, no form submission. Every other
-  network request goes through `personal.net.fetch`, which the backend checks.
+  network request goes through `personal.net.fetch`, which the backend checks. A
+  Content-Security-Policy does not cover every channel of every web engine. The app closes
+  the ones it knows of; a skill that uses a channel not declared in its manifest has a bug,
+  and that channel may disappear with any update of the app.
 - **It gets only what the manifest declared**: the app checks every request against the
   manifest saved when the user installed the skill, not against what the page says while
   it runs.

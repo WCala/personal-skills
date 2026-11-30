@@ -403,7 +403,9 @@ Una skill è codice scaricato da Internet, quindi l'app non si fida:
   (sono ammessi gli script in linea e WebAssembly), immagini e media anche dagli host in
   `net.allow`, nessun'altra connessione, nessun riquadro, nessun plugin, nessun invio di
   moduli. Ogni altra richiesta di rete passa da `personal.net.fetch`, che il backend
-  controlla.
+  controlla. Una Content-Security-Policy non copre ogni canale di ogni motore web. L'app
+  chiude quelli che conosce; una skill che usa un canale non dichiarato nel manifest ha un
+  difetto, e quel canale può sparire con qualunque aggiornamento dell'app.
 - **Ha solo ciò che il manifest ha dichiarato**: l'app controlla ogni richiesta sul
   manifest salvato quando l'utente ha installato la skill, non su ciò che la pagina dice
   mentre gira.
