@@ -332,7 +332,9 @@ async function caricaAltri(elenco, altri) {
   const questa = ultimaRicerca;
   if (altri.classList.contains("in-corso") || questa.page >= questa.pages) return;
   const ancoraQui = () => ultimaRicerca === questa && document.body.dataset.vista === "risultati";
-  const daTastiera = document.activeElement?.dataset?.fuoco === "altri";
+  // Whoever is on «Mostra altri» when the results arrive goes on to the first new game (or
+  // the last one): the button may go away, and the focus must not go with it.
+  const avanti = (riga) => altri.contains(document.activeElement) && riga && conFuoco(`apri:${riga.pagina}`)?.focus();
   altri.classList.add("in-corso");
   avvisa("Carico altri risultati…", false, { waiting: true });
   try {
@@ -342,16 +344,16 @@ async function caricaAltri(elenco, altri) {
     const nuovi = mergeResults(questa.risultati, letta.risultati).slice(questa.risultati.length);
     ultimaRicerca = { ...questa, risultati: [...questa.risultati, ...nuovi], page: letta.page, pages: letta.pages, totale: letta.totale };
     elenco.append(...nuovi.map(rigaRisultato));
+    avanti(nuovi[0] ?? ultimaRicerca.risultati.at(-1));
     if (ultimaRicerca.page >= ultimaRicerca.pages) {
       moreObserver?.disconnect();
       altri.remove();
     }
     contaRisultati();
-    // Keyboard: on to the first new game. Scrolling: where the finger already is.
-    if (daTastiera && nuovi.length) conFuoco(`apri:${nuovi[0].pagina}`)?.focus();
   } catch (errore) {
     if (!ancoraQui()) return;
     if (errore.pageIgnored) {
+      avanti(ultimaRicerca.risultati.at(-1));
       moreObserver?.disconnect();
       altri.remove();
       ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
