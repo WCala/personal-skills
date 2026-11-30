@@ -19,6 +19,8 @@ il negozio ufficiale.
   della chiave migliore. Quanto è «poco» lo decidi tu.
 - Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
   quando lo chiedi tu.
+- Aprendo un gioco della lista mostra subito i prezzi salvati, con la loro data, mentre
+  legge quelli di adesso.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare

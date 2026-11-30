@@ -180,6 +180,11 @@ Poi `node scripts/build-index.mjs`, e la skill è nel catalogo. Lo script contro
 parte del manifest: se l'app lo rifiuta, il motivo è in fondo all'elenco delle skill.
 `README.md` e icona sono facoltativi, ma l'app li mostra nella scheda della skill.
 
+Su Android il webview disegna un riquadro su ogni elemento che l'utente tocca. L'app lo
+toglie dalle sue pagine, ma non tocca il riquadro della skill: per toglierlo anche lì, metti
+`-webkit-tap-highlight-color: transparent;` nel `:root` della skill, e tieni uno stile
+`:focus-visible` visibile per la tastiera.
+
 ## Strumenti che servono
 
 - **Per scrivere una skill**: solo un editor di testo. Nessuna libreria, nessuna build:

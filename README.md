@@ -180,6 +180,11 @@ Then `node scripts/build-index.mjs`, and the skill is in the catalog. The script
 part of the manifest: if the app rejects it, the reason is at the bottom of the list of
 skills. A `README.md` and an icon are optional, but the app shows them in the skill's card.
 
+On Android the WebView draws a box on every element the user taps. The app removes it from
+its own pages, but it does not touch the skill's frame: to remove it there too, put
+`-webkit-tap-highlight-color: transparent;` in the skill's `:root`, and keep a visible
+`:focus-visible` style for the keyboard.
+
 ## Tools you need
 
 - **To write a skill**: nothing but a text editor. No library, no build step: HTML,
