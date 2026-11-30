@@ -133,12 +133,12 @@ export function leggiRicerca(html) {
       .filter((r) => r.pagina && Number.isSafeInteger(r.id));
 
     // Which page of results this is, and how many there are: one, if the site does not say.
-    const intero = (valore) => (Number.isSafeInteger(valore) && valore >= 1 ? valore : 1);
-    const page = intero(risposta.pagination?.pagenum);
+    const wholeNumber = (valore) => (Number.isSafeInteger(valore) && valore >= 1 ? valore : 1);
+    const page = wholeNumber(risposta.pagination?.pagenum);
     return {
       risultati,
       page,
-      pages: Math.max(page, intero(risposta.pagination?.total_pages)),
+      pages: Math.max(page, wholeNumber(risposta.pagination?.total_pages)),
       nellaPagina: risposta.products.length,
       totale: Number(risposta.pagination?.total ?? risposta.products.length),
       filtri: {
@@ -156,11 +156,11 @@ export function leggiRicerca(html) {
  * has ignored the parameter: an error with `pageIgnored`, so the skill stops asking for more.
  */
 export function readMoreResults(html, page) {
-  const letta = leggiRicerca(html);
-  if (letta.page !== page) {
+  const read = leggiRicerca(html);
+  if (read.page !== page) {
     throw Object.assign(new Error("Allkeyshop non dà altri risultati per questa ricerca."), { pageIgnored: true });
   }
-  return letta;
+  return read;
 }
 
 /** The results already shown followed by the new ones, without a game twice. */

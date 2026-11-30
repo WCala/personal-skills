@@ -171,14 +171,14 @@ body[data-vista="scheda"] #cerca { display: none; }
 
 /* More results: under the list, «Mostra altri» for the keyboard; while the next page comes,
    the list's last line fills with the accent, like the savings bar. Still with reduced motion. */
-.altri { display: grid; justify-items: start; gap: 0.75rem; }
-.caricamento { height: 2px; width: 100%; margin-top: -1px; background: transparent; }
-.altri.in-corso .caricamento {
+.more { display: grid; justify-items: start; gap: 0.75rem; }
+.loading { height: 2px; width: 100%; margin-top: -1px; background: transparent; }
+.more.in-corso .loading {
   background: linear-gradient(90deg, var(--gp-accent) 0 40%, transparent 40%);
   background-size: 250% 100%;
-  animation: carico 1.2s ease-in-out infinite;
+  animation: loading 1.2s ease-in-out infinite;
 }
-@keyframes carico { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes loading { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .altri.in-corso .caricamento { animation: none; background: var(--gp-accent); }
+  .more.in-corso .loading { animation: none; background: var(--gp-accent); }
 }

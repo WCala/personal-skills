@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-11-30T22:10:08.699Z",
+  "generatedAt": "2026-11-30T22:31:37.633Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -101,13 +101,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "bda18c81c010a9708047c66a1e94e58d31d9d6d3d1e1c12dd16656e3da492f85",
-          "size": 17665
+          "sha256": "a329879f94fa2115db2379360f220fb1a86cecf9b88ff33585d1dd4eb02a51b8",
+          "size": 17677
         },
         {
           "path": "app.js",
-          "sha256": "f1c86f1ea32b3c9aaa87ca4e7f5d3654026203fc8657d70d813c80562dacd009",
-          "size": 40874
+          "sha256": "2583a44784739b34a00816ac6ae0b79649a6cc52e72fbe91de5a4c468899a847",
+          "size": 41470
         },
         {
           "path": "avvisi.js",
@@ -151,8 +151,8 @@
         },
         {
           "path": "index.html",
-          "sha256": "d36e5adb3795ebe38ce7b89d8d1591d151e4c38aa3f1a3274aba945b20dab615",
-          "size": 1113
+          "sha256": "4c8967e595c261355b667fa7febc34719ebf85507d2885eebd0f177fc810d599",
+          "size": 1175
         },
         {
           "path": "manifest.json",
@@ -176,8 +176,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "76c892219b334617a1269468d2cd62192b6a3ae3392c18cb4f0464ce1b921189",
-          "size": 9383
+          "sha256": "6c42197c7fddc81efd22d1214fd767d1b206b3f256d068525a0b2f2c39506e1b",
+          "size": 9370
         }
       ]
     }

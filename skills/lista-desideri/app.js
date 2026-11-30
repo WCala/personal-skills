@@ -83,6 +83,7 @@ const descrizione = (gioco) => `${nome({ id: gioco.tipo, nome: gioco.tipo })} pe
 // ---- Stato e richieste ------------------------------------------------------
 
 const stato = $("stato");
+const waitingNote = $("waiting");
 const vista = $("vista");
 // The app says how long ago this device last asked the site (personal.net.sinceLastFetch):
 // the first request then waits only what is left of the 5 seconds. Older apps: 5 seconds.
@@ -95,12 +96,14 @@ const conOnBack = typeof personal.app.onBack === "function";
 
 /**
  * Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore.
- * `waiting`: a wait (at most the 5 seconds of the queue) is said only to screen readers.
+ * `waiting`: a wait (at most the 5 seconds of the queue) is said only to screen readers, in
+ * a region of its own, so the visible message and the layout under it do not move.
  */
 function avvisa(testo, errore = false, { waiting = false } = {}) {
+  waitingNote.textContent = waiting ? testo : "";
+  if (waiting) return;
   stato.textContent = testo;
   stato.classList.toggle("errore", errore);
-  stato.classList.toggle("solo-lettori", waiting && !errore);
 }
 
 /**
@@ -232,6 +235,8 @@ function etichettaAttivazione(stato, offerta) {
 // Il numero dell'ultima cosa chiesta dall'utente (una ricerca, una scheda, il ritorno alla
 // lista): una risposta che arriva per una richiesta più vecchia si scarta.
 let richiesta = 0;
+// User requests (`chiedi`) still waiting for their answer: more results do not jump ahead of them.
+let asking = 0;
 // Come ridisegnare ciò che si sta guardando quando la lista o gli aggiornamenti cambiano.
 // Ridisegnare non è navigare: non tocca `richiesta` né il messaggio di stato.
 let ridisegna = () => {};
@@ -258,10 +263,13 @@ async function chiedi(messaggio, lavoro) {
   const questa = ++richiesta;
   const attuale = () => questa === richiesta;
   avvisa(messaggio, false, { waiting: true });
+  asking++;
   try {
     await lavoro(attuale);
   } catch (errore) {
     if (attuale()) avvisa(errore.message, true);
+  } finally {
+    asking--;
   }
 }
 
@@ -297,70 +305,79 @@ let ultimaRicerca = null;
 // Loads the next results when the end of the list comes into view (one observer at a time).
 let moreObserver = null;
 
-const rigaRisultato = (r) =>
+const resultRow = (r) =>
   el("li", {}, rigaGioco({ ...r, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
 
 /** How many results there are, under the search (not a wait: it stays on screen). */
-function contaRisultati() {
+function countResults() {
   const { testo, risultati, page, pages, totale } = ultimaRicerca;
-  if (!risultati.length) avvisa(`Nessun risultato per «${testo}». Prova con un titolo più corto o togli un filtro.`);
-  else if (page < pages) avvisa(`${risultati.length} risultati di ${totale}. Per restringere, scrivi un titolo più preciso o usa i filtri.`);
-  else avvisa(risultati.length === 1 ? "1 risultato." : `${risultati.length} risultati.`);
+  const count = risultati.length === 1 ? "1 risultato" : `${risultati.length} risultati`;
+  if (page < pages) avvisa(`${count} di ${totale}. Per restringere, scrivi un titolo più preciso o usa i filtri.`);
+  else if (!risultati.length) avvisa(`Nessun risultato per «${testo}». Prova con un titolo più corto o togli un filtro.`);
+  else avvisa(`${count}.`);
 }
 
 function mostraRisultati() {
   moreObserver?.disconnect();
   const { risultati, page, pages } = ultimaRicerca;
   cambiaVista("risultati", () => {});
-  const elenco = el("ul", { className: "giochi" }, ...risultati.map(rigaRisultato));
-  const altri = page < pages ? el("div", { className: "altri" },
-    el("div", { className: "caricamento" }),
-    bottone("quieto", "Mostra altri", () => caricaAltri(elenco, altri), { fuoco: "altri" })) : "";
-  vista.replaceChildren(conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista), elenco, altri);
-  contaRisultati();
-  if (altri) {
-    moreObserver = new IntersectionObserver((voci) => voci.some((v) => v.isIntersecting) && caricaAltri(elenco, altri));
-    moreObserver.observe(altri);
+  const list = el("ul", { className: "giochi" }, ...risultati.map(resultRow));
+  const more = page < pages ? el("div", { className: "more" },
+    el("div", { className: "loading" }),
+    bottone("quieto", "Mostra altri", () => loadMore(list, more), { fuoco: "altri" })) : "";
+  vista.replaceChildren(conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista), list, more);
+  countResults();
+  if (more) {
+    moreObserver = new IntersectionObserver((voci) => voci.some((v) => v.isIntersecting) && loadMore(list, more));
+    moreObserver.observe(more);
   }
 }
 
 /**
- * The next 24 results, in the same queue as every request (5 seconds apart), added under the
- * ones shown without a game twice. Only while these results are still on screen.
+ * The next 24 results, in the same queue as every request (5 seconds apart, after whatever
+ * the user already asked for), added under the ones shown without a game twice. Only while
+ * this very list is on screen and the user has asked for nothing else meanwhile.
  */
-async function caricaAltri(elenco, altri) {
-  const questa = ultimaRicerca;
-  if (altri.classList.contains("in-corso") || questa.page >= questa.pages) return;
-  const ancoraQui = () => ultimaRicerca === questa && document.body.dataset.vista === "risultati";
+async function loadMore(list, more) {
+  const search = ultimaRicerca;
+  if (asking || more.classList.contains("in-corso") || search.page >= search.pages) return;
+  const asked = richiesta;
+  const stillHere = () => ultimaRicerca === search && list.isConnected && richiesta === asked;
   // Whoever is on «Mostra altri» when the results arrive goes on to the first new game (or
   // the last one): the button may go away, and the focus must not go with it.
-  const avanti = (riga) => altri.contains(document.activeElement) && riga && conFuoco(`apri:${riga.pagina}`)?.focus();
-  altri.classList.add("in-corso");
+  const moveOn = (row) => more.contains(document.activeElement) && row?.querySelector("button")?.focus();
+  more.classList.add("in-corso");
   avvisa("Carico altri risultati…", false, { waiting: true });
   try {
-    const html = await pagina(urlRicerca(questa.testo, questa.filtri, questa.page + 1), { priorita: true, anche404: true, utile: ancoraQui });
-    if (html === undefined || !ancoraQui()) return;
-    const letta = readMoreResults(html, questa.page + 1);
-    const nuovi = mergeResults(questa.risultati, letta.risultati).slice(questa.risultati.length);
-    ultimaRicerca = { ...questa, risultati: [...questa.risultati, ...nuovi], page: letta.page, pages: letta.pages, totale: letta.totale };
-    elenco.append(...nuovi.map(rigaRisultato));
-    avanti(nuovi[0] ?? ultimaRicerca.risultati.at(-1));
+    const html = await pagina(urlRicerca(search.testo, search.filtri, search.page + 1), { priorita: true, anche404: true, utile: stillHere });
+    if (html === undefined || !stillHere()) return;
+    const read = readMoreResults(html, search.page + 1);
+    const added = mergeResults(search.risultati, read.risultati).slice(search.risultati.length);
+    ultimaRicerca = { ...search, risultati: [...search.risultati, ...added], page: read.page, pages: read.pages, totale: read.totale };
+    const rows = added.map(resultRow);
+    list.append(...rows);
+    moveOn(rows[0] ?? list.lastElementChild);
     if (ultimaRicerca.page >= ultimaRicerca.pages) {
       moreObserver?.disconnect();
-      altri.remove();
+      more.remove();
+    } else {
+      // Still in view (few new games): the observer would not fire again by itself.
+      moreObserver?.unobserve(more);
+      moreObserver?.observe(more);
     }
-    contaRisultati();
+    countResults();
   } catch (errore) {
-    if (!ancoraQui()) return;
+    if (!stillHere()) return;
     if (errore.pageIgnored) {
-      avanti(ultimaRicerca.risultati.at(-1));
+      moveOn(list.lastElementChild);
       moreObserver?.disconnect();
-      altri.remove();
+      more.remove();
       ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
     }
+    // After an error nothing reloads by itself: «Mostra altri» tries again.
     avvisa(errore.message, !errore.pageIgnored);
   } finally {
-    altri.classList.remove("in-corso");
+    more.classList.remove("in-corso");
   }
 }
 
