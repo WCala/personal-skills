@@ -337,6 +337,28 @@ async function apriNelBrowser(url) {
 const offerSource = (migliore) =>
   [`da ${migliore.negozio}`, migliore.regione && `regione ${migliore.regione}`, migliore.coupon && `con il coupon ${migliore.coupon}`].filter(Boolean).join(", ");
 
+/** What a list entry or a sheet says when no key is shown: `stale` is the entry's staleLabel. */
+const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chiave che puoi usare");
+
+/** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
+function sheetHeader(titolo, immagine, ...righe) {
+  const copertina = el("img", { className: "copertina grande", alt: "" });
+  if (immagine) copertina.src = immagine;
+  const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
+  h1.dataset.fuoco = "titolo";
+  return el("header", { className: "testata" }, copertina, el("div", {}, h1, ...righe.map((riga) => el("p", { textContent: riga }))));
+}
+
+/** The best offer on a sheet: price, where it comes from, a label, the comparison with the official store. */
+function priceLines(migliore, ufficiale, etichetta) {
+  return [
+    el("p", { className: "cifra", textContent: euro(migliore.centesimi) }),
+    el("p", { className: "da", textContent: offerSource(migliore) }),
+    el("p", { className: "stato-chiave" }, etichetta),
+    confronto(migliore, ufficiale),
+  ];
+}
+
 /** La barra di confronto: intera è il prezzo ufficiale, la parte piena è il prezzo migliore. */
 function confronto(migliore, ufficiale) {
   const r = risparmio(migliore, ufficiale);
@@ -384,12 +406,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
 
   const torna = bottoneIndietro(gioco, indietro);
 
-  const copertina = el("img", { className: "copertina grande", alt: "" });
-  const immagine = immagineFidata(gioco.immagine) ?? prodotto.immagine;
-  if (immagine) copertina.src = immagine;
-  const titolo = el("h1", { textContent: gioco.titolo, tabIndex: -1 });
-  titolo.dataset.fuoco = "titolo";
-  const testata = el("header", { className: "testata" }, copertina, el("div", {}, titolo, el("p", { textContent: descrizione(gioco) })));
+  const testata = sheetHeader(gioco.titolo, immagineFidata(gioco.immagine) ?? prodotto.immagine, descrizione(gioco));
 
   const scelta = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   scelta.dataset.fuoco = "edizione";
@@ -400,12 +417,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   const prezzo = el("section", { className: "prezzo" });
   if (migliore) {
     azioni.append(bottone("pieno", "Apri l'offerta", () => apriNelBrowser(linkOfferta(migliore))));
-    prezzo.append(
-      el("p", { className: "cifra", textContent: euro(migliore.centesimi) }),
-      el("p", { className: "da", textContent: offerSource(migliore) }),
-      el("p", { className: "stato-chiave" }, etichettaAttivazione(statoOfferta(migliore, contesto.paese), migliore)),
-      confronto(migliore, ufficiale),
-    );
+    prezzo.append(...priceLines(migliore, ufficiale, etichettaAttivazione(statoOfferta(migliore, contesto.paese), migliore)));
   } else {
     const dellEdizione = chiavi(prodotto, edizione);
     // Senza i siti evitati ci sarebbe una chiave utilizzabile? Allora il motivo sono quelli.
@@ -512,29 +524,14 @@ function bottoneIndietro(gioco, indietro) {
  */
 function showSaved(gioco, dati, indietro) {
   const scheda = savedSheet(dati, contesto);
-  const copertina = el("img", { className: "copertina grande", alt: "" });
-  if (scheda.image) copertina.src = scheda.image;
-  const titolo = el("h1", { textContent: scheda.title, tabIndex: -1 });
-  titolo.dataset.fuoco = "titolo";
-  const testata = el("header", { className: "testata" }, copertina,
-    el("div", {}, titolo, el("p", { textContent: descrizione(gioco) }), el("p", { textContent: `Edizione ${scheda.edition}` })));
+  const testata = sheetHeader(scheda.title, scheda.image, descrizione(gioco), `Edizione ${scheda.edition}`);
 
   const prezzo = el("section", { className: "prezzo" });
   const etichetta = scheda.stale
     ? el("em", { className: "etichetta", textContent: scheda.stale })
     : scheda.activation ? etichettaAttivazione(scheda.activation, scheda.best) : "";
-  if (scheda.best) {
-    prezzo.append(
-      el("p", { className: "cifra", textContent: euro(scheda.best.centesimi) }),
-      el("p", { className: "da", textContent: offerSource(scheda.best) }),
-      el("p", { className: "stato-chiave" }, etichetta),
-      confronto(scheda.best, scheda.official),
-    );
-  } else {
-    prezzo.append(
-      el("p", { className: "nota", textContent: scheda.stale ? "Nessuna chiave in vendita." : "Nessuna chiave che puoi usare." }),
-      etichetta ? el("p", { className: "stato-chiave" }, etichetta) : "");
-  }
+  if (scheda.best) prezzo.append(...priceLines(scheda.best, scheda.official, etichetta));
+  else prezzo.append(el("p", { className: "nota", textContent: `${noKeyText(scheda.stale)}.` }), etichetta ? el("p", { className: "stato-chiave" }, etichetta) : "");
 
   const letti = quando(scheda.readAt);
   const nota = el("p", { className: "nota", textContent: `Prezzi salvati ${letti}. Leggo quelli di adesso da Allkeyshop…` });
@@ -608,7 +605,7 @@ function rigaLista(voce) {
       prezzo.append(barra, el("span", { textContent: `${r.percento}% in meno di ${data.ufficiale.negozio}` }));
     }
   } else {
-    prezzo.append(el("span", { textContent: perQuestoPaese ? "Nessuna chiave che puoi usare" : "Nessuna chiave in vendita" }));
+    prezzo.append(el("span", { textContent: noKeyText(stale) }));
   }
 
   const etichette = el("div", { className: "etichette" });
