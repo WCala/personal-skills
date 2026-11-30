@@ -339,6 +339,20 @@ if (r.ok) {
 - The browser's `fetch()` works only for the skill's own files and the SDK. Images (`<img>`) and media
   can load from the hosts in `net.allow`.
 
+To space out the requests to a site even across closing and reopening the skill:
+
+```js
+const ms = await personal.net.sinceLastFetch("https://www.example.com/");
+// milliseconds since this skill's last personal.net.fetch to that host on this device;
+// if there was none, since the app started
+```
+
+- Same rules as `fetch` for the address (only the host counts). The time is measured by the
+  app with a clock that does not follow the device's clock, so changing the time does not
+  move it; it is not saved and not synced: it starts again when the app restarts.
+- Added in app 0.1.2: check that it exists (`typeof personal.net.sinceLastFetch ===
+  "function"`) before using it.
+
 ### Opening a link
 
 The frame cannot open pages by itself (`<a target="_blank">` and `window.open` do not
@@ -404,11 +418,12 @@ personal.app.onBack(() => {
 
 ### Older versions of the app
 
-Settings, country, links and Back came later than storage and network. To support older
-versions of the app, check `typeof personal.settings === "object"`,
+Settings, country, links, Back and `sinceLastFetch` came later than storage and network.
+To support older versions of the app, check `typeof personal.settings === "object"`,
 `typeof personal.app.paese === "function"`,
-`typeof personal.app.openExternal === "function"` and
-`typeof personal.app.onBack === "function"` before using them. An older app never asks
+`typeof personal.app.openExternal === "function"`,
+`typeof personal.app.onBack === "function"` and
+`typeof personal.net.sinceLastFetch === "function"` before using them. An older app never asks
 for Back: the arrow goes to its Home.
 
 ## What a skill cannot do, and why
@@ -494,6 +509,18 @@ Rules of this catalog:
   `main`. If two branches regenerated `index.json`, regenerate it again after the merge
   instead of choosing between the two versions.
 - After a merge into `main`, the app sees the change within a few minutes.
+
+How the app installs a new version (from 0.1.2, on Linux and Android): when it starts, and
+when a skill is closed, it reads the catalog again. A newer version installs by itself,
+without asking, only if it comes from the same repository and asks for nothing more: the same
+`permissions`, `net.allow` the same or narrower, nothing new in `requires` and `provides`,
+the same `kind`. Every file is downloaded and checked against `index.json` before the
+installed version is touched; if one does not match, the previous version stays. An open
+skill is never updated, and its data is not touched. Any other new version waits for the
+user, who sees it on the skill's icon and in the skill, and is asked for the permissions.
+The user can turn automatic updates off in the Settings. So a version that asks for a new
+host or permission does not reach anyone without their yes; anything else in a new version
+does, by itself.
 
 ## License
 
