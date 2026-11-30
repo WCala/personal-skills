@@ -11,8 +11,8 @@ const pausa = (ms) => new Promise((fatto) => setTimeout(fatto, ms));
 export function creaCoda({ intervallo = 5000, adesso = () => performance.now(), attendi = pausa, ultimaFa = null } = {}) {
   const inAttesa = [];
   let attiva = false;
-  // Si parte dal momento dell'apertura: riaprendo la skill non si sa quando è partita
-  // l'ultima richiesta della volta prima, quindi la prima aspetta un intervallo intero.
+  // Until the app says when this device last asked the site (`ultimaFa`), the count starts
+  // at the opening: without it the first request waits a whole interval.
   let ultimaPartenza = adesso();
   let pronta = null;
 

@@ -764,6 +764,6 @@ $("cerca").addEventListener("submit", (evento) => {
 disegnaFiltri();
 apriLista();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
-// chi compra (un altro paese, altri siti evitati, voci della 1.0.0). La coda fa passare
-// 5 secondi dall'apertura prima della prima richiesta.
+// chi compra (un altro paese, altri siti evitati, voci della 1.0.0). The queue keeps 5
+// seconds from this device's last request to the site (or from the opening, in older apps).
 allineaLista();
