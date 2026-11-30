@@ -19,6 +19,11 @@ il negozio ufficiale.
   della chiave migliore. Quanto è «poco» lo decidi tu.
 - Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
   quando lo chiedi tu.
+- Aprendo un gioco della lista mostra subito i prezzi salvati, con la loro data, mentre
+  legge quelli di adesso.
+- La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
+  gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
+  alla lista. Dalla lista si torna alla Home dell'app.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare
@@ -113,6 +118,8 @@ riaggiornata si riconosce perché non ha `paese`: le mancano anche `evitati`, `o
 - `formato.js`: come si scrivono gli importi.
 - `coda.js`: la coda che distanzia le richieste.
 - `aggiorna.js`: l'aggiornamento dei prezzi della lista, una richiesta per pagina.
+- `saved.js`: ciò che la scheda mostra subito dal documento salvato.
+- `back.js`: dove porta «Indietro» dentro la skill.
 - `app.js`: l'interfaccia.
 
 Serve Personal con il paese e le impostazioni delle skill (`personal.app.paese`,

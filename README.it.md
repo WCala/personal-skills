@@ -180,6 +180,11 @@ Poi `node scripts/build-index.mjs`, e la skill è nel catalogo. Lo script contro
 parte del manifest: se l'app lo rifiuta, il motivo è in fondo all'elenco delle skill.
 `README.md` e icona sono facoltativi, ma l'app li mostra nella scheda della skill.
 
+Su Android il webview disegna un riquadro su ogni elemento che l'utente tocca. L'app lo
+toglie dalle sue pagine, ma non tocca il riquadro della skill: per toglierlo anche lì, metti
+`-webkit-tap-highlight-color: transparent;` nel `:root` della skill, e tieni uno stile
+`:focus-visible` visibile per la tastiera.
+
 ## Strumenti che servono
 
 - **Per scrivere una skill**: solo un editor di testo. Nessuna libreria, nessuna build:
@@ -382,12 +387,36 @@ button { background: var(--gp-accent); color: var(--gp-accent-ink); }
 personal.app.onThemeChange(({ accent, accentInk }) => { /* for charts and canvas */ });
 ```
 
+### Indietro
+
+La freccia nella barra della skill e il tasto Indietro di Android chiedono prima alla skill
+di tornare alla sua pagina precedente. Restituisci `true` (o una promessa di `true`) se
+l'hai fatto; `false` o niente se la skill è già alla sua prima pagina, e l'app torna alla
+sua Home:
+
+```js
+personal.app.onBack(() => {
+  if (page === "details") { showList(); return true; }
+  return false;
+});
+```
+
+- L'app aspetta circa mezzo secondo: senza risposta, o con una risposta più tarda, torna
+  alla sua Home.
+- Senza `onBack` l'SDK risponde subito «no»: Indietro porta alla Home dell'app, come prima.
+- Un gestore alla volta: uno nuovo sostituisce il vecchio. `onBack` restituisce una funzione
+  che lo toglie.
+- Il bottone Home dell'app (in basso, o nella barra laterale su PC) non chiede mai nulla
+  alla skill.
+
 ### Versioni precedenti dell'app
 
-Impostazioni, paese e link sono arrivati dopo l'archivio e la rete. Per funzionare anche
-con le versioni precedenti dell'app, controlla `typeof personal.settings === "object"`,
-`typeof personal.app.paese === "function"` e
-`typeof personal.app.openExternal === "function"` prima di usarli.
+Impostazioni, paese, link e Indietro sono arrivati dopo l'archivio e la rete. Per
+funzionare anche con le versioni precedenti dell'app, controlla
+`typeof personal.settings === "object"`, `typeof personal.app.paese === "function"`,
+`typeof personal.app.openExternal === "function"` e
+`typeof personal.app.onBack === "function"` prima di usarli. Un'app più vecchia non chiede
+mai Indietro: la freccia porta alla sua Home.
 
 ## Che cosa una skill non può fare, e perché
 

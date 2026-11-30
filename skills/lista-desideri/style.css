@@ -21,6 +21,8 @@
   --titoli: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
   --testo: "Figtree", system-ui, sans-serif;
   color-scheme: light;
+  /* No highlight box on tap (Android WebView); the focus ring (:focus-visible) stays. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 * { box-sizing: border-box; }

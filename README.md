@@ -180,6 +180,11 @@ Then `node scripts/build-index.mjs`, and the skill is in the catalog. The script
 part of the manifest: if the app rejects it, the reason is at the bottom of the list of
 skills. A `README.md` and an icon are optional, but the app shows them in the skill's card.
 
+On Android the WebView draws a box on every element the user taps. The app removes it from
+its own pages, but it does not touch the skill's frame: to remove it there too, put
+`-webkit-tap-highlight-color: transparent;` in the skill's `:root`, and keep a visible
+`:focus-visible` style for the keyboard.
+
 ## Tools you need
 
 - **To write a skill**: nothing but a text editor. No library, no build step: HTML,
@@ -378,12 +383,33 @@ button { background: var(--gp-accent); color: var(--gp-accent-ink); }
 personal.app.onThemeChange(({ accent, accentInk }) => { /* for charts and canvas */ });
 ```
 
+### Back
+
+The arrow in the skill's bar and the Android Back key first ask the skill to go back to its
+previous page. Return `true` (or a promise of `true`) if you did; `false` or nothing if the
+skill is already on its first page, and the app goes to its Home:
+
+```js
+personal.app.onBack(() => {
+  if (page === "details") { showList(); return true; }
+  return false;
+});
+```
+
+- The app waits about half a second: with no answer, or a later one, it goes to its Home.
+- Without `onBack` the SDK answers «no» at once: Back goes to the app's Home, as before.
+- One handler at a time: a new one replaces the old. `onBack` returns a function that
+  removes it.
+- The app's Home button (at the bottom, or in the sidebar on a PC) never asks the skill.
+
 ### Older versions of the app
 
-Settings, country and links came later than storage and network. To support older versions
-of the app, check `typeof personal.settings === "object"`,
-`typeof personal.app.paese === "function"` and
-`typeof personal.app.openExternal === "function"` before using them.
+Settings, country, links and Back came later than storage and network. To support older
+versions of the app, check `typeof personal.settings === "object"`,
+`typeof personal.app.paese === "function"`,
+`typeof personal.app.openExternal === "function"` and
+`typeof personal.app.onBack === "function"` before using them. An older app never asks
+for Back: the arrow goes to its Home.
 
 ## What a skill cannot do, and why
 
