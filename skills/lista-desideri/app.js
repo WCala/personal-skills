@@ -724,8 +724,13 @@ if (typeof personal.app.onBack === "function") {
     const dialog = document.querySelector("dialog.finestra[open]");
     const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
     if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-    else if (step === "sheet") conFuoco("indietro")?.click();
     else if (step === "results") apriLista();
+    else if (step === "sheet") {
+      // Without the sheet's own «Indietro» the skill does not move: the app goes Home.
+      const back = conFuoco("indietro");
+      if (!back) return false;
+      back.click();
+    }
     return step !== null;
   });
 }
