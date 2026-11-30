@@ -111,8 +111,8 @@ export function urlRicerca(testo, filtri = {}, page = 1) {
 }
 
 /**
- * Dalla pagina di ricerca: i risultati leggibili della prima pagina, quanti ne aveva la
- * pagina (`nellaPagina`), quanti sono in tutto e i filtri del sito.
+ * Dalla pagina di ricerca: i risultati leggibili, quanti sono in tutto e i filtri del sito.
+ * Also which page of results this is (`page`) and how many there are (`pages`).
  */
 export function leggiRicerca(html) {
   const dati = estraiOggetto(html, "cataloginitjs").appData;
@@ -139,7 +139,6 @@ export function leggiRicerca(html) {
       risultati,
       page,
       pages: Math.max(page, wholeNumber(risposta.pagination?.total_pages)),
-      nellaPagina: risposta.products.length,
       totale: Number(risposta.pagination?.total ?? risposta.products.length),
       filtri: {
         piattaforme: elenco(() => voci(dati.operatingSystems)),

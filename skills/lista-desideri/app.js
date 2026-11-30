@@ -94,16 +94,19 @@ const coda = creaCoda({
 // own. Older apps have no onBack, and keep them.
 const conOnBack = typeof personal.app.onBack === "function";
 
-/**
- * Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore.
- * `waiting`: a wait (at most the 5 seconds of the queue) is said only to screen readers, in
- * a region of its own, so the visible message and the layout under it do not move.
- */
-function avvisa(testo, errore = false, { waiting = false } = {}) {
-  waitingNote.textContent = waiting ? testo : "";
-  if (waiting) return;
+/** Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore. */
+function avvisa(testo, errore = false) {
+  waitingNote.textContent = "";
   stato.textContent = testo;
   stato.classList.toggle("errore", errore);
+}
+
+/**
+ * A wait (at most the 5 seconds of the queue), said only to screen readers, in a region of
+ * its own: the visible message and the layout under it do not move.
+ */
+function announceWait(testo) {
+  waitingNote.textContent = testo;
 }
 
 /**
@@ -242,6 +245,9 @@ let asking = 0;
 let ridisegna = () => {};
 
 function cambiaVista(nomeVista, comeRidisegnare) {
+  // Leaving the results: their observer (and with it the old list) goes.
+  moreObserver?.disconnect();
+  moreObserver = null;
   document.body.dataset.vista = nomeVista;
   ridisegna = comeRidisegnare;
 }
@@ -262,7 +268,7 @@ function conIlFuoco(disegna) {
 async function chiedi(messaggio, lavoro) {
   const questa = ++richiesta;
   const attuale = () => questa === richiesta;
-  avvisa(messaggio, false, { waiting: true });
+  announceWait(messaggio);
   asking++;
   try {
     await lavoro(attuale);
@@ -318,7 +324,6 @@ function countResults() {
 }
 
 function mostraRisultati() {
-  moreObserver?.disconnect();
   const { risultati, page, pages } = ultimaRicerca;
   cambiaVista("risultati", () => {});
   const list = el("ul", { className: "giochi" }, ...risultati.map(resultRow));
@@ -335,46 +340,54 @@ function mostraRisultati() {
 
 /**
  * The next 24 results, in the same queue as every request (5 seconds apart, after whatever
- * the user already asked for), added under the ones shown without a game twice. Only while
- * this very list is on screen and the user has asked for nothing else meanwhile.
+ * the user already asked for), without a game twice. A page that arrives is kept for this
+ * search even if the user has meanwhile opened a game, so Back does not ask for it again;
+ * it is drawn only into the list still on screen.
  */
 async function loadMore(list, more) {
   const search = ultimaRicerca;
   if (asking || more.classList.contains("in-corso") || search.page >= search.pages) return;
   const asked = richiesta;
-  const stillHere = () => ultimaRicerca === search && list.isConnected && richiesta === asked;
+  const sameSearch = () => ultimaRicerca === search;
+  const onScreen = () => list.isConnected && richiesta === asked;
   // Whoever is on «Mostra altri» when the results arrive goes on to the first new game (or
   // the last one): the button may go away, and the focus must not go with it.
-  const moveOn = (row) => more.contains(document.activeElement) && row?.querySelector("button")?.focus();
+  const moveOn = (row) => onScreen() && more.contains(document.activeElement) && row?.querySelector("button")?.focus();
+  const finish = () => {
+    moveOn(list.lastElementChild);
+    moreObserver?.disconnect();
+    more.remove();
+  };
   more.classList.add("in-corso");
-  avvisa("Carico altri risultati…", false, { waiting: true });
+  announceWait("Carico altri risultati…");
   try {
-    const html = await pagina(urlRicerca(search.testo, search.filtri, search.page + 1), { priorita: true, anche404: true, utile: stillHere });
-    if (html === undefined || !stillHere()) return;
+    const html = await pagina(urlRicerca(search.testo, search.filtri, search.page + 1), { priorita: true, anche404: true, utile: sameSearch });
+    if (html === undefined || !sameSearch()) return;
     const read = readMoreResults(html, search.page + 1);
-    const added = mergeResults(search.risultati, read.risultati).slice(search.risultati.length);
-    ultimaRicerca = { ...search, risultati: [...search.risultati, ...added], page: read.page, pages: read.pages, totale: read.totale };
+    const risultati = mergeResults(search.risultati, read.risultati);
+    const added = risultati.slice(search.risultati.length);
+    ultimaRicerca = { ...search, risultati, page: read.page, pages: read.pages, totale: read.totale };
+    if (!onScreen()) return;
     const rows = added.map(resultRow);
     list.append(...rows);
-    moveOn(rows[0] ?? list.lastElementChild);
-    if (ultimaRicerca.page >= ultimaRicerca.pages) {
-      moreObserver?.disconnect();
-      more.remove();
-    } else {
+    moveOn(rows[0]);
+    if (read.page >= read.pages) finish();
+    else if (added.length) {
       // Still in view (few new games): the observer would not fire again by itself.
       moreObserver?.unobserve(more);
       moreObserver?.observe(more);
+    } else {
+      // Nothing new on this page: the next one only on «Mostra altri».
+      moreObserver?.unobserve(more);
     }
     countResults();
   } catch (errore) {
-    if (!stillHere()) return;
-    if (errore.pageIgnored) {
-      moveOn(list.lastElementChild);
-      moreObserver?.disconnect();
-      more.remove();
-      ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
-    }
+    if (!sameSearch()) return;
+    if (errore.pageIgnored) ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
+    if (!onScreen()) return;
+    if (errore.pageIgnored) finish();
     // After an error nothing reloads by itself: «Mostra altri» tries again.
+    else moreObserver?.unobserve(more);
     avvisa(errore.message, !errore.pageIgnored);
   } finally {
     more.classList.remove("in-corso");
