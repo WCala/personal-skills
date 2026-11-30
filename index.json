@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-11-30T19:08:14.777Z",
+  "generatedAt": "2026-11-30T21:08:16.166Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
       "kind": "skill",
@@ -91,8 +91,8 @@
       "files": [
         {
           "path": "README.md",
-          "sha256": "551b1bb67bde0d03f47a33c933154acb420fa60cf50dbe9f754154f8675220d9",
-          "size": 7922
+          "sha256": "f9979d4c2422c3702af28c3858eb06b6cadc90eed9000e696479980474935cc6",
+          "size": 7953
         },
         {
           "path": "aggiorna.js",
@@ -106,8 +106,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "072345d95ec3fcad5987f3bbba95324bb16e50481810143af547e34a3dedea84",
-          "size": 37083
+          "sha256": "6727133457898c4f744f7acc51cb2ab8df7229598892900e97ac858111ad07fc",
+          "size": 37993
         },
         {
           "path": "avvisi.js",
@@ -121,8 +121,8 @@
         },
         {
           "path": "coda.js",
-          "sha256": "731fe035cc5e026acead6cfc0c56d1a49a53083ed0342cc100a2f80857909bd9",
-          "size": 2146
+          "sha256": "ae70f3f42fa5a24ded58641d50f0d11c90b9c6e3a64dd544a5b29f561bed836d",
+          "size": 2857
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -156,7 +156,7 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "f17b998ff3adcadb0924013b26a1cf77c09eb6c0dc0585e2a107813d73e60902",
+          "sha256": "a6c1c1afc2caf3f8d6d416cf3942750aca9d29f7e56ecec5c2bfb38025bfc2a9",
           "size": 829
         },
         {

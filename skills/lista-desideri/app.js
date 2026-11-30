@@ -9,7 +9,7 @@ import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
   immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
-  risparmio, urlRicerca,
+  risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { creaCoda } from "./coda.js";
@@ -84,7 +84,14 @@ const descrizione = (gioco) => `${nome({ id: gioco.tipo, nome: gioco.tipo })} pe
 
 const stato = $("stato");
 const vista = $("vista");
-const coda = creaCoda();
+// The app says how long ago this device last asked the site (personal.net.sinceLastFetch):
+// the first request then waits only what is left of the 5 seconds. Older apps: 5 seconds.
+const coda = creaCoda({
+  ultimaFa: () => (typeof personal.net.sinceLastFetch === "function" ? personal.net.sinceLastFetch(SITO) : null),
+});
+// With onBack the app's arrow and Back key go back inside the skill: no back buttons of its
+// own. Older apps have no onBack, and keep them.
+const conOnBack = typeof personal.app.onBack === "function";
 
 /** Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore. */
 function avvisa(testo, errore = false) {
@@ -294,7 +301,7 @@ function mostraRisultati() {
   const { testo, risultati, nellaPagina, totale } = ultimaRicerca;
   cambiaVista("risultati", () => {});
   vista.replaceChildren(
-    bottone("quieto", "Torna alla tua lista", apriLista),
+    conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista),
     el("ul", { className: "giochi" }, ...risultati.map((r) =>
       el("li", {}, rigaGioco({ ...r, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`)))),
   );
@@ -509,12 +516,19 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   conFuoco(fuoco)?.focus();
 }
 
-/** «Indietro» from a game sheet: back where the sheet was opened from, with the focus on that game. */
+// How to leave the game sheet on screen: back where it was opened from (onBack, Esc).
+let ritornoScheda = null;
+
+/**
+ * Back from a game sheet: to where it was opened from, with the focus on that game. The
+ * button is there only for apps without onBack.
+ */
 function bottoneIndietro(gioco, indietro) {
-  return bottone("quieto", "Indietro", () => {
+  ritornoScheda = () => {
     indietro();
     conFuoco(`apri:${gioco.pagina}`)?.focus();
-  }, { fuoco: "indietro" });
+  };
+  return conOnBack ? "" : bottone("quieto", "Indietro", ritornoScheda, { fuoco: "indietro" });
 }
 
 /**
@@ -716,24 +730,27 @@ desideri.onChange(async () => {
   }
 });
 
-// «Back» from the app (the arrow in its bar, the Android Back key): one step inside the
-// skill (back.js), with the same buttons the user would press; on the list, the app's Home.
-// Older versions of the app have no onBack: there the arrow goes Home, as before.
-if (typeof personal.app.onBack === "function") {
-  personal.app.onBack(() => {
-    const dialog = document.querySelector("dialog.finestra[open]");
-    const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
-    if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-    else if (step === "results") apriLista();
-    else if (step === "sheet") {
-      // Without the sheet's own «Indietro» the skill does not move: the app goes Home.
-      const back = conFuoco("indietro");
-      if (!back) return false;
-      back.click();
-    }
-    return step !== null;
-  });
+/**
+ * One step back inside the skill (back.js): a dialog of the skill closes as «Annulla», a
+ * game sheet goes back where it came from, the results go to the list. `false` on the list.
+ */
+function tornaIndietro() {
+  const dialog = document.querySelector("dialog.finestra[open]");
+  const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
+  if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  else if (step === "results") apriLista();
+  else if (step === "sheet") ritornoScheda();
+  return step !== null;
 }
+
+// «Back» from the app (the arrow in its bar, the Android Back key); on the list, the app's Home.
+if (conOnBack) personal.app.onBack(tornaIndietro);
+
+// Esc does the same from the keyboard. A dialog of the skill closes on Esc by itself.
+document.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Escape" || evento.defaultPrevented || document.querySelector("dialog.finestra[open]")) return;
+  if (tornaIndietro()) evento.preventDefault();
+});
 
 $("cerca").addEventListener("submit", (evento) => {
   evento.preventDefault();
@@ -744,6 +761,6 @@ $("cerca").addEventListener("submit", (evento) => {
 disegnaFiltri();
 apriLista();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
-// chi compra (un altro paese, altri siti evitati, voci della 1.0.0). La coda fa passare
-// 5 secondi dall'apertura prima della prima richiesta.
+// chi compra (un altro paese, altri siti evitati, voci della 1.0.0). The queue keeps 5
+// seconds from this device's last request to the site (or from the opening, in older apps).
 allineaLista();

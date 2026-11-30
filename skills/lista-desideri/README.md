@@ -23,7 +23,7 @@ il negozio ufficiale.
   legge quelli di adesso.
 - La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
   gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
-  alla lista. Dalla lista si torna alla Home dell'app.
+  alla lista. Dalla lista si torna alla Home dell'app. Da tastiera, Esc fa lo stesso.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare

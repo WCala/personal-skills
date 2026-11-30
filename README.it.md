@@ -343,6 +343,20 @@ if (r.ok) {
 - `fetch()` del browser funziona solo per i file della skill stessa e per l'SDK. Immagini (`<img>`) e
   media si possono caricare dagli host in `net.allow`.
 
+Per distanziare le richieste a un sito anche quando la skill si chiude e si riapre:
+
+```js
+const ms = await personal.net.sinceLastFetch("https://www.example.com/");
+// millisecondi dall'ultima personal.net.fetch di questa skill verso quell'host su questo
+// dispositivo; se non ce n'è stata nessuna, dall'avvio dell'app
+```
+
+- Per l'indirizzo valgono le regole di `fetch` (conta solo l'host). Il tempo lo misura l'app
+  con un orologio che non segue quello del dispositivo, quindi cambiare l'ora non lo sposta;
+  non si salva e non si sincronizza: riparte quando l'app si riavvia.
+- Arriva con l'app 0.1.2: controlla che ci sia (`typeof personal.net.sinceLastFetch ===
+  "function"`) prima di usarlo.
+
 ### Aprire un link
 
 Il riquadro non può aprire pagine da solo (`<a target="_blank">` e `window.open` non
@@ -411,11 +425,12 @@ personal.app.onBack(() => {
 
 ### Versioni precedenti dell'app
 
-Impostazioni, paese, link e Indietro sono arrivati dopo l'archivio e la rete. Per
-funzionare anche con le versioni precedenti dell'app, controlla
+Impostazioni, paese, link, Indietro e `sinceLastFetch` sono arrivati dopo l'archivio e la
+rete. Per funzionare anche con le versioni precedenti dell'app, controlla
 `typeof personal.settings === "object"`, `typeof personal.app.paese === "function"`,
-`typeof personal.app.openExternal === "function"` e
-`typeof personal.app.onBack === "function"` prima di usarli. Un'app più vecchia non chiede
+`typeof personal.app.openExternal === "function"`,
+`typeof personal.app.onBack === "function"` e
+`typeof personal.net.sinceLastFetch === "function"` prima di usarli. Un'app più vecchia non chiede
 mai Indietro: la freccia porta alla sua Home.
 
 ## Che cosa una skill non può fare, e perché
@@ -502,6 +517,18 @@ Regole di questo catalogo:
   spingere `main`. Se due rami hanno rigenerato `index.json`, dopo il merge va rigenerato
   ancora, non scelto tra le due versioni.
 - Dopo un merge su `main`, l'app vede la modifica entro qualche minuto.
+
+Come l'app installa una versione nuova (dalla 0.1.2, su Linux e Android): all'avvio, e quando
+si chiude una skill, rilegge il catalogo. Una versione più alta si installa da sola, senza
+chiedere, solo se arriva dallo stesso repository e non chiede nulla di più: gli stessi
+`permissions`, `net.allow` uguale o più stretto, nulla di nuovo in `requires` e `provides`,
+lo stesso `kind`. Ogni file si scarica e si controlla con `index.json` prima di toccare la
+versione installata; se uno non corrisponde, resta la versione di prima. Una skill aperta non
+si aggiorna mai, e i suoi dati non si toccano. Ogni altra versione nuova aspetta l'utente, che
+la vede sull'icona della skill e nella skill, e gli si chiedono i permessi. L'utente può
+spegnere gli aggiornamenti automatici nelle Impostazioni. Quindi una versione che chiede un
+host o un permesso nuovo non arriva a nessuno senza il suo sì; tutto il resto di una versione
+nuova arriva, da solo.
 
 ## Licenza
 
