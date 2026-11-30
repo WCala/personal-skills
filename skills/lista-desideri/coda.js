@@ -17,12 +17,13 @@ export function creaCoda({ intervallo = 5000, adesso = () => performance.now(), 
   let pronta = null;
 
   /** Once: the start of the last request, from the app's answer when it is a valid age. */
-  function leggiUltima() {
-    return Promise.resolve()
-      .then(ultimaFa)
-      .then((ms) => {
-        if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) ultimaPartenza = adesso() - ms;
-      }, () => {});
+  async function leggiUltima() {
+    try {
+      const ms = await ultimaFa();
+      if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) ultimaPartenza = adesso() - ms;
+    } catch {
+      // No answer: the whole interval, as without the app's clock.
+    }
   }
 
   /** Toglie dalla testa della coda le richieste che non servono più: non consumano il turno. */

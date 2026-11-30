@@ -9,7 +9,7 @@ import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
   immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
-  risparmio, urlRicerca,
+  risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { creaCoda } from "./coda.js";
@@ -87,7 +87,7 @@ const vista = $("vista");
 // The app says how long ago this device last asked the site (personal.net.sinceLastFetch):
 // the first request then waits only what is left of the 5 seconds. Older apps: 5 seconds.
 const coda = creaCoda({
-  ultimaFa: () => (typeof personal.net.sinceLastFetch === "function" ? personal.net.sinceLastFetch("https://www.allkeyshop.com/") : null),
+  ultimaFa: () => (typeof personal.net.sinceLastFetch === "function" ? personal.net.sinceLastFetch(SITO) : null),
 });
 // With onBack the app's arrow and Back key go back inside the skill: no back buttons of its
 // own. Older apps have no onBack, and keep them.
@@ -739,10 +739,7 @@ function tornaIndietro() {
   const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
   if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
   else if (step === "results") apriLista();
-  else if (step === "sheet") {
-    if (!ritornoScheda) return false;
-    ritornoScheda();
-  }
+  else if (step === "sheet") ritornoScheda();
   return step !== null;
 }
 
