@@ -5,6 +5,7 @@
 // scheda mostra subito dal documento salvato in saved.js.
 
 import { creaAggiornatore } from "./aggiorna.js";
+import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
   immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
@@ -714,6 +715,20 @@ desideri.onChange(async () => {
     // La lista a schermo resta quella di prima: il prossimo cambiamento la rilegge.
   }
 });
+
+// «Back» from the app (the arrow in its bar, the Android Back key): one step inside the
+// skill (back.js), with the same buttons the user would press; on the list, the app's Home.
+// Older versions of the app have no onBack: there the arrow goes Home, as before.
+if (typeof personal.app.onBack === "function") {
+  personal.app.onBack(() => {
+    const dialog = document.querySelector("dialog.finestra[open]");
+    const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
+    if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    else if (step === "sheet") conFuoco("indietro")?.click();
+    else if (step === "results") apriLista();
+    return step !== null;
+  });
+}
 
 $("cerca").addEventListener("submit", (evento) => {
   evento.preventDefault();
