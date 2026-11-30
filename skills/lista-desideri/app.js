@@ -349,13 +349,12 @@ function sheetHeader(titolo, immagine, ...righe) {
   return el("header", { className: "testata" }, copertina, el("div", {}, h1, ...righe.map((riga) => el("p", { textContent: riga }))));
 }
 
-/** The best offer on a sheet: price, where it comes from, a label, the comparison with the official store. */
-function priceLines(migliore, ufficiale, etichetta) {
+/** The best offer on a sheet: price, where it comes from and a label. */
+function priceLines(migliore, etichetta) {
   return [
     el("p", { className: "cifra", textContent: euro(migliore.centesimi) }),
     el("p", { className: "da", textContent: offerSource(migliore) }),
     el("p", { className: "stato-chiave" }, etichetta),
-    confronto(migliore, ufficiale),
   ];
 }
 
@@ -417,7 +416,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   const prezzo = el("section", { className: "prezzo" });
   if (migliore) {
     azioni.append(bottone("pieno", "Apri l'offerta", () => apriNelBrowser(linkOfferta(migliore))));
-    prezzo.append(...priceLines(migliore, ufficiale, etichettaAttivazione(statoOfferta(migliore, contesto.paese), migliore)));
+    prezzo.append(...priceLines(migliore, etichettaAttivazione(statoOfferta(migliore, contesto.paese), migliore)), confronto(migliore, ufficiale));
   } else {
     const dellEdizione = chiavi(prodotto, edizione);
     // Senza i siti evitati ci sarebbe una chiave utilizzabile? Allora il motivo sono quelli.
@@ -523,37 +522,50 @@ function bottoneIndietro(gioco, indietro) {
  * `failed`, which says on the sheet that the fresh prices did not arrive.
  */
 function showSaved(gioco, dati, indietro) {
-  const scheda = savedSheet(dati, contesto);
-  const testata = sheetHeader(scheda.title, scheda.image, descrizione(gioco), `Edizione ${scheda.edition}`);
+  const sheet = savedSheet(dati, contesto);
+  const header = sheetHeader(sheet.title, sheet.image, descrizione(gioco), `Edizione ${sheet.edition}`);
 
-  const prezzo = el("section", { className: "prezzo" });
-  const etichetta = scheda.stale
-    ? el("em", { className: "etichetta", textContent: scheda.stale })
-    : scheda.activation ? etichettaAttivazione(scheda.activation, scheda.best) : "";
-  if (scheda.best) prezzo.append(...priceLines(scheda.best, scheda.official, etichetta));
-  else prezzo.append(el("p", { className: "nota", textContent: `${noKeyText(scheda.stale)}.` }), etichetta ? el("p", { className: "stato-chiave" }, etichetta) : "");
+  // Prices computed for another country or for sites the user now avoids: price and
+  // source only, without the comparison, as the list row does.
+  const price = el("section", { className: "prezzo" });
+  const label = sheet.stale
+    ? el("em", { className: "etichetta", textContent: sheet.stale })
+    : sheet.activation ? etichettaAttivazione(sheet.activation, sheet.best) : "";
+  if (sheet.best) price.append(...priceLines(sheet.best, label), sheet.stale ? "" : confronto(sheet.best, sheet.official));
+  else price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale)}.` }), label ? el("p", { className: "stato-chiave" }, label) : "");
 
-  const letti = quando(scheda.readAt);
-  const nota = el("p", { className: "nota", textContent: `Prezzi salvati ${letti}. Leggo quelli di adesso da Allkeyshop…` });
+  const readAt = quando(sheet.readAt);
+  const note = el("p", { className: "nota", textContent: `Prezzi salvati ${readAt}. Leggo quelli di adesso da Allkeyshop…` });
+  // A late answer for a sheet opened before must not draw over this one (see `ancoraQui`).
+  schedaAperta = null;
   cambiaVista("scheda", () => {});
-  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(gioco, indietro), testata, prezzo, nota));
+  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(gioco, indietro), header, price, note));
   conFuoco("titolo")?.focus();
   return {
-    failed(motivo, riprova) {
-      const frase = /[.!?]$/.test(motivo) ? motivo : `${motivo}.`;
-      nota.replaceChildren(`Non ho potuto leggere i prezzi di adesso: ${frase} Questi sono di ${letti}. `,
-        bottone("quieto", "Riprova", riprova, { fuoco: "riprova" }));
+    /** Says on the sheet why the fresh prices are missing; «Riprova» only when trying again can help. */
+    failed(error, retry) {
+      const sentence = /[.!?]$/.test(error.message) ? error.message : `${error.message}.`;
+      if (error.soloQuestaPagina || error.noOffers) {
+        note.replaceChildren(`${sentence} I prezzi qui sopra sono quelli salvati ${readAt}.`);
+      } else {
+        note.replaceChildren(`Non ho potuto leggere i prezzi di adesso: ${sentence} Questi sono di ${readAt}. `,
+          bottone("quieto", "Riprova", retry, { fuoco: "riprova" }));
+      }
     },
   };
 }
 
+/** The list's current document for a saved entry: it may have been updated since it was opened. */
+const latestSaved = (dati) =>
+  lista.find((v) => v.data?.pagina === dati.pagina && v.data?.edizione?.id === dati.edizione?.id)?.data ?? dati;
+
 /**
- * Apre la scheda di un gioco leggendo la sua pagina. `salvato`: il documento della lista,
- * se il gioco viene da lì; la scheda lo mostra subito, mentre la pagina arriva.
+ * Opens a game's sheet by reading its page. `salvato`: the list document, when the game
+ * comes from the list; the sheet shows it at once while the page arrives.
  */
 function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null) {
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
-    const provvisoria = salvato ? showSaved(gioco, salvato, indietro) : null;
+    const saved = salvato ? showSaved(gioco, salvato, indietro) : null;
     try {
       const html = await pagina(gioco.pagina, { priorita: true, utile: attuale });
       if (html === undefined) return;
@@ -562,13 +574,13 @@ function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null) {
       aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
       if (!attuale()) return;
       const edizione = prodotto.edizioni.some((e) => e.id === edizioneVoluta) ? edizioneVoluta : edizionePredefinita(prodotto);
-      if (!edizione) throw new Error(`Al momento «${gioco.titolo}» non ha offerte.`);
-      // Chi aspettava su «Indietro» della scheda salvata ci resta.
+      if (!edizione) throw Object.assign(new Error(`Al momento «${gioco.titolo}» non ha offerte.`), { noOffers: true });
+      // Whoever waited on the saved sheet's «Indietro» stays there.
       const fuoco = document.activeElement?.dataset?.fuoco === "indietro" ? "indietro" : "titolo";
       mostraScheda(gioco, prodotto, edizione, new Date(), indietro, fuoco);
       avvisa(edizioneVoluta && edizione !== edizioneVoluta ? "L'edizione che avevi in lista non ha offerte in questo momento: ecco un'altra edizione." : "");
     } catch (errore) {
-      if (provvisoria && attuale()) provvisoria.failed(errore.message, () => apriScheda(gioco, indietro, edizioneVoluta, salvato));
+      if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, indietro, edizioneVoluta, latestSaved(salvato)));
       throw errore;
     }
   });
