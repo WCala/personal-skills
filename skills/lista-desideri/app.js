@@ -13,6 +13,7 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { creaCoda } from "./coda.js";
+import { coverKey, createCovers, shrink, validCover } from "./copertine.js";
 import { euro } from "./formato.js";
 import { conviene, sogliaInCentesimi, testoConviene } from "./occasioni.js";
 import { etichettaStato, nelPaese, STATI, statoOfferta } from "./regioni.js";
@@ -131,6 +132,10 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null } 
 
 let impostazioni;
 let desideri;
+let copertine;
+/** Saved covers by product (copertine.js), as they are in the archive: checked when shown. */
+let covers = new Map();
+const coverMap = (docs) => new Map(docs.map((d) => [d.id, d.data]));
 let elenchi = FILTRI_INIZIALI;
 let scelti = {};
 // La lista: un documento per gioco ed edizione nella raccolta `desideri` (vedi `documentoDesiderio`).
@@ -153,12 +158,14 @@ try {
   }
   impostazioni = personal.storage.collection("impostazioni");
   desideri = personal.storage.collection("desideri");
+  copertine = personal.storage.collection("covers");
   contesto = { ...contesto, paese: await personal.app.paese() };
   usaImpostazioni(await personal.settings.get());
   const salvate = (await impostazioni.get("main"))?.data ?? {};
   elenchi = { ...FILTRI_INIZIALI, ...salvate.elenchi };
   scelti = salvate.filtri ?? {};
   lista = await desideri.list();
+  covers = coverMap(await copertine.list());
 } catch (errore) {
   avvisa(`La skill non è riuscita a partire: ${errore.message}`, true);
   throw errore;
@@ -297,10 +304,24 @@ function leggiFiltri() {
 
 // ---- Ricerca ----------------------------------------------------------------
 
-function rigaGioco({ titolo, immagine, dettaglio }, alClic, fuoco) {
-  const copertina = el("img", { className: "copertina", alt: "", loading: "lazy" });
-  // L'indirizzo può venire dall'archivio: si mostra solo un'immagine del sito.
-  if (immagineFidata(immagine)) copertina.src = immagineFidata(immagine);
+/**
+ * An image element for a `data:` address only (a checked cover, or what personal.net.image
+ * gave): nothing the skill shows ever loads from the web.
+ */
+function dataImage(img, url) {
+  if (typeof url === "string" && url.startsWith("data:image/")) img.src = url;
+  return img;
+}
+
+/** Shows a saved cover in `img` if it is a valid one (copertine.js); otherwise the empty frame. */
+function showCover(img, doc) {
+  const url = validCover(doc);
+  if (url) dataImage(img, url).decode?.().catch(() => img.removeAttribute("src"));
+  return img;
+}
+
+function rigaGioco({ titolo, copertina: cover, dettaglio }, alClic, fuoco) {
+  const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
   const testo = el("div", {}, el("strong", { textContent: titolo }), el("span", { textContent: dettaglio }));
   const riga = bottone("gioco", "", alClic, { fuoco });
   riga.append(copertina, testo);
@@ -433,9 +454,8 @@ const offerSource = (migliore) =>
 const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chiave che puoi usare");
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
-function sheetHeader(titolo, immagine, ...righe) {
-  const copertina = el("img", { className: "copertina grande", alt: "" });
-  if (immagine) copertina.src = immagine;
+function sheetHeader(titolo, cover, ...righe) {
+  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), cover);
   const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
   h1.dataset.fuoco = "titolo";
   return el("header", { className: "testata" }, copertina, el("div", {}, h1, ...righe.map((riga) => el("p", { textContent: riga }))));
@@ -497,7 +517,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
 
   const torna = bottoneIndietro(gioco, indietro);
 
-  const testata = sheetHeader(gioco.titolo, immagineFidata(gioco.immagine) ?? prodotto.immagine, descrizione(gioco));
+  const testata = sheetHeader(gioco.titolo, covers.get(coverKey({ prodotto: gioco.id })), descrizione(gioco));
 
   const scelta = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   scelta.dataset.fuoco = "edizione";
@@ -623,7 +643,7 @@ function bottoneIndietro(gioco, indietro) {
  */
 function showSaved(gioco, dati, indietro) {
   const sheet = savedSheet(dati, contesto);
-  const header = sheetHeader(sheet.title, sheet.image, descrizione(gioco), `Edizione ${sheet.edition}`);
+  const header = sheetHeader(sheet.title, covers.get(coverKey(dati)), descrizione(gioco), `Edizione ${sheet.edition}`);
 
   // Prices computed for another country or for sites the user now avoids: price and
   // source only, without the comparison, as the list row does.
@@ -700,7 +720,7 @@ function aggiorna(lavoro) {
 function rigaLista(voce) {
   const { data } = voce;
   const gioco = rigaGioco(
-    { titolo: data.titolo, immagine: data.immagine, dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
+    { titolo: data.titolo, copertina: covers.get(coverKey(data)), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
     () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data),
     `apri:${data.pagina}:${voce.id}`,
   );
@@ -804,6 +824,37 @@ function apriLista() {
   disegnaLista();
 }
 
+// Covers of the saved games (copertine.js): asked from the app with personal.net.image, in the
+// queue as automatic requests, redrawn small on a canvas. Older apps have no net.image: the
+// rows keep their empty frame.
+const loadImage = (url) => {
+  const img = dataImage(new Image(), url);
+  return img.decode().then(() => img);
+};
+function drawImage(img, width, height, type, quality) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+  return canvas.toDataURL(type, quality);
+}
+const coverRequests =
+  typeof personal.net.image === "function"
+    ? createCovers({
+        queue: coda,
+        image: (url) => personal.net.image(url),
+        trusted: immagineFidata,
+        shrink: (url) => shrink(url, { load: loadImage, draw: drawImage }),
+        save: (key, doc) => copertine.put(key, doc),
+      })
+    : null;
+
+/** Asks for the missing covers of the list, and drops those of products no longer in it. */
+function syncCovers() {
+  const keys = new Set(lista.map((voce) => coverKey(voce.data)).filter(Boolean));
+  for (const key of covers.keys()) if (!keys.has(key)) copertine.delete(key).catch(() => {});
+  if (!coverRequests) return;
+  for (const voce of lista) if (!covers.has(coverKey(voce.data))) coverRequests.request(voce.data);
+}
+
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
 let letture = 0;
 desideri.onChange(async () => {
@@ -813,8 +864,23 @@ desideri.onChange(async () => {
     if (questa !== letture) return;
     lista = nuova;
     ridisegna();
+    syncCovers();
   } catch {
     // La lista a schermo resta quella di prima: il prossimo cambiamento la rilegge.
+  }
+});
+
+// A cover saved here or arriving from another device: the rows and the sheet show it.
+let coverReads = 0;
+copertine.onChange(async () => {
+  const mine = ++coverReads;
+  try {
+    const docs = await copertine.list();
+    if (mine !== coverReads) return;
+    covers = coverMap(docs);
+    ridisegna();
+  } catch {
+    // The covers on screen stay as they were.
   }
 });
 
@@ -848,6 +914,7 @@ $("cerca").addEventListener("submit", (evento) => {
 
 disegnaFiltri();
 apriLista();
+syncCovers();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
 // chi compra (un altro paese, altri siti evitati, voci della 1.0.0). The queue keeps 5
 // seconds from this device's last request to the site (or from the opening, in older apps).

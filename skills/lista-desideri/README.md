@@ -64,18 +64,28 @@ Il permesso serve per due soli siti:
 
 - `www.allkeyshop.com`: le pagine di ricerca e dei prodotti, da cui legge i prezzi, e i
   link delle offerte che apri nel browser;
-- `cdn.allkeyshop.com`: le copertine dei giochi.
+- `cdn.allkeyshop.com`: le copertine dei giochi che hai in lista.
 
 La skill rispetta le regole che il sito dà ai programmi automatici: una richiesta alla
 volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle offerte
 lasciati intatti. Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
 e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
+Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine) aspettano di più:
+almeno 10 secondi dall'ultima, più qualche secondo a caso, perché anche il telefono e il
+computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app tiene i 5 secondi
+(`net.pace` nel manifest).
+
+La skill non mostra immagini prese dal sito: la copertina di un gioco in lista la chiede
+all'app una volta, la ridisegna piccola e la salva; la ricerca non ha copertine. Con un'app
+più vecchia della 0.1.3 le copertine non ci sono.
 
 ## Dove finiscono i dati
 
-La lista resta nell'archivio dell'app, nello spazio riservato a questa skill. Al sito
-arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi che
-apri o che hai in lista (per aggiornarne i prezzi) e quelle delle copertine.
+La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
+copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB). Al
+sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
+che apri o che hai in lista (per aggiornarne i prezzi) e quelle delle copertine dei giochi in
+lista, una volta ciascuna.
 
 ## Per i connettori
 
@@ -118,6 +128,7 @@ riaggiornata si riconosce perché non ha `paese`: le mancano anche `evitati`, `o
 - `occasioni.js`: «Conviene l'ufficiale».
 - `formato.js`: come si scrivono gli importi.
 - `coda.js`: la coda che distanzia le richieste.
+- `copertine.js`: le copertine dei giochi in lista, chieste, ridisegnate e controllate.
 - `aggiorna.js`: l'aggiornamento dei prezzi della lista, una richiesta per pagina.
 - `saved.js`: ciò che la scheda mostra subito dal documento salvato.
 - `back.js`: dove porta «Indietro» dentro la skill.

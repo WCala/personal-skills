@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-11-30T22:34:26.238Z",
+  "generatedAt": "2026-12-01T22:06:56.775Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.1.6",
+      "version": "1.1.7",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
       "kind": "skill",
@@ -63,7 +63,10 @@
         "allow": [
           "www.allkeyshop.com",
           "cdn.allkeyshop.com"
-        ]
+        ],
+        "pace": {
+          "allkeyshop.com": 5
+        }
       },
       "platforms": [],
       "provides": [
@@ -90,9 +93,14 @@
       ],
       "files": [
         {
+          "path": "NOVITA.md",
+          "sha256": "ae86b5a500cfb4737c542f52dce7ddc091ebf04b33161097f8f2daa5278579d7",
+          "size": 773
+        },
+        {
           "path": "README.md",
-          "sha256": "f43a733d4c2b614a2deed1420f9ccb4dfedb82f95c7ef36770b7c81d7211f144",
-          "size": 8094
+          "sha256": "1044f7fc4c1b51472a428a9adee624ea9cb008f1ae42b24ad57bf8ade2e9f7fb",
+          "size": 8868
         },
         {
           "path": "aggiorna.js",
@@ -106,8 +114,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "3a7d0c4b2159caffc17fca72181db97665b5b61bf2a8e9847a6ab617e2f24bf7",
-          "size": 41813
+          "sha256": "74ceca249284e5738b9592142a926c53e006690976cee077c043c69166ec4277",
+          "size": 44338
         },
         {
           "path": "avvisi.js",
@@ -121,8 +129,13 @@
         },
         {
           "path": "coda.js",
-          "sha256": "ae70f3f42fa5a24ded58641d50f0d11c90b9c6e3a64dd544a5b29f561bed836d",
-          "size": 2857
+          "sha256": "44c344e579a40a5e00ee1af6b345db8ba33e8f985b8e6b58aacba7f01a3ec69d",
+          "size": 3965
+        },
+        {
+          "path": "copertine.js",
+          "sha256": "214131b7781665e13ea5c0aea15a9ff5ef2e8ad59d0905baa244949f92135f48",
+          "size": 4605
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -156,8 +169,8 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "392ff734e394bd755d8796409b1231ef0c9ea734d1eada98c877d956e3b876d4",
-          "size": 829
+          "sha256": "3e4bf700630ef42ba4dc65874f4dfbf807dc3b1db444e31a185e1461b4567783",
+          "size": 862
         },
         {
           "path": "occasioni.js",

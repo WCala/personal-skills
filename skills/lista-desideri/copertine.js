@@ -1,0 +1,108 @@
+// Covers of the saved games. The skill never shows an image from the site: it asks the app for
+// the cover (personal.net.image, in its own queue as an automatic request), redraws it small
+// on a canvas and saves only the result in the `covers` collection, one document per product:
+// `{ dataUrl, larghezza, altezza }`. A document that arrives from synchronization or a backup
+// is checked before it is shown. No DOM here: loading and drawing come from outside, so this
+// runs in Node too.
+
+/** The longest side of a saved cover, in pixels, and the most a document may weigh. */
+export const COVER_SIDE = 160;
+export const COVER_MAX = 24 * 1024;
+
+const TYPES = {
+  "image/webp": (b) => b.length >= 12 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  "image/png": (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v),
+};
+
+function ascii(bytes, from, to) {
+  return String.fromCharCode(...bytes.slice(from, to));
+}
+
+/** The first bytes of a base64 text, or `null` if it is not base64. */
+function firstBytes(base64, count = 16) {
+  if (base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+  const binary = atob(base64.slice(0, Math.ceil((count * 4) / 3 / 4) * 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+const side = (n) => Number.isInteger(n) && n >= 1 && n <= COVER_SIDE;
+
+/**
+ * The cover's `data:` address if the document is a cover the skill may show: a WebP, JPEG or
+ * PNG whose first bytes match its type, within the weight, with whole sizes up to 160 px.
+ * Anything else (another type, an address on the web, broken base64): `null`.
+ */
+export function validCover(doc) {
+  if (!doc || typeof doc !== "object" || typeof doc.dataUrl !== "string") return null;
+  if (doc.dataUrl.length > COVER_MAX || !side(doc.larghezza) || !side(doc.altezza)) return null;
+  const match = /^data:(image\/(?:webp|jpeg|png));base64,(.+)$/.exec(doc.dataUrl);
+  if (!match) return null;
+  const bytes = firstBytes(match[2]);
+  return bytes && TYPES[match[1]](bytes) ? doc.dataUrl : null;
+}
+
+/** The size of the redrawn cover: the longest side at most 160 px, never enlarged. */
+export function coverSize(width, height) {
+  const scale = Math.min(1, COVER_SIDE / Math.max(width, height));
+  return { larghezza: Math.max(1, Math.round(width * scale)), altezza: Math.max(1, Math.round(height * scale)) };
+}
+
+/** The key of a game's cover: its product on the site (two editions share it), or `null`. */
+export function coverKey(data) {
+  const key = data?.prodotto == null ? "" : String(data.prodotto);
+  return /^[A-Za-z0-9._:-]{1,128}$/.test(key) ? key : null;
+}
+
+const QUALITIES = [0.8, 0.65, 0.5, 0.35];
+
+/**
+ * Redraws an image (a `data:` address from personal.net.image) as a small cover: WebP, or
+ * JPEG where the canvas cannot make WebP, lowering the quality until it fits the weight.
+ * `load(src)` gives `{ width, height }`; `draw(img, w, h, type, quality)` gives a `data:`
+ * address (as canvas.toDataURL). `null` when it cannot be read or never fits.
+ */
+export async function shrink(dataUrl, { load, draw }) {
+  let img;
+  try {
+    img = await load(dataUrl);
+  } catch {
+    return null;
+  }
+  const { larghezza, altezza } = coverSize(img.width, img.height);
+  for (const type of ["image/webp", "image/jpeg"]) {
+    for (const quality of QUALITIES) {
+      const out = draw(img, larghezza, altezza, type, quality);
+      // A canvas without WebP answers with PNG: then JPEG.
+      if (!out.startsWith(`data:${type};`)) break;
+      const doc = { dataUrl: out, larghezza, altezza };
+      if (validCover(doc)) return doc;
+    }
+  }
+  return null;
+}
+
+/**
+ * Asks once per product, in the queue as an automatic request, for the cover of a saved
+ * game, and saves it. `image(url)`: personal.net.image; `trusted(url)`: the address if it
+ * is an image of the site the skill trusts, otherwise `null`; `shrink(dataUrl)`;
+ * `save(key, doc)`. An error is not retried until the skill opens again.
+ */
+export function createCovers({ queue, image, trusted, shrink: redraw, save }) {
+  const asked = new Set();
+  return {
+    request(data) {
+      const key = coverKey(data);
+      const url = trusted(data?.immagine);
+      if (!key || !url || asked.has(key)) return Promise.resolve();
+      asked.add(key);
+      return queue
+        .accoda(async () => image(url))
+        .then(async (img) => {
+          const doc = img && (await redraw(img.dataUrl));
+          if (doc) await save(key, doc);
+        })
+        .catch(() => {});
+    },
+  };
+}
