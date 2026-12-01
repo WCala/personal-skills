@@ -852,7 +852,8 @@ function syncCovers() {
   const keys = new Set(lista.map((voce) => coverKey(voce.data)).filter(Boolean));
   for (const key of covers.keys()) if (!keys.has(key)) copertine.delete(key).catch(() => {});
   if (!coverRequests) return;
-  for (const voce of lista) if (!covers.has(coverKey(voce.data))) coverRequests.request(voce.data);
+  // A cover document that is not a valid one (from a sync or a backup) counts as missing: the new one replaces it.
+  for (const voce of lista) if (!validCover(covers.get(coverKey(voce.data)))) coverRequests.request(voce.data);
 }
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
