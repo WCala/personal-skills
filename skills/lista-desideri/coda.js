@@ -99,3 +99,14 @@ export function creaCoda({
     },
   };
 }
+
+/**
+ * A refusal of the app's pace (`code: "rate"`, app 0.1.3: the site's turn is too far away)
+ * said with what to do; any other error unchanged.
+ */
+export function explainPace(error) {
+  if (error?.code !== "rate") return error;
+  const seconds = Math.max(1, Math.ceil((Number(error.retryAfterMs) || 0) / 1000));
+  const text = `Il sito chiede di aspettare: riprova fra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}.`;
+  return Object.assign(new Error(text), { code: "rate", retryAfterMs: error.retryAfterMs });
+}

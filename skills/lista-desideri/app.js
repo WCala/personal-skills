@@ -12,7 +12,7 @@ import {
   mergeResults, readMoreResults, risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
-import { creaCoda } from "./coda.js";
+import { creaCoda, explainPace } from "./coda.js";
 import { coverKey, createCovers, shrink, validCover } from "./copertine.js";
 import { euro } from "./formato.js";
 import { conviene, sogliaInCentesimi, testoConviene } from "./occasioni.js";
@@ -121,7 +121,7 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null } 
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  const risposta = await coda.accoda(() => personal.net.fetch(url), { priorita, utile });
+  const risposta = await coda.accoda(() => personal.net.fetch(url).catch((e) => { throw explainPace(e); }), { priorita, utile });
   if (risposta === undefined) return undefined;
   if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
   if (!risposta.ok && risposta.status !== 404) {
