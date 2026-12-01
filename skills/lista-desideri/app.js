@@ -8,7 +8,7 @@ import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
-  immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
+  immagineDelCdn, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
   mergeResults, readMoreResults, risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
@@ -341,11 +341,12 @@ const resultRow = (r) => {
 
 /**
  * Covers of the open search (copertine.js, createSearchCovers): all together, in memory only,
- * dropped by a new search. Older apps have no net.image: the results keep their empty frame.
+ * dropped by a new search; only from the CDN (a blog image is on www and would take the pages'
+ * turns). Older apps have no net.image: the results keep their empty frame.
  */
 const searchCovers =
   typeof personal.net.image === "function"
-    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: immagineFidata, onLoad: (key, url) => fillCover(key, url) })
+    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: immagineDelCdn, onLoad: (key, url) => fillCover(key, url) })
     : null;
 
 /** Fills the empty frames of `key` on screen (a result, a row, an open sheet) with `url`. */
