@@ -13,7 +13,7 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { creaCoda, explainPace } from "./coda.js";
-import { coverKey, createCovers, shrink, validCover } from "./copertine.js";
+import { coverKey, createCovers, createSearchCovers, shrink, validCover } from "./copertine.js";
 import { euro } from "./formato.js";
 import { conviene, sogliaInCentesimi, testoConviene } from "./occasioni.js";
 import { etichettaStato, nelPaese, STATI, statoOfferta } from "./regioni.js";
@@ -319,8 +319,10 @@ function showCover(img, url) {
   return img;
 }
 
-function rigaGioco({ titolo, copertina: cover, dettaglio }, alClic, fuoco) {
+function rigaGioco({ titolo, copertina: cover, chiave, dettaglio }, alClic, fuoco) {
   const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
+  // A cover that arrives later fills this frame (fillCover).
+  if (chiave) copertina.dataset.cover = chiave;
   const testo = el("div", {}, el("strong", { textContent: titolo }), el("span", { textContent: dettaglio }));
   const riga = bottone("gioco", "", alClic, { fuoco });
   riga.append(copertina, testo);
@@ -331,8 +333,27 @@ let ultimaRicerca = null;
 // Loads the next results when the end of the list comes into view (one observer at a time).
 let moreObserver = null;
 
-const resultRow = (r) =>
-  el("li", {}, rigaGioco({ ...r, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
+const resultRow = (r) => {
+  const chiave = coverKey({ prodotto: r.id });
+  const copertina = searchCovers?.get(chiave) ?? covers.get(chiave);
+  return el("li", {}, rigaGioco({ ...r, copertina, chiave, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
+};
+
+/**
+ * Covers of the open search (copertine.js, createSearchCovers): all together, in memory only,
+ * dropped by a new search. Older apps have no net.image: the results keep their empty frame.
+ */
+const searchCovers =
+  typeof personal.net.image === "function"
+    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: immagineFidata, onLoad: (key, url) => fillCover(key, url) })
+    : null;
+
+/** Fills the empty frames of `key` on screen (a result, a row, an open sheet) with `url`. */
+function fillCover(key, url) {
+  for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) {
+    if (img.dataset.cover === key) showCover(img, url);
+  }
+}
 
 /** How many results there are, under the search (not a wait: it stays on screen). */
 function countResults() {
@@ -387,6 +408,7 @@ async function loadMore(list, more) {
     const risultati = mergeResults(search.risultati, read.risultati);
     const added = risultati.slice(search.risultati.length);
     ultimaRicerca = { ...search, risultati, page: read.page, pages: read.pages, totale: read.totale };
+    searchCovers?.load(added);
     if (!onScreen()) return;
     const rows = added.map(resultRow);
     list.append(...rows);
@@ -425,7 +447,9 @@ function cerca(testo) {
     disegnaFiltri();
     impostazioni.put("main", { elenchi, filtri: scelti }).catch(() => {});
     ultimaRicerca = { testo, filtri: scelti, ...ricerca };
+    searchCovers?.reset();
     mostraRisultati();
+    searchCovers?.load(ultimaRicerca.risultati);
   });
 }
 
@@ -454,7 +478,7 @@ const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chi
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
 function sheetHeader(titolo, key, ...righe) {
-  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), covers.get(key));
+  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), covers.get(key) ?? searchCovers?.get(key));
   // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
   if (key) copertina.dataset.cover = key;
   const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
@@ -721,7 +745,7 @@ function aggiorna(lavoro) {
 function rigaLista(voce) {
   const { data } = voce;
   const gioco = rigaGioco(
-    { titolo: data.titolo, copertina: covers.get(coverKey(data)), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
+    { titolo: data.titolo, copertina: covers.get(coverKey(data)), chiave: coverKey(data), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
     () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data),
     `apri:${data.pagina}:${voce.id}`,
   );
@@ -899,7 +923,7 @@ copertine.onChange(async () => {
     if (mine !== coverReads) return;
     covers = coverMap(docs);
     ridisegna();
-    for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) showCover(img, covers.get(img.dataset.cover));
+    for (const [key, url] of covers) fillCover(key, url);
   } catch {
     // The covers on screen stay as they were.
   }

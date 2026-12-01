@@ -70,22 +70,23 @@ La skill rispetta le regole che il sito dà ai programmi automatici: una richies
 volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle offerte
 lasciati intatti. Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
 e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
-Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine) aspettano di più:
-almeno 10 secondi dall'ultima, più qualche secondo a caso, perché anche il telefono e il
-computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app tiene i 5 secondi
-(`net.pace` nel manifest).
+Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine dei giochi in
+lista) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
+anche il telefono e il computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app
+tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
 
-La skill non mostra immagini prese dal sito: la copertina di un gioco in lista la chiede
-all'app una volta, la ridisegna piccola e la salva; la ricerca non ha copertine. Con un'app
-più vecchia della 0.1.3 le copertine non ci sono.
+La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che le controlla.
+La copertina di un gioco in lista la chiede una volta, la ridisegna (320 px di altezza) e la
+salva; quelle dei risultati di una ricerca arrivano tutte insieme e restano solo finché la
+ricerca è aperta, senza salvarle. Con un'app più vecchia della 0.1.3 le copertine non ci sono.
 
 ## Dove finiscono i dati
 
 La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
 copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB). Al
 sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
-che apri o che hai in lista (per aggiornarne i prezzi) e quelle delle copertine dei giochi in
-lista, una volta ciascuna.
+che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi in
+lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerca.
 
 ## Per i connettori
 

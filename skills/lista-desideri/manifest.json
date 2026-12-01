@@ -8,7 +8,7 @@
   "entry": "index.html",
   "icon": "icon.svg",
   "permissions": ["net"],
-  "net": { "allow": ["www.allkeyshop.com", "cdn.allkeyshop.com"], "pace": { "allkeyshop.com": 5 } },
+  "net": { "allow": ["www.allkeyshop.com", "cdn.allkeyshop.com"], "pace": { "www.allkeyshop.com": 5 } },
   "platforms": [],
   "provides": [
     {

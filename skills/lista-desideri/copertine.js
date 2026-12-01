@@ -5,8 +5,8 @@
 // is checked before it is shown. No DOM here: loading and drawing come from outside, so this
 // runs in Node too.
 
-/** The longest side of a saved cover, in pixels, and the most a document may weigh. */
-export const COVER_SIDE = 160;
+/** The longest side of a saved cover, in pixels (320 high for a cover), and the most a document may weigh. */
+export const COVER_SIDE = 320;
 export const COVER_MAX = 24 * 1024;
 
 const TYPES = {
@@ -54,7 +54,7 @@ export function coverKey(data) {
   return /^[A-Za-z0-9._:-]{1,128}$/.test(key) ? key : null;
 }
 
-const QUALITIES = [0.8, 0.65, 0.5, 0.35];
+const QUALITIES = [0.8, 0.65, 0.5, 0.35, 0.2];
 
 /**
  * Redraws an image (a `data:` address from personal.net.image) as a small cover: WebP, or
@@ -112,6 +112,51 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
     /** The cover of `key` was dropped (its game removed): it may be asked for again. */
     forget(key) {
       asked.delete(key);
+    },
+  };
+}
+
+const SEARCH_TYPES = /^data:image\/(?:webp|jpeg|png|gif);base64,/;
+
+/**
+ * The covers of the results of the open search (the user's choice, 01/12/2026): asked all
+ * together with personal.net.image (the app checks them, and its pace does not cover the
+ * images' host), kept in memory only for this search and its next pages; `reset()` (a new
+ * search) drops them, and an answer that arrives after it is ignored. A cover that fails is
+ * not asked again. Nothing is saved. `onLoad(key, url)` when one arrives.
+ */
+export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
+  let loaded = new Map();
+  let asked = new Set();
+  let search = 0;
+  return {
+    reset() {
+      loaded = new Map();
+      asked = new Set();
+      search++;
+    },
+    get: (key) => loaded.get(key),
+    load(results) {
+      const mine = search;
+      for (const result of results) {
+        const key = coverKey({ prodotto: result?.id });
+        const url = trusted(result?.immagine);
+        if (!key || !url || asked.has(key)) continue;
+        asked.add(key);
+        let answer;
+        try {
+          answer = Promise.resolve(image(url));
+        } catch (error) {
+          answer = Promise.reject(error);
+        }
+        answer
+          .then((img) => {
+            if (mine !== search || typeof img?.dataUrl !== "string" || !SEARCH_TYPES.test(img.dataUrl)) return;
+            loaded.set(key, img.dataUrl);
+            onLoad(key, img.dataUrl);
+          })
+          .catch(() => {});
+      }
     },
   };
 }

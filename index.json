@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-01T22:37:26.226Z",
+  "generatedAt": "2026-12-01T23:01:29.382Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -65,7 +65,7 @@
           "cdn.allkeyshop.com"
         ],
         "pace": {
-          "allkeyshop.com": 5
+          "www.allkeyshop.com": 5
         }
       },
       "platforms": [],
@@ -94,13 +94,13 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "ae86b5a500cfb4737c542f52dce7ddc091ebf04b33161097f8f2daa5278579d7",
-          "size": 773
+          "sha256": "596c17d42dcf4ff999f13481a197a92d9a044fce5ab4cf615b4b11aaf3239768",
+          "size": 857
         },
         {
           "path": "README.md",
-          "sha256": "1044f7fc4c1b51472a428a9adee624ea9cb008f1ae42b24ad57bf8ade2e9f7fb",
-          "size": 8868
+          "sha256": "65316267958bba15a53019402278f18e20dac05468c225569c39a5c3060d0b89",
+          "size": 9125
         },
         {
           "path": "aggiorna.js",
@@ -114,8 +114,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "e44f02cbc6a31785d8dc28ba58ed66bdbbee626679eb6f265fd5679939c48574",
-          "size": 45424
+          "sha256": "168da92509ea1e2650370bf8952654914e95c65e4d3b553526e26dc322d39b85",
+          "size": 46477
         },
         {
           "path": "avvisi.js",
@@ -134,8 +134,8 @@
         },
         {
           "path": "copertine.js",
-          "sha256": "604b90286dbaa67d16df29bbf045cf3950bca972a0213c4b91fa4ac663944e82",
-          "size": 5067
+          "sha256": "bbcbd283543a3a193ff84f4e33be6925eb480c453ee5604f1b496c27dad4995d",
+          "size": 6614
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -169,8 +169,8 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "3e4bf700630ef42ba4dc65874f4dfbf807dc3b1db444e31a185e1461b4567783",
-          "size": 862
+          "sha256": "23f5c9c8b79c40abaf9f9a23fba09cd010f853b23268098fe596c6ecdc8e47b7",
+          "size": 866
         },
         {
           "path": "occasioni.js",
