@@ -1,8 +1,8 @@
 // Coda delle richieste verso il sito: una alla volta e mai due a meno di
 // `intervallo` millisecondi (il sito chiede 5 secondi tra una richiesta e l'altra).
-// Le richieste che partono da sole (senza `priorita`: l'aggiornamento dei prezzi, le
-// copertine) lasciano invece almeno `intervalloAutomatico` più un'attesa a caso fino a
-// `casuale`: il sito blocca la rete di casa, e telefono e PC contano ciascuno per sé.
+// Requests that start by themselves (no `priorita`: the price refresh, the covers) leave at
+// least `automaticInterval` plus a random wait up to `jitter` instead: the site blocks the home
+// network, and phone and PC each count only their own requests.
 
 const pausa = (ms) => new Promise((fatto) => setTimeout(fatto, ms));
 
@@ -13,9 +13,9 @@ const pausa = (ms) => new Promise((fatto) => setTimeout(fatto, ms));
  */
 export function creaCoda({
   intervallo = 5000,
-  intervalloAutomatico = 10_000,
-  casuale = 3000,
-  caso = Math.random,
+  automaticInterval = 10_000,
+  jitter = 3000,
+  random = Math.random,
   adesso = () => performance.now(),
   attendi = pausa,
   ultimaFa = null,
@@ -26,13 +26,13 @@ export function creaCoda({
   // at the opening: without it the first request waits a whole interval.
   let ultimaPartenza = adesso();
   let pronta = null;
-  // Sveglia l'attesa in corso: una richiesta dell'utente non aspetta il turno lungo di
-  // un'automatica (la coda ricalcola il turno e lascia passare chi è in testa).
-  let sveglia = null;
-  const aspetta = (ms) =>
-    new Promise((fatto) => {
-      sveglia = fatto;
-      Promise.resolve(attendi(ms)).then(fatto, fatto);
+  // Wakes the wait in progress: a request of the user does not wait the long turn of an
+  // automatic one (the queue computes the turn again and lets the head go).
+  let wake = null;
+  const waitOrWake = (ms) =>
+    new Promise((done) => {
+      wake = done;
+      Promise.resolve(attendi(ms)).then(done, done);
     });
 
   /** Once: the start of the last request, from the app's answer when it is a valid age. */
@@ -56,13 +56,13 @@ export function creaCoda({
     try {
       if (ultimaFa) await (pronta ??= leggiUltima());
       for (scartaInutili(); inAttesa.length; scartaInutili()) {
-        // L'attesa a caso si sceglie una volta per richiesta, anche se ne passa una davanti.
-        const prima = inAttesa[0];
-        prima.distanza ??= prima.automatica ? intervalloAutomatico + caso() * casuale : intervallo;
-        const manca = ultimaPartenza + prima.distanza - adesso();
+        // The random wait is drawn once per request, even if another one goes ahead of it.
+        const head = inAttesa[0];
+        head.gap ??= head.automatic ? automaticInterval + random() * jitter : intervallo;
+        const manca = ultimaPartenza + head.gap - adesso();
         if (manca > 0) {
-          await aspetta(manca);
-          sveglia = null;
+          await waitOrWake(manca);
+          wake = null;
           // Dopo l'attesa si sceglie di nuovo: una richiesta dell'utente arrivata nel
           // frattempo passa davanti, una diventata inutile viene scartata.
           continue;
@@ -82,17 +82,17 @@ export function creaCoda({
 
   return {
     /**
-     * Esegue `lavoro` quando è il suo turno. Con `priorita` (una richiesta dell'utente) passa
-     * davanti a chi aspetta (tra due richieste con priorità, prima l'ultima arrivata) e
-     * aspetta `intervallo`; senza, è automatica e aspetta di più (vedi sopra). Se al suo turno `utile()`
+     * Esegue `lavoro` quando è il suo turno. Con `priorita` passa davanti a chi aspetta
+     * (tra due richieste con priorità, prima l'ultima arrivata). A request with `priorita` is
+     * the user's and waits `intervallo`; one without is automatic and waits longer (above). Se al suo turno `utile()`
      * dice di no, il lavoro non parte e la promessa si risolve con `undefined`.
      */
     accoda(lavoro, { priorita = false, utile = null } = {}) {
       return new Promise((riuscita, fallita) => {
-        const voce = { lavoro, riuscita, fallita, utile, automatica: !priorita };
+        const voce = { lavoro, riuscita, fallita, utile, automatic: !priorita };
         if (priorita) {
           inAttesa.unshift(voce);
-          sveglia?.();
+          wake?.();
         } else inAttesa.push(voce);
         avanza();
       });
@@ -102,11 +102,14 @@ export function creaCoda({
 
 /**
  * A refusal of the app's pace (`code: "rate"`, app 0.1.3: the site's turn is too far away)
- * said with what to do; any other error unchanged.
+ * said with what to do; any other error unchanged. Without `countdown` (an automatic request,
+ * whose message stays on a row) it says no number of seconds, which would go stale.
  */
-export function explainPace(error) {
+export function explainPace(error, { countdown = true } = {}) {
   if (error?.code !== "rate") return error;
   const seconds = Math.max(1, Math.ceil((Number(error.retryAfterMs) || 0) / 1000));
-  const text = `Il sito chiede di aspettare: riprova fra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}.`;
+  const text = countdown
+    ? `Il sito chiede di aspettare: riprova fra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}.`
+    : "Il sito chiede di aspettare: si riprova più tardi.";
   return Object.assign(new Error(text), { code: "rate", retryAfterMs: error.retryAfterMs });
 }

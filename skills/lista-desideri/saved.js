@@ -2,7 +2,7 @@
 // page is on its way from Allkeyshop. No request and no cache: only the document's fields,
 // with the same rules as the list row.
 
-import { daRileggere, evitato, immagineFidata } from "./aks.js";
+import { daRileggere, evitato } from "./aks.js";
 
 /**
  * The label of an entry whose prices no longer hold for whoever buys now (another country,
@@ -25,7 +25,6 @@ export function savedSheet(dati, contesto) {
   const best = dati.migliore ?? null;
   return {
     title: dati.titolo,
-    image: immagineFidata(dati.immagine),
     edition: dati.edizione?.nome ?? "",
     best,
     official: dati.ufficiale ?? null,

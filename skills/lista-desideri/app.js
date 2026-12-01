@@ -121,7 +121,7 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null } 
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  const risposta = await coda.accoda(() => personal.net.fetch(url).catch((e) => { throw explainPace(e); }), { priorita, utile });
+  const risposta = await coda.accoda(() => personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); }), { priorita, utile });
   if (risposta === undefined) return undefined;
   if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
   if (!risposta.ok && risposta.status !== 404) {
@@ -133,9 +133,9 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null } 
 let impostazioni;
 let desideri;
 let copertine;
-/** Saved covers by product (copertine.js), as they are in the archive: checked when shown. */
+/** Saved covers by product (copertine.js): only the valid ones, checked once when read. */
 let covers = new Map();
-const coverMap = (docs) => new Map(docs.map((d) => [d.id, d.data]));
+const coverMap = (docs) => new Map(docs.map((d) => [d.id, validCover(d.data)]).filter(([, url]) => url));
 let elenchi = FILTRI_INIZIALI;
 let scelti = {};
 // La lista: un documento per gioco ed edizione nella raccolta `desideri` (vedi `documentoDesiderio`).
@@ -313,9 +313,8 @@ function dataImage(img, url) {
   return img;
 }
 
-/** Shows a saved cover in `img` if it is a valid one (copertine.js); otherwise the empty frame. */
-function showCover(img, doc) {
-  const url = validCover(doc);
+/** Shows a checked cover (`covers`) in `img`; without one, the empty frame. */
+function showCover(img, url) {
   if (url) dataImage(img, url).decode?.().catch(() => img.removeAttribute("src"));
   return img;
 }
@@ -454,8 +453,10 @@ const offerSource = (migliore) =>
 const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chiave che puoi usare");
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
-function sheetHeader(titolo, cover, ...righe) {
-  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), cover);
+function sheetHeader(titolo, key, ...righe) {
+  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), covers.get(key));
+  // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
+  if (key) copertina.dataset.cover = key;
   const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
   h1.dataset.fuoco = "titolo";
   return el("header", { className: "testata" }, copertina, el("div", {}, h1, ...righe.map((riga) => el("p", { textContent: riga }))));
@@ -517,7 +518,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
 
   const torna = bottoneIndietro(gioco, indietro);
 
-  const testata = sheetHeader(gioco.titolo, covers.get(coverKey({ prodotto: gioco.id })), descrizione(gioco));
+  const testata = sheetHeader(gioco.titolo, coverKey({ prodotto: gioco.id }), descrizione(gioco));
 
   const scelta = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   scelta.dataset.fuoco = "edizione";
@@ -588,7 +589,7 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
     // Un secondo tocco mentre il primo è in corso non deve rifare la stessa cosa.
     perLaLista.disabled = true;
     try {
-      if (inLista(idVoce)) await desideri.delete(idVoce);
+      if (inLista(idVoce)) await togli(idVoce);
       else await aggiungi();
     } catch (errore) {
       // «Evita» che non riesce ha già il suo messaggio; il resto sono scritture della lista.
@@ -643,7 +644,7 @@ function bottoneIndietro(gioco, indietro) {
  */
 function showSaved(gioco, dati, indietro) {
   const sheet = savedSheet(dati, contesto);
-  const header = sheetHeader(sheet.title, covers.get(coverKey(dati)), descrizione(gioco), `Edizione ${sheet.edition}`);
+  const header = sheetHeader(sheet.title, coverKey(dati), descrizione(gioco), `Edizione ${sheet.edition}`);
 
   // Prices computed for another country or for sites the user now avoids: price and
   // source only, without the comparison, as the list row does.
@@ -762,12 +763,27 @@ function rigaLista(voce) {
     bottone("quieto", "Aggiorna", () => aggiorna(aggiornatore.aggiornaPagina(data.pagina, { priorita: true })), {
       fuoco: `aggiorna:${voce.id}`, etichetta: `Aggiorna i prezzi di ${data.titolo}`,
     }),
-    bottone("quieto", "Togli", () => togli(voce.id), { fuoco: `togli:${voce.id}`, etichetta: `Togli ${data.titolo} dalla lista` }));
+    bottone("quieto", "Togli", () => togli(voce.id).catch((errore) => avvisa(`La lista non è stata salvata: ${errore.message}`, true)), {
+      fuoco: `togli:${voce.id}`, etichetta: `Togli ${data.titolo} dalla lista`,
+    }));
   return el("li", { className: "voce" }, gioco, prezzo, etichette.childNodes.length ? etichette : "", piede);
 }
 
+/** Removes an entry (rows: errors said here; the sheet handles its own). */
 function togli(id) {
-  desideri.delete(id).catch((errore) => avvisa(`La lista non è stata salvata: ${errore.message}`, true));
+  const voce = lista.find((v) => v.id === id);
+  return desideri.delete(id).then(() => dropCover(voce, id));
+}
+
+/**
+ * The cover of a game this device removed, when no other edition of it stays in the list.
+ * Only here: a cover is never deleted because a list from another device has not arrived yet.
+ */
+function dropCover(voce, id) {
+  const key = coverKey(voce?.data);
+  if (!key || lista.some((v) => v.id !== id && coverKey(v.data) === key)) return;
+  coverRequests?.forget(key);
+  copertine.delete(key).catch(() => {});
 }
 
 // Il filtro in cima alla lista: solo i giochi che conviene comprare dal negozio ufficiale.
@@ -844,16 +860,19 @@ const coverRequests =
         trusted: immagineFidata,
         shrink: (url) => shrink(url, { load: loadImage, draw: drawImage }),
         save: (key, doc) => copertine.put(key, doc),
+        // Still in the list, and the background updates not stopped by the site.
+        wanted: (key) => !aggiornatore.stopped() && lista.some((v) => coverKey(v.data) === key),
       })
     : null;
 
-/** Asks for the missing covers of the list, and drops those of products no longer in it. */
+/**
+ * Asks for the missing covers of the list, behind the price pages already queued. A cover
+ * document that is not a valid one (from a sync or a backup) counts as missing: the new one
+ * replaces it.
+ */
 function syncCovers() {
-  const keys = new Set(lista.map((voce) => coverKey(voce.data)).filter(Boolean));
-  for (const key of covers.keys()) if (!keys.has(key)) copertine.delete(key).catch(() => {});
   if (!coverRequests) return;
-  // A cover document that is not a valid one (from a sync or a backup) counts as missing: the new one replaces it.
-  for (const voce of lista) if (!validCover(covers.get(coverKey(voce.data)))) coverRequests.request(voce.data);
+  for (const voce of lista) if (!covers.has(coverKey(voce.data))) coverRequests.request(voce.data);
 }
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
@@ -880,6 +899,7 @@ copertine.onChange(async () => {
     if (mine !== coverReads) return;
     covers = coverMap(docs);
     ridisegna();
+    for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) showCover(img, covers.get(img.dataset.cover));
   } catch {
     // The covers on screen stay as they were.
   }
@@ -915,8 +935,9 @@ $("cerca").addEventListener("submit", (evento) => {
 
 disegnaFiltri();
 apriLista();
-syncCovers();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
 // chi compra (un altro paese, altri siti evitati, voci della 1.0.0). The queue keeps 5
 // seconds from this device's last request to the site (or from the opening, in older apps).
 allineaLista();
+// The covers go after the price pages just queued: the prices come first.
+syncCovers();

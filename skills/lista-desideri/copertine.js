@@ -86,23 +86,32 @@ export async function shrink(dataUrl, { load, draw }) {
  * Asks once per product, in the queue as an automatic request, for the cover of a saved
  * game, and saves it. `image(url)`: personal.net.image; `trusted(url)`: the address if it
  * is an image of the site the skill trusts, otherwise `null`; `shrink(dataUrl)`;
- * `save(key, doc)`. An error is not retried until the skill opens again.
+ * `save(key, doc)`; `wanted(key)`: whether the cover is still wanted when its turn comes
+ * (the game still in the list, the background updates not stopped). After an error no
+ * other cover is asked for until the skill opens again: the site may be saying to slow down.
  */
-export function createCovers({ queue, image, trusted, shrink: redraw, save }) {
+export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
   const asked = new Set();
+  let stopped = false;
   return {
     request(data) {
       const key = coverKey(data);
       const url = trusted(data?.immagine);
-      if (!key || !url || asked.has(key)) return Promise.resolve();
+      if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
       asked.add(key);
       return queue
-        .accoda(async () => image(url))
+        .accoda(() => image(url), { utile: () => !stopped && wanted(key) })
         .then(async (img) => {
           const doc = img && (await redraw(img.dataUrl));
           if (doc) await save(key, doc);
         })
-        .catch(() => {});
+        .catch(() => {
+          stopped = true;
+        });
+    },
+    /** The cover of `key` was dropped (its game removed): it may be asked for again. */
+    forget(key) {
+      asked.delete(key);
     },
   };
 }

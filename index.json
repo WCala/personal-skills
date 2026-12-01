@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-01T22:22:47.189Z",
+  "generatedAt": "2026-12-01T22:37:26.226Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -104,8 +104,8 @@
         },
         {
           "path": "aggiorna.js",
-          "sha256": "f3b6153095e7ceccbd0284a334a1ae0d3df128c1a49e6c34759924796ac916a3",
-          "size": 3378
+          "sha256": "42f4546498ca08aa1d503dacfd7a87df3e5c2d8aa356f848b61dff4f96af1efe",
+          "size": 3498
         },
         {
           "path": "aks.js",
@@ -114,8 +114,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "2d149831c5be8ff2c95765c2fbf95cc6ee64e36d9e7492ca9fb96c593a3defe5",
-          "size": 44519
+          "sha256": "e44f02cbc6a31785d8dc28ba58ed66bdbbee626679eb6f265fd5679939c48574",
+          "size": 45424
         },
         {
           "path": "avvisi.js",
@@ -129,13 +129,13 @@
         },
         {
           "path": "coda.js",
-          "sha256": "42c7c5486dec11c91b202734dc829f4aafd90d18de4e303a6fd6de4d8ebbbce9",
-          "size": 4490
+          "sha256": "d05125a183e10868c741373534718229fe38ca0b4b9c970113d88a0fbf074098",
+          "size": 4688
         },
         {
           "path": "copertine.js",
-          "sha256": "214131b7781665e13ea5c0aea15a9ff5ef2e8ad59d0905baa244949f92135f48",
-          "size": 4605
+          "sha256": "604b90286dbaa67d16df29bbf045cf3950bca972a0213c4b91fa4ac663944e82",
+          "size": 5067
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -184,8 +184,8 @@
         },
         {
           "path": "saved.js",
-          "sha256": "e6bae17c523463774e9540a48b0a751dedc1c1c09accf0353f60c00025f069b4",
-          "size": 1344
+          "sha256": "1ff935d7d6eddd40209115c73dcfa3c543258796a5a5149ca263f5b2a5439b77",
+          "size": 1286
         },
         {
           "path": "style.css",

@@ -70,5 +70,7 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
     errore: (id) => errori.get(id),
     inCorso: (pagina) => lavori.has(pagina),
     occupato: () => lavori.size > 0,
+    /** Whether the background updates stopped after an error (the covers stop with them). */
+    stopped: () => fermo,
   };
 }
