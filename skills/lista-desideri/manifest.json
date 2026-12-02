@@ -1,14 +1,14 @@
 {
   "id": "lista-desideri",
   "name": "Lista desideri",
-  "version": "1.1.5",
+  "version": "1.1.7",
   "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
   "author": "WCala",
   "kind": "skill",
   "entry": "index.html",
   "icon": "icon.svg",
   "permissions": ["net"],
-  "net": { "allow": ["www.allkeyshop.com", "cdn.allkeyshop.com"] },
+  "net": { "allow": ["www.allkeyshop.com", "cdn.allkeyshop.com"], "pace": { "www.allkeyshop.com": 5 } },
   "platforms": [],
   "provides": [
     {

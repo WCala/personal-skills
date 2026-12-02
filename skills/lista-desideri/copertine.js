@@ -1,0 +1,170 @@
+// Covers of the saved games. The skill never shows an image from the site: it asks the app for
+// the cover (personal.net.image, in its own queue as an automatic request), redraws it small
+// on a canvas and saves only the result in the `covers` collection, one document per product:
+// `{ dataUrl, larghezza, altezza }`. A document that arrives from synchronization or a backup
+// is checked before it is shown. No DOM here: loading and drawing come from outside, so this
+// runs in Node too.
+
+/** The longest side of a saved cover, in pixels (320 high for a cover), and the most a document may weigh. */
+export const COVER_SIDE = 320;
+export const COVER_MAX = 24 * 1024;
+
+const TYPES = {
+  "image/webp": (b) => b.length >= 12 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  "image/png": (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v),
+  "image/gif": (b) => ["GIF87a", "GIF89a"].includes(ascii(b, 0, 6)),
+};
+
+function ascii(bytes, from, to) {
+  return String.fromCharCode(...bytes.slice(from, to));
+}
+
+/** The first bytes of a base64 text, or `null` if it is not base64. */
+function firstBytes(base64, count = 16) {
+  if (base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+  const binary = atob(base64.slice(0, Math.ceil((count * 4) / 3 / 4) * 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+/** The type of a `data:` image whose first bytes match it (WebP, JPEG, PNG, GIF), or `null`. */
+function imageType(dataUrl) {
+  const match = /^data:(image\/[a-z]+);base64,(.+)$/.exec(dataUrl);
+  if (!match || !TYPES[match[1]]) return null;
+  const bytes = firstBytes(match[2]);
+  return bytes && TYPES[match[1]](bytes) ? match[1] : null;
+}
+
+const side = (n) => Number.isInteger(n) && n >= 1 && n <= COVER_SIDE;
+
+/**
+ * The cover's `data:` address if the document is a cover the skill may show: a WebP, JPEG or
+ * PNG whose first bytes match its type, within the weight, with whole sizes up to 320 px (COVER_SIDE).
+ * Anything else (another type, an address on the web, broken base64): `null`.
+ */
+export function validCover(doc) {
+  if (!doc || typeof doc !== "object" || typeof doc.dataUrl !== "string") return null;
+  if (doc.dataUrl.length > COVER_MAX || !side(doc.larghezza) || !side(doc.altezza)) return null;
+  const type = imageType(doc.dataUrl);
+  return type && type !== "image/gif" ? doc.dataUrl : null;
+}
+
+/** The size of the redrawn cover: the longest side at most 320 px (COVER_SIDE), never enlarged. */
+export function coverSize(width, height) {
+  const scale = Math.min(1, COVER_SIDE / Math.max(width, height));
+  return { larghezza: Math.max(1, Math.round(width * scale)), altezza: Math.max(1, Math.round(height * scale)) };
+}
+
+/** The key of a game's cover: its product on the site (two editions share it), or `null`. */
+export function coverKey(data) {
+  const key = data?.prodotto == null ? "" : String(data.prodotto);
+  return /^[A-Za-z0-9._:-]{1,128}$/.test(key) ? key : null;
+}
+
+const QUALITIES = [0.8, 0.65, 0.5, 0.35, 0.2];
+
+/**
+ * Redraws an image (a `data:` address from personal.net.image) as a small cover: WebP, or
+ * JPEG where the canvas cannot make WebP, lowering the quality until it fits the weight.
+ * `load(src)` gives `{ width, height }`; `draw(img, w, h, type, quality)` gives a `data:`
+ * address (as canvas.toDataURL). `null` when it cannot be read or never fits.
+ */
+export async function shrink(dataUrl, { load, draw }) {
+  let img;
+  try {
+    img = await load(dataUrl);
+  } catch {
+    return null;
+  }
+  const { larghezza, altezza } = coverSize(img.width, img.height);
+  for (const type of ["image/webp", "image/jpeg"]) {
+    for (const quality of QUALITIES) {
+      const out = draw(img, larghezza, altezza, type, quality);
+      // A canvas without WebP answers with PNG: then JPEG.
+      if (!out.startsWith(`data:${type};`)) break;
+      const doc = { dataUrl: out, larghezza, altezza };
+      if (validCover(doc)) return doc;
+    }
+  }
+  return null;
+}
+
+/**
+ * Asks once per product, in the queue as an automatic request, for the cover of a saved
+ * game, and saves it. `image(url)`: personal.net.image; `trusted(url)`: the address if it
+ * is an image of the site the skill trusts, otherwise `null`; `shrink(dataUrl)`;
+ * `save(key, doc)`; `wanted(key)`: whether the cover is still wanted when its turn comes
+ * (the game still in the list, the background updates not stopped). After an error no
+ * other cover is asked for until the skill opens again: the site may be saying to slow down.
+ */
+export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
+  const asked = new Set();
+  let stopped = false;
+  return {
+    request(data) {
+      const key = coverKey(data);
+      const url = trusted(data?.immagine);
+      if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
+      asked.add(key);
+      return queue
+        .accoda(() => image(url), { utile: () => !stopped && wanted(key) })
+        .then(async (img) => {
+          const doc = img && (await redraw(img.dataUrl));
+          if (doc) await save(key, doc);
+        })
+        .catch(() => {
+          stopped = true;
+        });
+    },
+    /** The cover of `key` was dropped (its game removed): it may be asked for again. */
+    forget(key) {
+      asked.delete(key);
+    },
+  };
+}
+
+/**
+ * How many search covers stay in memory: past it, the oldest goes and is not asked again, so
+ * a result that far back shows the empty frame when the list is drawn again.
+ */
+export const SEARCH_COVERS_MAX = 120;
+
+/**
+ * The covers of the results of the open search (the user's choice, 01/12/2026): asked all
+ * together with personal.net.image (the app checks them, and its pace does not cover the
+ * images' host), kept in memory only for this search and its next pages; `reset()` (a new
+ * search) drops them, and an answer that arrives after it is ignored. A cover that fails is
+ * not asked again. Nothing is saved. `onLoad(key, url)` when one arrives.
+ */
+export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
+  let loaded = new Map();
+  let asked = new Set();
+  let search = 0;
+  return {
+    reset() {
+      loaded = new Map();
+      asked = new Set();
+      search++;
+    },
+    get: (key) => loaded.get(key),
+    load(results) {
+      const mine = search;
+      for (const result of results) {
+        const key = coverKey({ prodotto: result?.id });
+        const url = trusted(result?.immagine);
+        if (!key || !url || asked.has(key)) continue;
+        asked.add(key);
+        // `new Promise` turns a synchronous throw of `image` into a rejection, and calls it now.
+        new Promise((ok) => ok(image(url)))
+          .then((img) => {
+            if (mine !== search || typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
+            loaded.set(key, img.dataUrl);
+            // A Map keeps the order of arrival: the first key is the oldest.
+            if (loaded.size > SEARCH_COVERS_MAX) loaded.delete(loaded.keys().next().value);
+            onLoad(key, img.dataUrl);
+          })
+          .catch(() => {});
+      }
+    },
+  };
+}

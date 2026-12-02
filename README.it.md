@@ -101,6 +101,7 @@ skill, 20 MB per file, 60 MB in tutto.
 | `icon` | no | Percorso dell'icona dentro la skill: `.svg`, `.png`, `.webp`, `.jpg` o `.jpeg`, fino a 96 KB. |
 | `permissions` | no | `net` (rete). `notifications` è accettato ma non ancora attivo. L'archivio privato non richiede permessi. |
 | `net.allow` | con `net` | Gli host raggiungibili, come nomi in minuscolo con almeno un punto (niente indirizzi IP). `*.example.com` vale per i sottodomini, non per `example.com`. Non ammesso senza il permesso `net`. |
+| `net.pace` | con `net` | Il ritmo che la skill tiene con un sito: `{ "example.com": 5 }` vuol dire almeno 5 secondi tra due sue richieste a `example.com` o a un suo sottodominio. Un dominio semplice in minuscolo (senza `*.`), secondi interi da 1 a 60, al massimo 8 domini, mai un dominio dentro un altro. Vedi «Rete» qui sotto. |
 | `platforms` | no | Vuoto o assente = tutte. Valori: `windows`, `linux`, `macos`, `android`. L'app non installa una skill su una piattaforma che non elenca. |
 | `provides` | no | Dati che la skill offrirà ai connettori, in sola lettura: `[{ "id": "…", "description": "…" }]`. Non ancora usato. |
 | `requires` | no | Solo per i connettori: le skill di cui leggono i dati. |
@@ -337,11 +338,64 @@ if (r.ok) {
   dichiarati dalla skill»).
 - Metodi: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` è un testo. L'app toglie
   le intestazioni `host`, `cookie`, `content-length`, `connection`, `proxy-*` e `sec-*`.
+  Dall'app 0.1.3, in un reindirizzamento verso un altro host restano solo `accept` e
+  `accept-language` (un token per un host non arriva mai a un altro); quando il
+  reindirizzamento toglie il corpo, cadono anche le intestazioni `content-*`.
 - La richiesta parte dal backend dell'app, quindi non valgono le regole CORS del sito.
   Delle intestazioni della risposta tornano solo `content-type`, `etag`, `last-modified` e
   `cache-control`; il corpo arriva come testo, fino a 5 MB. Tempo massimo: 25 secondi.
+- Dall'app 0.1.3 l'app raggiunge solo indirizzi pubblici: un host dichiarato che porta al
+  dispositivo stesso, alla rete di casa o a un altro intervallo non pubblico si rifiuta
+  (`address`), alla prima richiesta e a ogni reindirizzamento.
 - `fetch()` del browser funziona solo per i file della skill stessa e per l'SDK. Immagini (`<img>`) e
   media si possono caricare dagli host in `net.allow`.
+
+Quando l'app rifiuta, l'errore ha, dall'app 0.1.3, un `code` accanto al messaggio (il
+messaggio resta lo stesso testo in italiano):
+
+| `code` | Quando |
+| --- | --- |
+| `permission` | Manca il permesso `net`, o l'host non è in `net.allow`. |
+| `address` | Non https, una porta, credenziali, un indirizzo IP, un indirizzo non valido, o un host che porta a un indirizzo non pubblico. |
+| `network` | Nessuna connessione, tempo scaduto, troppi reindirizzamenti o uno sbagliato. |
+| `too_large` | La risposta supera il limite (5 MB per `fetch`, 2 MB per `image`). |
+| `rate` | Il prossimo turno del ritmo del sito (`net.pace`) è a più di 10 secondi; `error.retryAfterMs` dice fra quanti millisecondi un turno è libero. |
+| `not_image` | `image`: i byte non sono di un JPEG, PNG, GIF o WebP. |
+
+Un parametro sbagliato (per esempio un metodo non ammesso) non ha `code`.
+
+```js
+try {
+  await personal.net.fetch(url);
+} catch (e) {
+  if (e.code === "rate") setTimeout(riprova, e.retryAfterMs);
+}
+```
+
+**Il ritmo di un sito** (`net.pace` nel manifest, app 0.1.3): prima di ogni richiesta e di ogni
+reindirizzamento verso un dominio con un ritmo, l'app prende il turno successivo: lo aspetta se
+arriva entro 10 secondi, altrimenti rifiuta con `rate` e non parte nulla. I turni sono per
+dominio sul dispositivo (su Linux condivisi con gli altri programmi dell'utente che tengono la
+stessa regola; su Windows il ritmo non c'è ancora). Quando due skill installate dichiarano lo
+stesso dominio, ognuna tiene il numero di secondi più severo; solo se lo scrivono allo stesso
+modo (`example.com` e `www.example.com` sono due ritmi separati). Tieni comunque una tua coda: il
+ritmo dell'app è un minimo, non un pianificatore.
+
+**Immagini** (app 0.1.3):
+
+```js
+const img = await personal.net.image("https://cdn.example.com/cover.webp");
+// { dataUrl: "data:image/webp;base64,…", type: "image/webp", bytes: 48213 }
+```
+
+- Le stesse regole di `fetch` (https, host di `net.allow` a ogni reindirizzamento, indirizzi
+  pubblici, il ritmo); solo `GET`, senza nulla della skill oltre all'indirizzo. Al massimo 2 MB
+  e 15 secondi.
+- Il tipo si riconosce dai primi byte, non dal nome né dal `Content-Type`: JPEG, PNG, GIF o
+  WebP; tutto il resto si rifiuta (`not_image`). L'indirizzo `data:` usa quel tipo.
+- Serve a tenere un'immagine (per esempio ridisegnata piccola su un canvas e salvata):
+  un'immagine `data:` non fa altre richieste. Una salvata è un dato come gli altri:
+  controllala prima di mostrarla.
 
 Per distanziare le richieste a un sito anche quando la skill si chiude e si riapre:
 
@@ -425,12 +479,14 @@ personal.app.onBack(() => {
 
 ### Versioni precedenti dell'app
 
-Impostazioni, paese, link, Indietro e `sinceLastFetch` sono arrivati dopo l'archivio e la
-rete. Per funzionare anche con le versioni precedenti dell'app, controlla
+Impostazioni, paese, link, Indietro, `sinceLastFetch` e `image` sono arrivati dopo l'archivio
+e la rete. Per funzionare anche con le versioni precedenti dell'app, controlla
 `typeof personal.settings === "object"`, `typeof personal.app.paese === "function"`,
 `typeof personal.app.openExternal === "function"`,
-`typeof personal.app.onBack === "function"` e
-`typeof personal.net.sinceLastFetch === "function"` prima di usarli. Un'app più vecchia non chiede
+`typeof personal.app.onBack === "function"`,
+`typeof personal.net.sinceLastFetch === "function"` e
+`typeof personal.net.image === "function"` prima di usarli. Prima della 0.1.3 gli errori non
+hanno `code`, e `net.pace` si ignora (il manifest si accetta lo stesso). Un'app più vecchia non chiede
 mai Indietro: la freccia porta alla sua Home.
 
 ## Che cosa una skill non può fare, e perché
@@ -529,6 +585,27 @@ la vede sull'icona della skill e nella skill, e gli si chiedono i permessi. L'ut
 spegnere gli aggiornamenti automatici nelle Impostazioni. Quindi una versione che chiede un
 host o un permesso nuovo non arriva a nessuno senza il suo sì; tutto il resto di una versione
 nuova arriva, da solo.
+
+**Che cosa è cambiato** (app 0.1.3): una skill può tenere un `NOVITA.md` accanto al README, in
+italiano come il README, scritto per chi usa la skill, con una sezione per versione:
+
+```markdown
+# Novità
+
+## 1.2.0
+
+### Cosa cambia per te
+- …
+
+## 1.1.9
+…
+```
+
+Quando una skill si aggiorna da sola, l'app tiene le sezioni dopo la versione di prima fino a
+quella nuova (al massimo 8 KB) e le mostra nelle impostazioni della skill, sotto
+«Aggiornamenti», come testo semplice: niente immagini, niente link. Le versioni si confrontano
+come numeri (`1.1.10` viene dopo `1.1.9`); una sezione il cui titolo non è una versione si
+salta.
 
 ## Licenza
 

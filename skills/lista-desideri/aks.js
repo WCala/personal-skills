@@ -83,6 +83,12 @@ export function immagineFidata(src) {
   return url.origin === IMMAGINI || delBlog ? url.href : null;
 }
 
+/** Only an image of the CDN: the search covers, asked all together, stay out of www's pace. */
+export function cdnImage(src) {
+  const url = indirizzo(src);
+  return url && url.origin === IMMAGINI ? url.href : null;
+}
+
 // ---- Ricerca ----------------------------------------------------------------
 
 const voce = (id, nome) => ({ id: String(id), nome: String(nome ?? id) });
@@ -98,19 +104,21 @@ const voci = (mappa) => Object.values(mappa).map((v) => voce(v.slug, v.name));
 const gruppo = (tags, slug) => tags.find((g) => g.slug === slug).tags.map((t) => voce(t.slug, t.name));
 
 /** L'indirizzo della pagina di ricerca. `filtri`: { piattaforma, tipo, genere, giocatori }, con gli id del sito. */
-export function urlRicerca(testo, filtri = {}) {
+export function urlRicerca(testo, filtri = {}, page = 1) {
   const parametri = new URLSearchParams({ search_name: testo.trim() });
   const aggiungi = (nome, valore) => valore && parametri.set(nome, valore);
   aggiungi("operating_systems", filtri.piattaforma);
   aggiungi("type", filtri.tipo);
   aggiungi("top_level_genres_tags", filtri.genere);
   aggiungi("players_tags", filtri.giocatori);
+  // The next results come from the same HTML page (never /api/, which robots.txt forbids).
+  if (page > 1) parametri.set("pagenum", String(page));
   return `${SITO}/blog/products/?${parametri}`;
 }
 
 /**
- * Dalla pagina di ricerca: i risultati leggibili della prima pagina, quanti ne aveva la
- * pagina (`nellaPagina`), quanti sono in tutto e i filtri del sito.
+ * Dalla pagina di ricerca: i risultati leggibili, quanti sono in tutto e i filtri del sito.
+ * Also which page of results this is (`page`) and how many there are (`pages`).
  */
 export function leggiRicerca(html) {
   const dati = estraiOggetto(html, "cataloginitjs").appData;
@@ -130,9 +138,13 @@ export function leggiRicerca(html) {
       // L'id finisce nell'id dei documenti della lista: deve essere un numero intero.
       .filter((r) => r.pagina && Number.isSafeInteger(r.id));
 
+    // Which page of results this is, and how many there are: one, if the site does not say.
+    const wholeNumber = (valore) => (Number.isSafeInteger(valore) && valore >= 1 ? valore : 1);
+    const page = wholeNumber(risposta.pagination?.pagenum);
     return {
       risultati,
-      nellaPagina: risposta.products.length,
+      page,
+      pages: Math.max(page, wholeNumber(risposta.pagination?.total_pages)),
       totale: Number(risposta.pagination?.total ?? risposta.products.length),
       filtri: {
         piattaforme: elenco(() => voci(dati.operatingSystems)),
@@ -142,6 +154,24 @@ export function leggiRicerca(html) {
       },
     };
   });
+}
+
+/**
+ * Page `page` of a search (`urlRicerca(…, page)`). If the site answers with another page, it
+ * has ignored the parameter: an error with `pageIgnored`, so the skill stops asking for more.
+ */
+export function readMoreResults(html, page) {
+  const read = leggiRicerca(html);
+  if (read.page !== page) {
+    throw Object.assign(new Error("Allkeyshop non dà altri risultati per questa ricerca."), { pageIgnored: true });
+  }
+  return read;
+}
+
+/** The results already shown followed by the new ones, without a game twice. */
+export function mergeResults(shown, more) {
+  const ids = new Set(shown.map((r) => r.id));
+  return [...shown, ...more.filter((r) => !ids.has(r.id) && ids.add(r.id))];
 }
 
 // ---- Pagina prodotto --------------------------------------------------------

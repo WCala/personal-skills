@@ -62,8 +62,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 #stato { color: var(--grigio); margin: 1.25rem 0 0.5rem; }
 #stato:empty { margin: 0 0 1.25rem; }
-/* Nella scheda i filtri non servono: lasciano il posto al prezzo. */
-body[data-vista="scheda"] .filtri { display: none; }
+/* Nella scheda la ricerca non serve: lascia il posto al prezzo. Torna, com'era, nei risultati. */
+body[data-vista="scheda"] #cerca { display: none; }
 #stato.errore { color: #a4282c; }
 
 /* Elenchi di giochi: risultati della ricerca e lista */
@@ -168,3 +168,17 @@ body[data-vista="scheda"] .filtri { display: none; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
 .filtro input { width: 1.1rem; height: 1.1rem; accent-color: var(--gp-accent); }
 .piede .quieto { margin-left: 0; }
+
+/* More results: under the list, «Mostra altri» for the keyboard; while the next page comes,
+   the list's last line fills with the accent, like the savings bar. Still with reduced motion. */
+.more { display: grid; justify-items: start; gap: 0.75rem; }
+.loading { height: 2px; width: 100%; margin-top: -1px; }
+.more.in-corso .loading {
+  background: linear-gradient(90deg, var(--gp-accent) 0 40%, transparent 40%);
+  background-size: 250% 100%;
+  animation: loading 1.2s ease-in-out infinite;
+}
+@keyframes loading { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .more.in-corso .loading { animation: none; background: var(--gp-accent); }
+}

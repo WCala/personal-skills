@@ -7,6 +7,7 @@ il negozio ufficiale.
 ## Cosa fa
 
 - Cerca un gioco per titolo, con i filtri del sito: piattaforma, tipo, genere, giocatori.
+  Arrivando in fondo ai risultati carica i 24 successivi; da tastiera c'è «Mostra altri».
 - Per ogni gioco mostra la chiave più economica che puoi usare, da quale negozio arriva e
   quanto risparmi rispetto al negozio della piattaforma (Steam, PS Store…). Un bottone
   mostra tutti gli altri prezzi, account e dischi compresi.
@@ -19,15 +20,15 @@ il negozio ufficiale.
   della chiave migliore. Quanto è «poco» lo decidi tu.
 - Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
   quando lo chiedi tu.
-- Aprendo un gioco della lista mostra subito i prezzi salvati, con la loro data, mentre
-  legge quelli di adesso.
+- Aprendo un gioco della lista mostra subito i prezzi salvati, mentre legge quelli di adesso.
 - La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
   gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
   alla lista. Dalla lista si torna alla Home dell'app. Da tastiera, Esc fa lo stesso.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare
-controlla sempre sulla pagina del sito.
+controlla sempre sulla pagina del sito. La scheda di ogni gioco ha il bottone «Apri la pagina
+su Allkeyshop».
 
 ## Il paese e le regioni
 
@@ -63,18 +64,33 @@ Il permesso serve per due soli siti:
 
 - `www.allkeyshop.com`: le pagine di ricerca e dei prodotti, da cui legge i prezzi, e i
   link delle offerte che apri nel browser;
-- `cdn.allkeyshop.com`: le copertine dei giochi.
+- `cdn.allkeyshop.com`: le copertine dei giochi che hai in lista e dei risultati della ricerca.
 
-La skill rispetta le regole che il sito dà ai programmi automatici: una richiesta alla
-volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle offerte
-lasciati intatti. Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
-e vedi solo la prima pagina di risultati: per restringere usa un titolo più preciso o i filtri.
+La skill rispetta le regole che il sito dà ai programmi automatici per le sue pagine: una
+richiesta alla volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle
+offerte lasciati intatti (le copertine della ricerca, dal cdn, arrivano invece tutte insieme:
+vedi sotto). Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
+e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
+Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine dei giochi in
+lista) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
+anche il telefono e il computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app
+tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
+
+La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che le controlla.
+La copertina di un gioco in lista la chiede una volta, la ridisegna (al massimo 320 px sul lato più lungo) e la
+salva; quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
+(che non aspetta i 5 secondi: è fuori da `net.pace`) e restano solo finché la ricerca è
+aperta, senza salvarle, al massimo 120: oltre, le più vecchie escono e quei risultati
+tornano al riquadro vuoto. Un risultato con la copertina sulle pagine del blog resta con il
+riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia della 0.1.3 le copertine non ci sono.
 
 ## Dove finiscono i dati
 
-La lista resta nell'archivio dell'app, nello spazio riservato a questa skill. Al sito
-arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi che
-apri o che hai in lista (per aggiornarne i prezzi) e quelle delle copertine.
+La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
+copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB). Al
+sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
+che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi in
+lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerca.
 
 ## Per i connettori
 
@@ -117,6 +133,7 @@ riaggiornata si riconosce perché non ha `paese`: le mancano anche `evitati`, `o
 - `occasioni.js`: «Conviene l'ufficiale».
 - `formato.js`: come si scrivono gli importi.
 - `coda.js`: la coda che distanzia le richieste.
+- `copertine.js`: le copertine dei giochi in lista, chieste, ridisegnate e controllate.
 - `aggiorna.js`: l'aggiornamento dei prezzi della lista, una richiesta per pagina.
 - `saved.js`: ciò che la scheda mostra subito dal documento salvato.
 - `back.js`: dove porta «Indietro» dentro la skill.

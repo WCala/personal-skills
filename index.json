@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-11-30T21:08:16.166Z",
+  "generatedAt": "2026-12-02T00:44:01.940Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.1.5",
+      "version": "1.1.7",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
       "kind": "skill",
@@ -63,7 +63,10 @@
         "allow": [
           "www.allkeyshop.com",
           "cdn.allkeyshop.com"
-        ]
+        ],
+        "pace": {
+          "www.allkeyshop.com": 5
+        }
       },
       "platforms": [],
       "provides": [
@@ -90,24 +93,29 @@
       ],
       "files": [
         {
+          "path": "NOVITA.md",
+          "sha256": "596c17d42dcf4ff999f13481a197a92d9a044fce5ab4cf615b4b11aaf3239768",
+          "size": 857
+        },
+        {
           "path": "README.md",
-          "sha256": "f9979d4c2422c3702af28c3858eb06b6cadc90eed9000e696479980474935cc6",
-          "size": 7953
+          "sha256": "02d6fa4862b8cf0a20f40941ce2b195ff11fd664844cab04a697c73719907472",
+          "size": 9559
         },
         {
           "path": "aggiorna.js",
-          "sha256": "f3b6153095e7ceccbd0284a334a1ae0d3df128c1a49e6c34759924796ac916a3",
-          "size": 3378
+          "sha256": "42f4546498ca08aa1d503dacfd7a87df3e5c2d8aa356f848b61dff4f96af1efe",
+          "size": 3498
         },
         {
           "path": "aks.js",
-          "sha256": "b1ce4156990d2fffb9f419b5fe8ab3bd6220d93e86264cf20740c4b72c0d7dcb",
-          "size": 16483
+          "sha256": "557847d559a1f8732a2992de65228be8c8266c2319f1925f204f224d49b1f032",
+          "size": 17868
         },
         {
           "path": "app.js",
-          "sha256": "6727133457898c4f744f7acc51cb2ab8df7229598892900e97ac858111ad07fc",
-          "size": 37993
+          "sha256": "86dd8cf42c8936f00b3ed2538087dbc8c0cda20b8d42e4fb866dbf40e6a80cb8",
+          "size": 46677
         },
         {
           "path": "avvisi.js",
@@ -121,8 +129,13 @@
         },
         {
           "path": "coda.js",
-          "sha256": "ae70f3f42fa5a24ded58641d50f0d11c90b9c6e3a64dd544a5b29f561bed836d",
-          "size": 2857
+          "sha256": "d05125a183e10868c741373534718229fe38ca0b4b9c970113d88a0fbf074098",
+          "size": 4688
+        },
+        {
+          "path": "copertine.js",
+          "sha256": "7336aa7330966415413f109edbd43d7fe5123267add5e86b55b7351f1b18b92b",
+          "size": 7220
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -151,13 +164,13 @@
         },
         {
           "path": "index.html",
-          "sha256": "d36e5adb3795ebe38ce7b89d8d1591d151e4c38aa3f1a3274aba945b20dab615",
-          "size": 1113
+          "sha256": "4c8967e595c261355b667fa7febc34719ebf85507d2885eebd0f177fc810d599",
+          "size": 1175
         },
         {
           "path": "manifest.json",
-          "sha256": "a6c1c1afc2caf3f8d6d416cf3942750aca9d29f7e56ecec5c2bfb38025bfc2a9",
-          "size": 829
+          "sha256": "23f5c9c8b79c40abaf9f9a23fba09cd010f853b23268098fe596c6ecdc8e47b7",
+          "size": 866
         },
         {
           "path": "occasioni.js",
@@ -171,13 +184,13 @@
         },
         {
           "path": "saved.js",
-          "sha256": "e6bae17c523463774e9540a48b0a751dedc1c1c09accf0353f60c00025f069b4",
-          "size": 1344
+          "sha256": "1ff935d7d6eddd40209115c73dcfa3c543258796a5a5149ca263f5b2a5439b77",
+          "size": 1286
         },
         {
           "path": "style.css",
-          "sha256": "5b8b42edc5850d8a8b1df4fe877c31bc24a43000e682138cb58299e09f1ba2e8",
-          "size": 8601
+          "sha256": "80ed45bd9c6e15bcd48b0a59cc3292305837b4a7c19e72cfc33de6423a6ec0e0",
+          "size": 9345
         }
       ]
     }

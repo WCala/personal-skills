@@ -101,6 +101,7 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 | `icon` | no | Path of the icon inside the skill: `.svg`, `.png`, `.webp`, `.jpg` or `.jpeg`, up to 96 KB. |
 | `permissions` | no | `net` (network). `notifications` is accepted but not active yet. The private storage needs no permission. |
 | `net.allow` | with `net` | The reachable hosts, as lowercase names with at least one dot (no IP addresses). `*.example.com` matches the subdomains, not `example.com`. Not allowed without the `net` permission. |
+| `net.pace` | with `net` | The skill's own pace for a site: `{ "example.com": 5 }` means at least 5 seconds between two of its requests to `example.com` or any subdomain. A plain lowercase domain (no `*.`), whole seconds from 1 to 60, at most 8 domains, never one domain inside another. See «Network» below. |
 | `platforms` | no | Empty or missing = all. Values: `windows`, `linux`, `macos`, `android`. The app does not install a skill on a platform it does not list. |
 | `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
 | `requires` | no | Connectors only: the skills whose data they read. |
@@ -332,12 +333,64 @@ if (r.ok) {
   not among the declared ones).
 - Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` is a string. The app
   drops the headers `host`, `cookie`, `content-length`, `connection`, `proxy-*` and
-  `sec-*`.
+  `sec-*`. From app 0.1.3, on a redirect to another host only `accept` and `accept-language`
+  go on (a token for one host never reaches another); when the redirect drops the body, the
+  `content-*` headers go too.
 - The request leaves from the app's backend, so the site's CORS rules do not apply. Of the
   response headers only `content-type`, `etag`, `last-modified` and `cache-control` come
   back; the body arrives as text, up to 5 MB. Timeout: 25 seconds.
+- From app 0.1.3 the app reaches only public addresses: a declared host that resolves to the
+  device itself, the home network or another non-public range is refused (`address`), at the
+  first request and at every redirect.
 - The browser's `fetch()` works only for the skill's own files and the SDK. Images (`<img>`) and media
   can load from the hosts in `net.allow`.
+
+When the app refuses, the error has, from app 0.1.3, a `code` beside the message (the
+message stays the same Italian text):
+
+| `code` | When |
+| --- | --- |
+| `permission` | No `net` permission, or a host not in `net.allow`. |
+| `address` | Not https, a port, credentials, an IP address, an invalid address, or a host that resolves to a non-public address. |
+| `network` | No connection, timeout, too many or broken redirects. |
+| `too_large` | The response is over the limit (5 MB for `fetch`, 2 MB for `image`). |
+| `rate` | The next turn of the site's pace (`net.pace`) is more than 10 seconds away; `error.retryAfterMs` says in how many milliseconds a turn is free. |
+| `not_image` | `image`: the bytes are not a JPEG, PNG, GIF or WebP. |
+
+A wrong parameter (for example a method that is not allowed) has no `code`.
+
+```js
+try {
+  await personal.net.fetch(url);
+} catch (e) {
+  if (e.code === "rate") setTimeout(retry, e.retryAfterMs);
+}
+```
+
+**The pace of a site** (`net.pace` in the manifest, app 0.1.3): before every request and every
+redirect to a paced domain, the app takes the next turn: it waits for it if it comes within
+10 seconds, otherwise it refuses with `rate` and nothing leaves. The turns are per domain on
+the device (on Linux shared with the user's other programs that keep the same rule; on
+Windows there is no pace yet). When two installed skills declare the same domain, each of them
+keeps the stricter number of seconds; only when they spell the domain the same way
+(`example.com` and `www.example.com` are two separate paces). Keep your own queue anyway: the app's pace is a floor,
+not a scheduler.
+
+**Images** (app 0.1.3):
+
+```js
+const img = await personal.net.image("https://cdn.example.com/cover.webp");
+// { dataUrl: "data:image/webp;base64,…", type: "image/webp", bytes: 48213 }
+```
+
+- The same rules as `fetch` (https, hosts in `net.allow` at every redirect, public addresses,
+  the pace); only `GET`, with nothing from the skill but the address. At most 2 MB and 15
+  seconds.
+- The type comes from the first bytes, not from the name or the `Content-Type`: JPEG, PNG,
+  GIF or WebP; anything else is refused (`not_image`). The `data:` address uses that type.
+- Use it to keep an image (for example redrawn small on a canvas and saved): a `data:` image
+  needs no further request. Treat a saved one as data like any other: check it before you
+  show it.
 
 To space out the requests to a site even across closing and reopening the skill:
 
@@ -418,12 +471,14 @@ personal.app.onBack(() => {
 
 ### Older versions of the app
 
-Settings, country, links, Back and `sinceLastFetch` came later than storage and network.
-To support older versions of the app, check `typeof personal.settings === "object"`,
+Settings, country, links, Back, `sinceLastFetch` and `image` came later than storage and
+network. To support older versions of the app, check `typeof personal.settings === "object"`,
 `typeof personal.app.paese === "function"`,
 `typeof personal.app.openExternal === "function"`,
-`typeof personal.app.onBack === "function"` and
-`typeof personal.net.sinceLastFetch === "function"` before using them. An older app never asks
+`typeof personal.app.onBack === "function"`,
+`typeof personal.net.sinceLastFetch === "function"` and
+`typeof personal.net.image === "function"` before using them. Before 0.1.3 errors have no
+`code`, and `net.pace` is ignored (the manifest is still accepted). An older app never asks
 for Back: the arrow goes to its Home.
 
 ## What a skill cannot do, and why
@@ -521,6 +576,26 @@ user, who sees it on the skill's icon and in the skill, and is asked for the per
 The user can turn automatic updates off in the Settings. So a version that asks for a new
 host or permission does not reach anyone without their yes; anything else in a new version
 does, by itself.
+
+**What changed** (app 0.1.3): a skill can keep a `NOVITA.md` next to its README, in Italian
+like the README, written for the people who use the skill, with one section per version:
+
+```markdown
+# Novità
+
+## 1.2.0
+
+### Cosa cambia per te
+- …
+
+## 1.1.9
+…
+```
+
+When a skill updates by itself, the app keeps the sections after the old version up to the
+new one (at most 8 KB) and shows them in the skill's settings, under «Aggiornamenti», as plain
+text: no images, no links. Versions are compared as numbers (`1.1.10` comes after `1.1.9`); a
+section whose heading is not a version is skipped.
 
 ## License
 
