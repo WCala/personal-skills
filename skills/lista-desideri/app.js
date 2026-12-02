@@ -335,7 +335,7 @@ let moreObserver = null;
 
 const resultRow = (r) => {
   const key = coverKey({ prodotto: r.id });
-  const copertina = searchCovers?.get(key) ?? covers.get(key);
+  const copertina = coverFor(key);
   return el("li", {}, rigaGioco({ ...r, copertina, key, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
 };
 
@@ -349,11 +349,12 @@ const searchCovers =
     ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: cdnImage, onLoad: (key, url) => fillCover(key, url) })
     : null;
 
+/** A game's cover: the saved one, or the one of the open search. */
+const coverFor = (key) => covers.get(key) ?? searchCovers?.get(key);
+
 /** Fills the empty frames of `key` on screen (a result, a row, an open sheet) with `url`. */
 function fillCover(key, url) {
-  for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) {
-    if (img.dataset.cover === key) showCover(img, url);
-  }
+  for (const img of document.querySelectorAll(`img.copertina[data-cover="${CSS.escape(key)}"]:not([src])`)) showCover(img, url);
 }
 
 /** How many results there are, under the search (not a wait: it stays on screen). */
@@ -479,7 +480,7 @@ const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chi
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
 function sheetHeader(titolo, key, ...righe) {
-  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), covers.get(key) ?? searchCovers?.get(key));
+  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), coverFor(key));
   // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
   if (key) copertina.dataset.cover = key;
   const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
@@ -924,7 +925,7 @@ copertine.onChange(async () => {
     if (mine !== coverReads) return;
     covers = coverMap(docs);
     ridisegna();
-    for (const [key, url] of covers) fillCover(key, url);
+    for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) showCover(img, covers.get(img.dataset.cover));
   } catch {
     // The covers on screen stay as they were.
   }

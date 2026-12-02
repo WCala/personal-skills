@@ -13,6 +13,7 @@ const TYPES = {
   "image/webp": (b) => b.length >= 12 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
   "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   "image/png": (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v),
+  "image/gif": (b) => ["GIF87a", "GIF89a"].includes(ascii(b, 0, 6)),
 };
 
 function ascii(bytes, from, to) {
@@ -26,6 +27,14 @@ function firstBytes(base64, count = 16) {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
+/** The type of a `data:` image whose first bytes match it (WebP, JPEG, PNG, GIF), or `null`. */
+function imageType(dataUrl) {
+  const match = /^data:(image\/[a-z]+);base64,(.+)$/.exec(dataUrl);
+  if (!match || !TYPES[match[1]]) return null;
+  const bytes = firstBytes(match[2]);
+  return bytes && TYPES[match[1]](bytes) ? match[1] : null;
+}
+
 const side = (n) => Number.isInteger(n) && n >= 1 && n <= COVER_SIDE;
 
 /**
@@ -36,10 +45,8 @@ const side = (n) => Number.isInteger(n) && n >= 1 && n <= COVER_SIDE;
 export function validCover(doc) {
   if (!doc || typeof doc !== "object" || typeof doc.dataUrl !== "string") return null;
   if (doc.dataUrl.length > COVER_MAX || !side(doc.larghezza) || !side(doc.altezza)) return null;
-  const match = /^data:(image\/(?:webp|jpeg|png));base64,(.+)$/.exec(doc.dataUrl);
-  if (!match) return null;
-  const bytes = firstBytes(match[2]);
-  return bytes && TYPES[match[1]](bytes) ? doc.dataUrl : null;
+  const type = imageType(doc.dataUrl);
+  return type && type !== "image/gif" ? doc.dataUrl : null;
 }
 
 /** The size of the redrawn cover: the longest side at most 320 px (COVER_SIDE), never enlarged. */
@@ -116,8 +123,6 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
   };
 }
 
-const SEARCH_TYPES = /^data:image\/(?:webp|jpeg|png|gif);base64,/;
-
 /**
  * The covers of the results of the open search (the user's choice, 01/12/2026): asked all
  * together with personal.net.image (the app checks them, and its pace does not cover the
@@ -143,15 +148,10 @@ export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
         const url = trusted(result?.immagine);
         if (!key || !url || asked.has(key)) continue;
         asked.add(key);
-        let answer;
-        try {
-          answer = Promise.resolve(image(url));
-        } catch (error) {
-          answer = Promise.reject(error);
-        }
-        answer
+        // `new Promise` turns a synchronous throw of `image` into a rejection, and calls it now.
+        new Promise((ok) => ok(image(url)))
           .then((img) => {
-            if (mine !== search || typeof img?.dataUrl !== "string" || !SEARCH_TYPES.test(img.dataUrl)) return;
+            if (mine !== search || typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
             loaded.set(key, img.dataUrl);
             onLoad(key, img.dataUrl);
           })
