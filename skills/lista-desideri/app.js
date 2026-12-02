@@ -8,7 +8,7 @@ import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
   altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
-  immagineDelCdn, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
+  cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
   mergeResults, readMoreResults, risparmio, SITO, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
@@ -319,10 +319,10 @@ function showCover(img, url) {
   return img;
 }
 
-function rigaGioco({ titolo, copertina: cover, chiave, dettaglio }, alClic, fuoco) {
+function rigaGioco({ titolo, copertina: cover, key, dettaglio }, alClic, fuoco) {
   const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
   // A cover that arrives later fills this frame (fillCover).
-  if (chiave) copertina.dataset.cover = chiave;
+  if (key) copertina.dataset.cover = key;
   const testo = el("div", {}, el("strong", { textContent: titolo }), el("span", { textContent: dettaglio }));
   const riga = bottone("gioco", "", alClic, { fuoco });
   riga.append(copertina, testo);
@@ -334,9 +334,9 @@ let ultimaRicerca = null;
 let moreObserver = null;
 
 const resultRow = (r) => {
-  const chiave = coverKey({ prodotto: r.id });
-  const copertina = searchCovers?.get(chiave) ?? covers.get(chiave);
-  return el("li", {}, rigaGioco({ ...r, copertina, chiave, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
+  const key = coverKey({ prodotto: r.id });
+  const copertina = searchCovers?.get(key) ?? covers.get(key);
+  return el("li", {}, rigaGioco({ ...r, copertina, key, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
 };
 
 /**
@@ -346,7 +346,7 @@ const resultRow = (r) => {
  */
 const searchCovers =
   typeof personal.net.image === "function"
-    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: immagineDelCdn, onLoad: (key, url) => fillCover(key, url) })
+    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: cdnImage, onLoad: (key, url) => fillCover(key, url) })
     : null;
 
 /** Fills the empty frames of `key` on screen (a result, a row, an open sheet) with `url`. */
@@ -746,7 +746,7 @@ function aggiorna(lavoro) {
 function rigaLista(voce) {
   const { data } = voce;
   const gioco = rigaGioco(
-    { titolo: data.titolo, copertina: covers.get(coverKey(data)), chiave: coverKey(data), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
+    { titolo: data.titolo, copertina: covers.get(coverKey(data)), key: coverKey(data), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
     () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data),
     `apri:${data.pagina}:${voce.id}`,
   );

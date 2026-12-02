@@ -66,9 +66,10 @@ Il permesso serve per due soli siti:
   link delle offerte che apri nel browser;
 - `cdn.allkeyshop.com`: le copertine dei giochi che hai in lista e dei risultati della ricerca.
 
-La skill rispetta le regole che il sito dà ai programmi automatici: una richiesta alla
-volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle offerte
-lasciati intatti. Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
+La skill rispetta le regole che il sito dà ai programmi automatici per le sue pagine: una
+richiesta alla volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle
+offerte lasciati intatti (le copertine della ricerca, dal cdn, arrivano invece tutte insieme:
+vedi sotto). Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
 e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
 Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine dei giochi in
 lista) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
@@ -76,7 +77,7 @@ anche il telefono e il computer di casa chiedono allo stesso sito. Dall'app 0.1.
 tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
 
 La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che le controlla.
-La copertina di un gioco in lista la chiede una volta, la ridisegna (320 px di altezza) e la
+La copertina di un gioco in lista la chiede una volta, la ridisegna (al massimo 320 px sul lato più lungo) e la
 salva; quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
 (che non aspetta i 5 secondi: è fuori da `net.pace`) e restano solo finché la ricerca è
 aperta, senza salvarle. Un risultato con la copertina sulle pagine del blog resta con il

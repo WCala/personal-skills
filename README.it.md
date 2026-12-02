@@ -377,7 +377,8 @@ reindirizzamento verso un dominio con un ritmo, l'app prende il turno successivo
 arriva entro 10 secondi, altrimenti rifiuta con `rate` e non parte nulla. I turni sono per
 dominio sul dispositivo (su Linux condivisi con gli altri programmi dell'utente che tengono la
 stessa regola; su Windows il ritmo non c'è ancora). Quando due skill installate dichiarano lo
-stesso dominio, ognuna tiene il numero di secondi più severo. Tieni comunque una tua coda: il
+stesso dominio, ognuna tiene il numero di secondi più severo; solo se lo scrivono allo stesso
+modo (`example.com` e `www.example.com` sono due ritmi separati). Tieni comunque una tua coda: il
 ritmo dell'app è un minimo, non un pianificatore.
 
 **Immagini** (app 0.1.3):

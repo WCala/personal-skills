@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-01T23:57:55.435Z",
+  "generatedAt": "2026-12-02T00:19:19.817Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -99,8 +99,8 @@
         },
         {
           "path": "README.md",
-          "sha256": "9d185afe5b6580324db00e73af00824aedc1a5036dffa9aaf0d80c6a6dd59a01",
-          "size": 9350
+          "sha256": "2d0aee21862c2f5c407cce5bace45efb7f55f3d43bf2b6b94fc05e714db50fcf",
+          "size": 9469
         },
         {
           "path": "aggiorna.js",
@@ -109,13 +109,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "2595bfb5df549efd18b83b9d509ffe5bfc39bfbd3ca1e486e9133ba2a111fda1",
-          "size": 17874
+          "sha256": "557847d559a1f8732a2992de65228be8c8266c2319f1925f204f224d49b1f032",
+          "size": 17868
         },
         {
           "path": "app.js",
-          "sha256": "c5ebfee6cf98eb2547015da94d61b239eef9538c384e8f301b67cd1795b03dbc",
-          "size": 46572
+          "sha256": "ecb01ca7c69eaaa9a7eaab09a235b5e16bb03e73800f6ed22a2e38d67f6a85ae",
+          "size": 46536
         },
         {
           "path": "avvisi.js",
@@ -134,8 +134,8 @@
         },
         {
           "path": "copertine.js",
-          "sha256": "bbcbd283543a3a193ff84f4e33be6925eb480c453ee5604f1b496c27dad4995d",
-          "size": 6614
+          "sha256": "bc82859e945ab35e395c7755a3d0115edc001babfd951182cf8e3e134ee36bd9",
+          "size": 6640
         },
         {
           "path": "fonts/LICENZA.txt",

@@ -30,7 +30,7 @@ const side = (n) => Number.isInteger(n) && n >= 1 && n <= COVER_SIDE;
 
 /**
  * The cover's `data:` address if the document is a cover the skill may show: a WebP, JPEG or
- * PNG whose first bytes match its type, within the weight, with whole sizes up to 160 px.
+ * PNG whose first bytes match its type, within the weight, with whole sizes up to 320 px (COVER_SIDE).
  * Anything else (another type, an address on the web, broken base64): `null`.
  */
 export function validCover(doc) {
@@ -42,7 +42,7 @@ export function validCover(doc) {
   return bytes && TYPES[match[1]](bytes) ? doc.dataUrl : null;
 }
 
-/** The size of the redrawn cover: the longest side at most 160 px, never enlarged. */
+/** The size of the redrawn cover: the longest side at most 320 px (COVER_SIDE), never enlarged. */
 export function coverSize(width, height) {
   const scale = Math.min(1, COVER_SIDE / Math.max(width, height));
   return { larghezza: Math.max(1, Math.round(width * scale)), altezza: Math.max(1, Math.round(height * scale)) };

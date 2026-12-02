@@ -372,7 +372,8 @@ redirect to a paced domain, the app takes the next turn: it waits for it if it c
 10 seconds, otherwise it refuses with `rate` and nothing leaves. The turns are per domain on
 the device (on Linux shared with the user's other programs that keep the same rule; on
 Windows there is no pace yet). When two installed skills declare the same domain, each of them
-keeps the stricter number of seconds. Keep your own queue anyway: the app's pace is a floor,
+keeps the stricter number of seconds; only when they spell the domain the same way
+(`example.com` and `www.example.com` are two separate paces). Keep your own queue anyway: the app's pace is a floor,
 not a scheduler.
 
 **Images** (app 0.1.3):
