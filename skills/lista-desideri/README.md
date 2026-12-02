@@ -80,7 +80,8 @@ La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che 
 La copertina di un gioco in lista la chiede una volta, la ridisegna (al massimo 320 px sul lato più lungo) e la
 salva; quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
 (che non aspetta i 5 secondi: è fuori da `net.pace`) e restano solo finché la ricerca è
-aperta, senza salvarle. Un risultato con la copertina sulle pagine del blog resta con il
+aperta, senza salvarle, al massimo 120: oltre, le più vecchie escono e quei risultati
+tornano al riquadro vuoto. Un risultato con la copertina sulle pagine del blog resta con il
 riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia della 0.1.3 le copertine non ci sono.
 
 ## Dove finiscono i dati

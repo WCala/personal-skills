@@ -123,7 +123,10 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
   };
 }
 
-/** How many search covers stay in memory: past it, the oldest goes (and is not asked again). */
+/**
+ * How many search covers stay in memory: past it, the oldest goes and is not asked again, so
+ * a result that far back shows the empty frame when the list is drawn again.
+ */
 export const SEARCH_COVERS_MAX = 120;
 
 /**
