@@ -338,6 +338,9 @@ if (r.ok) {
   dichiarati dalla skill»).
 - Metodi: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` è un testo. L'app toglie
   le intestazioni `host`, `cookie`, `content-length`, `connection`, `proxy-*` e `sec-*`.
+  Dall'app 0.1.3, in un reindirizzamento verso un altro host restano solo `accept` e
+  `accept-language` (un token per un host non arriva mai a un altro); quando il
+  reindirizzamento toglie il corpo, cadono anche le intestazioni `content-*`.
 - La richiesta parte dal backend dell'app, quindi non valgono le regole CORS del sito.
   Delle intestazioni della risposta tornano solo `content-type`, `etag`, `last-modified` e
   `cache-control`; il corpo arriva come testo, fino a 5 MB. Tempo massimo: 25 secondi.
@@ -373,8 +376,9 @@ try {
 reindirizzamento verso un dominio con un ritmo, l'app prende il turno successivo: lo aspetta se
 arriva entro 10 secondi, altrimenti rifiuta con `rate` e non parte nulla. I turni sono per
 dominio sul dispositivo (su Linux condivisi con gli altri programmi dell'utente che tengono la
-stessa regola; su Windows il ritmo non c'è ancora). Tieni comunque una tua coda: il ritmo
-dell'app è un minimo, non un pianificatore.
+stessa regola; su Windows il ritmo non c'è ancora). Quando due skill installate dichiarano lo
+stesso dominio, ognuna tiene il numero di secondi più severo. Tieni comunque una tua coda: il
+ritmo dell'app è un minimo, non un pianificatore.
 
 **Immagini** (app 0.1.3):
 

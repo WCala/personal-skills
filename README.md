@@ -333,7 +333,9 @@ if (r.ok) {
   not among the declared ones).
 - Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` is a string. The app
   drops the headers `host`, `cookie`, `content-length`, `connection`, `proxy-*` and
-  `sec-*`.
+  `sec-*`. From app 0.1.3, on a redirect to another host only `accept` and `accept-language`
+  go on (a token for one host never reaches another); when the redirect drops the body, the
+  `content-*` headers go too.
 - The request leaves from the app's backend, so the site's CORS rules do not apply. Of the
   response headers only `content-type`, `etag`, `last-modified` and `cache-control` come
   back; the body arrives as text, up to 5 MB. Timeout: 25 seconds.
@@ -369,8 +371,9 @@ try {
 redirect to a paced domain, the app takes the next turn: it waits for it if it comes within
 10 seconds, otherwise it refuses with `rate` and nothing leaves. The turns are per domain on
 the device (on Linux shared with the user's other programs that keep the same rule; on
-Windows there is no pace yet). Keep your own queue anyway: the app's pace is a floor, not a
-scheduler.
+Windows there is no pace yet). When two installed skills declare the same domain, each of them
+keeps the stricter number of seconds. Keep your own queue anyway: the app's pace is a floor,
+not a scheduler.
 
 **Images** (app 0.1.3):
 
