@@ -186,6 +186,28 @@ its own pages, but it does not touch the skill's frame: to remove it there too, 
 `-webkit-tap-highlight-color: transparent;` in the skill's `:root`, and keep a visible
 `:focus-visible` style for the keyboard.
 
+### README.md
+
+The app shows the skill's `README.md` in its card, as the description. To keep the card
+short, end the part for the people who use the skill with this line:
+
+```markdown
+<!-- personal:end -->
+```
+
+- **Above the line**: what someone needs before installing and while using the skill: what
+  it does, how to use it, what it asks for and why.
+- **Below the line**: what only a developer needs: the fields of the collections in
+  `provides`, how connectors read them, how to build or test the skill, licenses of the files
+  you include.
+- The line must contain nothing else (spaces at the sides aside), written exactly like that.
+  Inside a fenced code block (`` ``` `` or `~~~`) it does not count, so you can show it as an
+  example; do not indent it. If it appears more than once, the first one counts. Without it
+  the card shows the whole README.
+- It is not a way to hide anything: what is below the line stays public in the repository on
+  GitHub, and the app downloads the whole file anyway; it only stops showing it there.
+- App versions up to 0.1.3 do not know the line and show the whole README.
+
 ## Tools you need
 
 - **To write a skill**: nothing but a text editor. No library, no build step: HTML,

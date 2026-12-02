@@ -186,6 +186,28 @@ toglie dalle sue pagine, ma non tocca il riquadro della skill: per toglierlo anc
 `-webkit-tap-highlight-color: transparent;` nel `:root` della skill, e tieni uno stile
 `:focus-visible` visibile per la tastiera.
 
+### README.md
+
+L'app mostra il `README.md` della skill nella sua scheda, come descrizione. Per tenere la
+scheda corta, chiudi la parte per chi usa la skill con questa riga:
+
+```markdown
+<!-- personal:end -->
+```
+
+- **Sopra la riga**: ciò che serve prima di installare la skill e mentre la si usa: che cosa
+  fa, come si usa, che cosa chiede e perché.
+- **Sotto la riga**: ciò che serve solo a chi sviluppa: i campi delle raccolte in `provides`,
+  come le leggono i connettori, come costruire o provare la skill, le licenze dei file che
+  includi.
+- La riga non deve contenere altro (a parte gli spazi ai lati), scritta esattamente così.
+  Dentro un blocco di codice delimitato (`` ``` `` o `~~~`) non conta, quindi puoi mostrarla
+  come esempio; non rientrarla. Se compare più volte vale la prima. Senza, la scheda mostra
+  tutto il README.
+- Non è un modo per nascondere qualcosa: ciò che sta sotto la riga resta pubblico nel
+  repository su GitHub, e l'app scarica comunque tutto il file; smette solo di mostrarlo lì.
+- Le versioni dell'app fino alla 0.1.3 non conoscono la riga e mostrano tutto il README.
+
 ## Strumenti che servono
 
 - **Per scrivere una skill**: solo un editor di testo. Nessuna libreria, nessuna build:
