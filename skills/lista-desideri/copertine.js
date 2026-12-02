@@ -123,6 +123,9 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
   };
 }
 
+/** How many search covers stay in memory: past it, the oldest goes (and is not asked again). */
+export const SEARCH_COVERS_MAX = 120;
+
 /**
  * The covers of the results of the open search (the user's choice, 01/12/2026): asked all
  * together with personal.net.image (the app checks them, and its pace does not cover the
@@ -153,6 +156,8 @@ export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
           .then((img) => {
             if (mine !== search || typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
             loaded.set(key, img.dataUrl);
+            // A Map keeps the order of arrival: the first key is the oldest.
+            if (loaded.size > SEARCH_COVERS_MAX) loaded.delete(loaded.keys().next().value);
             onLoad(key, img.dataUrl);
           })
           .catch(() => {});
