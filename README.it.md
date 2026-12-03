@@ -376,23 +376,29 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 
 - `setOptions(id, elementi)` fornisce l'elenco intero, nell'ordine in cui mostrarlo, e
   restituisce tutti i valori. Al massimo 500 elementi; `id` di 1–64 caratteri tra minuscole,
-  cifre e trattini, senza doppioni; `label` di 1–80 caratteri di testo semplice (niente a capo,
-  caratteri di controllo o nascosti: ripulisci ciò che arriva da una pagina web prima di
-  passarlo); `group` uno dei gruppi dichiarati; `readOnly: true` per un elemento che si mostra
-  ma non si segna; nessun altro campo; 96 KB per tutto l'elenco. Un elemento che non passa
-  rifiuta tutta la chiamata, e non cambia nulla. Chiamala all'avvio e ogni volta che l'elenco
-  cambia: un elenco uguale a quello salvato non scrive nulla.
+  cifre e trattini, senza doppioni; `label` di 1–80 caratteri di testo semplice, con almeno
+  una lettera o una cifra, solo spazi semplici e singoli (nessuno agli estremi), niente a capo,
+  caratteri di controllo o nascosti, al massimo 4 segni di fila che non sono lettere né cifre,
+  e diversa dalle altre etichette del suo gruppo (ripulisci ciò che arriva da una pagina web
+  prima di passarlo); `group` uno dei gruppi dichiarati; `readOnly: true` per un elemento che
+  si mostra ma non si segna; nessun altro campo; 96 KB per tutto l'elenco, 256 KB per tutti
+  gli elenchi della skill insieme. Un elemento che non passa rifiuta tutta la chiamata, e non
+  cambia nulla. Chiamala all'avvio e ogni volta che l'elenco cambia: un elenco uguale a quello
+  salvato non scrive nulla.
 - Il valore è una mappa dall'id dell'elemento a `"yes"` o `"no"`; un elemento senza segno non
   c'è. `set(id, mappa)` scrive la mappa intera: ogni chiave deve essere un elemento
   dell'elenco che non è `readOnly`.
 - Una scrittura che lascerebbe un gruppo con meno di `min` elementi non segnati "no" è
   rifiutata («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), dalle
-  Impostazioni dell'app come dalla skill.
+  Impostazioni dell'app come dalla skill. Un elemento `readOnly` non si segna mai, quindi
+  conta tra quelli rimasti.
 - Che cosa vogliono dire sì e no lo decide la skill: dillo nella `note` del gruppo.
 - L'elenco si salva con i dati della skill, in un secondo documento di `_impostazioni`
   (`opzioni`): si sincronizza ed entra nel backup, così un dispositivo su cui la skill non è
   mai stata aperta lo mostra subito. La skill non può rileggerlo: è lei che lo fornisce. I
-  segni di elementi che l'elenco non ha più non vengono restituiti.
+  segni di elementi che non sono nell'elenco non vengono restituiti, ma restano salvati finché
+  i segni non si riscrivono: se per errore fornisci un elenco più corto, i segni dell'utente
+  tornano con quello intero.
 - L'app ricontrolla elenco e segni a ogni lettura: ciò che non passa resta fuori.
 - Un'app prima della 0.1.4 non conosce `marks` e lascia tutta la skill fuori dal suo catalogo
   (la versione che ha installato resta).

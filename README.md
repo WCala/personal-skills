@@ -371,23 +371,28 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 
 - `setOptions(id, elements)` gives the whole list, in the order to show, and returns all the
   values. At most 500 elements; `id` 1–64 characters among lowercase letters, digits and
-  hyphens, with no duplicates; `label` 1–80 characters of plain text (no line breaks, control
-  or hidden characters: clean what comes from a web page before passing it); `group` one of
-  the declared groups; `readOnly: true` for an element that is shown but cannot be marked; no
-  other field; 96 KB for the whole list. One element that does not pass refuses the whole
-  call, and nothing changes. Call it at start and whenever the list changes: a list equal to
-  the saved one writes nothing.
+  hyphens, with no duplicates; `label` 1–80 characters of plain text, with at least one
+  letter or digit, single plain spaces only (none at the ends), no line breaks, control or
+  hidden characters, at most 4 signs in a row that are neither letters nor digits, and
+  different from the other labels of its group (clean what comes from a web page before
+  passing it); `group` one of the declared groups; `readOnly: true` for an element that is
+  shown but cannot be marked; no other field; 96 KB for the whole list, 256 KB for all the
+  lists of the skill together. One element that does not pass refuses the whole call, and
+  nothing changes. Call it at start and whenever the list changes: a list equal to the saved
+  one writes nothing.
 - The value is a map from element id to `"yes"` or `"no"`; an element without a mark is not
   in it. `set(id, map)` writes the whole map: every key must be an element of the list that
   is not `readOnly`.
 - A write that would leave a group with fewer than `min` elements not marked "no" is refused
   («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), from the app's
-  Settings and from the skill alike.
+  Settings and from the skill alike. A `readOnly` element is never marked, so it counts among
+  those left.
 - What yes and no mean is the skill's business: say it in the group's `note`.
 - The list is saved with the skill's data, in a second document of `_impostazioni`
   (`opzioni`): it syncs and is in the backup, so a device where the skill was never opened
   shows it at once. The skill cannot read it back: it is the one that gives it. The marks of
-  elements no longer in the list are not returned.
+  elements not in the list are not returned, but they stay saved until the marks are written
+  again: give a shorter list by mistake, and the user's marks come back with the full one.
 - The app checks list and marks again at every reading: what does not pass is left out.
 - An app before 0.1.4 does not know `marks` and leaves the whole skill out of its catalog
   (the version it has installed stays).
