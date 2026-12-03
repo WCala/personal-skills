@@ -106,6 +106,8 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 | `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
 | `requires` | no | Connectors only: the skills whose data they read. |
 | `settings` | no | The settings the app shows for the skill: see «Settings» below. |
+| `minAppVersion` | no | The oldest app that can run this version of the skill, as 1 to 4 numbers (`"0.1.4"`). An older app does not install it and does not update to it, and the skill's card says «Serve Personal 0.1.4: aggiorna l'app». From app 0.1.4: see «Older versions of the app». |
+| `resetDataBelow` | no | A version of the skill, as 1 to 4 numbers, never above `version` (which must be made of numbers too). Updating from a version below it wipes the skill's data, after the user confirms. Only for an update that cannot keep the old data: see «Updating a skill». From app 0.1.4. |
 
 The app checks every manifest. An invalid one does not appear in the catalog: at the bottom
 of the list of skills the app says which skills it ignored, and why.
@@ -307,9 +309,9 @@ values: the skill's code does not run there.
 | Field | Notes |
 | --- | --- |
 | `id` | Like a skill id: lowercase letters, digits and hyphens, 2–48 characters. Different for each entry. |
-| `type` | `boolean`, `number`, `text` (up to 200 characters), `choice`, `list` (up to 200 non-empty texts, each up to 200 characters). Texts cannot contain line breaks, other control characters or hidden characters. |
+| `type` | `boolean`, `number`, `text` (up to 200 characters), `choice`, `list` (up to 200 non-empty texts, each up to 200 characters), `marks` (see «Three-state marks» below). Texts cannot contain line breaks, other control characters or hidden characters. |
 | `label` | The name shown to the user, 1–60 characters, same rules as texts. Shown as text, never as HTML. |
-| `default` | Required, and must be a valid value for the entry. All defaults together: at most 16 KB. |
+| `default` | Required for every type but `marks` (which has none), and must be a valid value for the entry. All defaults together: at most 16 KB. |
 | `min`, `max` | `number` only, optional. |
 | `options` | `choice` only, required: 2 to 30 choices `{ value, label }`, each up to 60 characters. `value` is what is saved. |
 
@@ -333,6 +335,62 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
 - The values live in the skill's storage, in the reserved collection `_impostazioni`, as a
   single document (256 KB at most): they are in the backup, they are deleted with the
   skill's data, and between devices the last change wins for all the entries together.
+
+**Three-state marks (`marks`, from app 0.1.4).** For a list of things the user marks one by
+one, when the list is not known while you write the manifest (the stores a page mentions, the
+tags in the user's notes). The manifest declares the entry and its groups; the skill gives
+the elements while it runs; the app shows them in its Settings, each with a three-state
+control: yes, no, or nothing.
+
+```json
+{ "id": "stores", "type": "marks", "label": "Stores",
+  "groups": [
+    { "id": "official", "label": "Official stores", "note": "Shown for reference" },
+    { "id": "pc", "label": "PC stores", "min": 1 },
+    { "id": "keys", "label": "Key shops", "note": "Tick: preferred. Cross: avoided." }
+  ] }
+```
+
+| Field | Notes |
+| --- | --- |
+| `groups` | `marks` only, required: 1 to 12 groups, shown in this order. |
+| `groups[].id` | 1–64 characters among lowercase letters, digits and hyphens. Different for each group. |
+| `groups[].label` | 1–60 characters, plain text. |
+| `groups[].note` | Optional: one line, 1–80 characters, shown under the label. Use it to say what yes and no mean. |
+| `groups[].min` | Optional, 1–500: how many elements of the group must stay not marked "no". |
+
+```js
+await personal.settings.setOptions("stores", [
+  { id: "console", label: "Console store IT", group: "official", readOnly: true },
+  { id: "store-a", label: "Store A", group: "pc" },
+  { id: "61", label: "Shop one", group: "keys" },
+]);
+const { stores } = await personal.settings.get();          // { "61": "no" }
+await personal.settings.set("stores", { ...stores, "store-a": "yes" });
+```
+
+- `setOptions(id, elements)` gives the whole list, in the order to show, and returns all the
+  values. At most 500 elements; `id` 1–64 characters among lowercase letters, digits and
+  hyphens, with no duplicates; `label` 1–80 characters of plain text (no line breaks, control
+  or hidden characters: clean what comes from a web page before passing it); `group` one of
+  the declared groups; `readOnly: true` for an element that is shown but cannot be marked; no
+  other field; 96 KB for the whole list. One element that does not pass refuses the whole
+  call, and nothing changes. Call it at start and whenever the list changes: a list equal to
+  the saved one writes nothing.
+- The value is a map from element id to `"yes"` or `"no"`; an element without a mark is not
+  in it. `set(id, map)` writes the whole map: every key must be an element of the list that
+  is not `readOnly`.
+- A write that would leave a group with fewer than `min` elements not marked "no" is refused
+  («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), from the app's
+  Settings and from the skill alike.
+- What yes and no mean is the skill's business: say it in the group's `note`.
+- The list is saved with the skill's data, in a second document of `_impostazioni`
+  (`opzioni`): it syncs and is in the backup, so a device where the skill was never opened
+  shows it at once. The skill cannot read it back: it is the one that gives it. The marks of
+  elements no longer in the list are not returned.
+- The app checks list and marks again at every reading: what does not pass is left out.
+- An app before 0.1.4 does not know `marks` and leaves the whole skill out of its catalog
+  (the version it has installed stays).
 
 ### Network
 
@@ -503,6 +561,13 @@ network. To support older versions of the app, check `typeof personal.settings =
 `code`, and `net.pace` is ignored (the manifest is still accepted). An older app never asks
 for Back: the arrow goes to its Home.
 
+`marks` settings, `minAppVersion` and `resetDataBelow` arrived with 0.1.4. **An app before
+0.1.4 ignores `minAppVersion` and `resetDataBelow`**: a skill that uses them is installed and
+updated there all the same, and nothing is wiped. Only a manifest it cannot read stops it,
+such as one with a `marks` setting: then the skill does not appear in its catalog and the
+installed version stays. If a new version must not run on an older app, or on the data of the
+versions before, also check `typeof personal.settings.setOptions === "function"` at start.
+
 ## What a skill cannot do, and why
 
 A skill is code downloaded from the Internet, so the app does not trust it:
@@ -598,6 +663,22 @@ user, who sees it on the skill's icon and in the skill, and is asked for the per
 The user can turn automatic updates off in the Settings. So a version that asks for a new
 host or permission does not reach anyone without their yes; anything else in a new version
 does, by itself.
+
+**A version for a newer app** (`minAppVersion`, app 0.1.4): an app older than that version
+does not install it and does not update to it, by itself or by hand; the card in the catalog
+says which app is needed, and the installed version keeps working.
+
+**A version that wipes the data** (`resetDataBelow`, app 0.1.4): use it only when an update
+cannot keep the data of the versions before, instead of reading the old shape too.
+`"resetDataBelow": "1.2.0"` means: whoever updates from a version below 1.2.0 loses the
+skill's data on that device, all of it, settings included; whoever is at 1.2.0 or above keeps
+it. So it applies once, also to those who skip versions, and it can stay in the manifest.
+Such an update is never automatic: the app asks the user («<Skill> <version> azzera i suoi
+dati») and wipes only after their yes, before the new version opens; the skill's settings
+page records it. The same happens when the skill is installed again over data kept from an
+older version. It is per device, and it reaches neither backups nor other devices: data in
+the old shape can come back from a backup made before, or from a device not updated yet, so
+keep checking what you read (see «Storage»). Say it in `NOVITA.md`.
 
 **What changed** (app 0.1.3): a skill can keep a `NOVITA.md` next to its README, in Italian
 like the README, written for the people who use the skill, with one section per version:

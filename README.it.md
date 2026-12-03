@@ -106,6 +106,8 @@ skill, 20 MB per file, 60 MB in tutto.
 | `provides` | no | Dati che la skill offrirà ai connettori, in sola lettura: `[{ "id": "…", "description": "…" }]`. Non ancora usato. |
 | `requires` | no | Solo per i connettori: le skill di cui leggono i dati. |
 | `settings` | no | Le impostazioni che l'app mostra per la skill: vedi «Impostazioni» qui sotto. |
+| `minAppVersion` | no | L'app più vecchia che può far girare questa versione della skill, come 1–4 numeri (`"0.1.4"`). Un'app più vecchia non la installa e non la aggiorna, e la scheda della skill dice «Serve Personal 0.1.4: aggiorna l'app». Dall'app 0.1.4: vedi «Versioni precedenti dell'app». |
+| `resetDataBelow` | no | Una versione della skill, come 1–4 numeri, mai più alta di `version` (che deve essere fatta di numeri anche lei). Aggiornando da una versione più bassa i dati della skill si azzerano, dopo la conferma dell'utente. Solo per un aggiornamento che non può tenere i dati di prima: vedi «Aggiornare una skill». Dall'app 0.1.4. |
 
 L'app controlla ogni manifest. Uno non valido non compare nel catalogo: in fondo all'elenco
 delle skill l'app dice quali skill ha ignorato, e perché.
@@ -311,9 +313,9 @@ custodisce i valori: lì il codice della skill non gira.
 | Campo | Note |
 | --- | --- |
 | `id` | Come l'id di una skill: minuscole, cifre e trattini, 2–48 caratteri. Diverso per ogni voce. |
-| `type` | `boolean`, `number`, `text` (fino a 200 caratteri), `choice`, `list` (fino a 200 testi non vuoti, ognuno fino a 200 caratteri). I testi non possono contenere a capo, altri caratteri di controllo o caratteri nascosti. |
+| `type` | `boolean`, `number`, `text` (fino a 200 caratteri), `choice`, `list` (fino a 200 testi non vuoti, ognuno fino a 200 caratteri), `marks` (vedi «Segni a tre stati» qui sotto). I testi non possono contenere a capo, altri caratteri di controllo o caratteri nascosti. |
 | `label` | Il nome mostrato all'utente, 1–60 caratteri, con le stesse regole dei testi. Mostrato come testo, mai come HTML. |
-| `default` | Obbligatorio, e deve essere un valore valido per la voce. Tutti i predefiniti insieme: al massimo 16 KB. |
+| `default` | Obbligatorio per ogni tipo tranne `marks` (che non ne ha), e deve essere un valore valido per la voce. Tutti i predefiniti insieme: al massimo 16 KB. |
 | `min`, `max` | Solo per `number`, facoltativi. |
 | `options` | Solo per `choice`, obbligatorie: da 2 a 30 scelte `{ value, label }`, ognuna fino a 60 caratteri. Si salva `value`. |
 
@@ -338,6 +340,62 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
 - I valori stanno nell'archivio della skill, nella raccolta riservata `_impostazioni`, in un
   solo documento (al massimo 256 KB): entrano nel backup, si cancellano con i dati della
   skill, e tra dispositivi vince l'ultima modifica per tutte le voci insieme.
+
+**Segni a tre stati (`marks`, dall'app 0.1.4).** Per un elenco di cose che l'utente segna una
+per una, quando l'elenco non si conosce mentre scrivi il manifest (i negozi nominati da una
+pagina, le etichette negli appunti dell'utente). Il manifest dichiara la voce e i suoi gruppi;
+gli elementi li fornisce la skill mentre gira; l'app li mostra nelle sue Impostazioni, ognuno
+con un comando a tre stati: sì, no, o niente.
+
+```json
+{ "id": "stores", "type": "marks", "label": "Stores",
+  "groups": [
+    { "id": "official", "label": "Official stores", "note": "Shown for reference" },
+    { "id": "pc", "label": "PC stores", "min": 1 },
+    { "id": "keys", "label": "Key shops", "note": "Tick: preferred. Cross: avoided." }
+  ] }
+```
+
+| Campo | Note |
+| --- | --- |
+| `groups` | Solo per `marks`, obbligatorio: da 1 a 12 gruppi, mostrati in quest'ordine. |
+| `groups[].id` | 1–64 caratteri tra minuscole, cifre e trattini. Diverso per ogni gruppo. |
+| `groups[].label` | 1–60 caratteri, testo semplice. |
+| `groups[].note` | Facoltativa: una riga, 1–80 caratteri, mostrata sotto l'etichetta. Usala per dire che cosa vogliono dire sì e no. |
+| `groups[].min` | Facoltativo, 1–500: quanti elementi del gruppo devono restare non segnati "no". |
+
+```js
+await personal.settings.setOptions("stores", [
+  { id: "console", label: "Console store IT", group: "official", readOnly: true },
+  { id: "store-a", label: "Store A", group: "pc" },
+  { id: "61", label: "Shop one", group: "keys" },
+]);
+const { stores } = await personal.settings.get();          // { "61": "no" }
+await personal.settings.set("stores", { ...stores, "store-a": "yes" });
+```
+
+- `setOptions(id, elementi)` fornisce l'elenco intero, nell'ordine in cui mostrarlo, e
+  restituisce tutti i valori. Al massimo 500 elementi; `id` di 1–64 caratteri tra minuscole,
+  cifre e trattini, senza doppioni; `label` di 1–80 caratteri di testo semplice (niente a capo,
+  caratteri di controllo o nascosti: ripulisci ciò che arriva da una pagina web prima di
+  passarlo); `group` uno dei gruppi dichiarati; `readOnly: true` per un elemento che si mostra
+  ma non si segna; nessun altro campo; 96 KB per tutto l'elenco. Un elemento che non passa
+  rifiuta tutta la chiamata, e non cambia nulla. Chiamala all'avvio e ogni volta che l'elenco
+  cambia: un elenco uguale a quello salvato non scrive nulla.
+- Il valore è una mappa dall'id dell'elemento a `"yes"` o `"no"`; un elemento senza segno non
+  c'è. `set(id, mappa)` scrive la mappa intera: ogni chiave deve essere un elemento
+  dell'elenco che non è `readOnly`.
+- Una scrittura che lascerebbe un gruppo con meno di `min` elementi non segnati "no" è
+  rifiutata («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), dalle
+  Impostazioni dell'app come dalla skill.
+- Che cosa vogliono dire sì e no lo decide la skill: dillo nella `note` del gruppo.
+- L'elenco si salva con i dati della skill, in un secondo documento di `_impostazioni`
+  (`opzioni`): si sincronizza ed entra nel backup, così un dispositivo su cui la skill non è
+  mai stata aperta lo mostra subito. La skill non può rileggerlo: è lei che lo fornisce. I
+  segni di elementi che l'elenco non ha più non vengono restituiti.
+- L'app ricontrolla elenco e segni a ogni lettura: ciò che non passa resta fuori.
+- Un'app prima della 0.1.4 non conosce `marks` e lascia tutta la skill fuori dal suo catalogo
+  (la versione che ha installato resta).
 
 ### Rete
 
@@ -511,6 +569,14 @@ e la rete. Per funzionare anche con le versioni precedenti dell'app, controlla
 hanno `code`, e `net.pace` si ignora (il manifest si accetta lo stesso). Un'app più vecchia non chiede
 mai Indietro: la freccia porta alla sua Home.
 
+Le impostazioni `marks`, `minAppVersion` e `resetDataBelow` sono arrivate con la 0.1.4.
+**Un'app prima della 0.1.4 ignora `minAppVersion` e `resetDataBelow`**: una skill che li usa
+lì viene installata e aggiornata lo stesso, e non si azzera nulla. La ferma solo un manifest
+che non sa leggere, come uno con un'impostazione `marks`: allora la skill non compare nel suo
+catalogo e la versione installata resta. Se una versione nuova non deve girare su un'app più
+vecchia, o sui dati delle versioni di prima, controlla all'avvio anche
+`typeof personal.settings.setOptions === "function"`.
+
 ## Che cosa una skill non può fare, e perché
 
 Una skill è codice scaricato da Internet, quindi l'app non si fida:
@@ -607,6 +673,23 @@ la vede sull'icona della skill e nella skill, e gli si chiedono i permessi. L'ut
 spegnere gli aggiornamenti automatici nelle Impostazioni. Quindi una versione che chiede un
 host o un permesso nuovo non arriva a nessuno senza il suo sì; tutto il resto di una versione
 nuova arriva, da solo.
+
+**Una versione per un'app più nuova** (`minAppVersion`, app 0.1.4): un'app più vecchia di
+quella versione non la installa e non la aggiorna, né da sola né a mano; la scheda del
+catalogo dice quale app serve, e la versione installata continua a funzionare.
+
+**Una versione che azzera i dati** (`resetDataBelow`, app 0.1.4): usalo solo quando un
+aggiornamento non può tenere i dati delle versioni di prima, invece di leggere anche la forma
+vecchia. `"resetDataBelow": "1.2.0"` vuol dire: chi aggiorna da una versione sotto la 1.2.0
+perde i dati della skill su quel dispositivo, tutti, impostazioni comprese; chi è alla 1.2.0 o
+oltre li tiene. Così scatta una volta sola, anche per chi salta versioni, e può restare nel
+manifest. Un aggiornamento così non è mai automatico: l'app chiede all'utente («<Skill>
+<versione> azzera i suoi dati») e cancella solo dopo il suo sì, prima che la versione nuova si
+apra; la pagina delle impostazioni della skill lo registra. Succede lo stesso quando la skill
+si installa di nuovo sopra dati tenuti da una versione più vecchia. Vale per dispositivo, e non
+arriva né ai backup né agli altri dispositivi: i dati nella forma vecchia possono tornare da
+un backup fatto prima, o da un dispositivo non ancora aggiornato, quindi continua a
+ricontrollare ciò che leggi (vedi «Archivio»). Dillo in `NOVITA.md`.
 
 **Che cosa è cambiato** (app 0.1.3): una skill può tenere un `NOVITA.md` accanto al README, in
 italiano come il README, scritto per chi usa la skill, con una sezione per versione:
