@@ -1,5 +1,15 @@
 # Novità della Lista desideri
 
+## 1.2.1
+
+### Cosa cambia per te
+
+- Gli Ubisoft Store con un paese nel nome vendono solo a chi compra da quel paese (Ubisoft
+  Store EU ai paesi dell'Unione): per gli altri le loro offerte non si attivano, e se la più
+  economica è esclusa per questo la skill nomina il negozio.
+- Un'etichetta con una negazione tra parentesi («STEAM EU (NOT FOR UK)») è «Regione non
+  chiara».
+
 ## 1.2.0
 
 ### Cosa cambia per te

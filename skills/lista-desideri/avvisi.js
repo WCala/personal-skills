@@ -6,7 +6,7 @@
 import { migliorOfferta, seguite } from "./aks.js";
 import { euro } from "./formato.js";
 import { avoided, ignored } from "./negozi.js";
-import { nelPaese, paeseDelNegozio, statoOfferta } from "./regioni.js";
+import { nelPaese, soldIn, statoOfferta } from "./regioni.js";
 import { onlyType, typesLabel } from "./tipi.js";
 
 /** Ciò che si dice prima di seguire gli account. */
@@ -51,8 +51,8 @@ export function controlloAggiunta(prodotto, scelta, contesto) {
   const economica = seguite(prodotto, scelta).find((o) => !avoided(o, contesto) && !ignored(o, scelta, contesto));
   let nota = null;
   if (economica && statoOfferta(economica, paese) === "no") {
-    // Se a escluderla è il negozio (PS Store ES) si nomina quello, altrimenti la regione.
-    const dove = economica.ufficiale && paeseDelNegozio(economica.negozio) ? `su ${economica.negozio}` : `in ${economica.regione}`;
+    // Se a escluderla è il negozio (PS Store ES, Ubisoft Store DE) si nomina quello, altrimenti la regione.
+    const dove = soldIn(economica) ? `su ${economica.negozio}` : `in ${economica.regione}`;
     const usata = [migliore.negozio, migliore.regione].filter(Boolean).join(", ");
     nota = `La più economica non è attivabile nel tuo paese (${euro(economica.centesimi)} ${dove}): in lista uso ${euro(migliore.centesimi)} (${usata}).`;
   }

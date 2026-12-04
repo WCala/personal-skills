@@ -112,13 +112,19 @@ parola per parola:
   l'Italia); se alcune valgono e altre no resta da verificare;
 - se l'etichetta contiene una negazione («EXCEPT», «NOT»…) o una parola che la skill non
   conosce dice «Regione non chiara»: non dà mai per buona una regione sconosciuta. Ciò che
-  sta tra parentesi spiega la regione che lo precede, e non conta;
+  sta tra parentesi spiega la regione che lo precede, e non conta; ma se contiene una
+  negazione («STEAM EU (NOT FOR UK)») anche lì la regione non è chiara;
 - se l'etichetta non nomina una regione («STEAM ENG ONLY»), la cerca nella frase con cui il
   sito la spiega; se non c'è neanche lì, «Regione non chiara»;
 - la lingua («ENGLISH ONLY», «ENG/POL/RUS») non toglie la chiave dal prezzo migliore: è
   scritta accanto al prezzo;
-- i negozi ufficiali con un paese nel nome (PS Store IT, Xbox DE, Nintendo eShop FR) valgono
-  solo per quel paese.
+- i negozi che il sito segna come della piattaforma o dell'editore, con un paese nel nome,
+  vendono solo a chi compra da quel paese: i negozi ufficiali (PS Store IT, Xbox DE,
+  Nintendo eShop FR) e anche gli Ubisoft Store, che per la skill sono negozi di chiavi
+  (Ubisoft Store DE solo dalla Germania; Ubisoft Store EU dai 27 paesi dell'Unione). Per
+  gli altri paesi l'offerta non si attiva, qualunque cosa dica l'etichetta: il negozio dice
+  dove si può comprare, l'etichetta dove si attiva. Un rivenditore con un paese nel nome che
+  il sito non segna così («Gamesplanet UK») vale per la sua etichetta.
 
 Le regole sono in `regioni.js` e coprono le etichette viste sul sito: il sito spiega ogni
 regione con una frase («for EUROPE Only», «Region Free / Worldwide») e non elenca mai i paesi.

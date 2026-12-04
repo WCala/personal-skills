@@ -230,6 +230,9 @@ export function leggiProdotto(html) {
         // quale paese vale per l'offerta. And only an official store of the skill (negozi.js):
         // the other stores the site marks so are key shops.
         ufficiale: o.isFirstParty === true && isOfficialName(nomeDelSito(o.merchantName)),
+        // The site's own mark, kept also for a store that is a key shop for the skill: with a
+        // country in the name it says where the store sells (regioni.js, `soldIn`).
+        firstParty: o.isFirstParty === true,
         // Un disco spedito a casa («This is not a downloadable product»), non una chiave.
         fisico: o.activationPlatform === "physical-medium",
       }))

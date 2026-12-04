@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-04T18:21:46.825Z",
+  "generatedAt": "2026-12-04T18:57:26.211Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "minAppVersion": "0.1.4",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
@@ -123,13 +123,13 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "047c4af83748f3da41cf7b76466923f2518bff8644d78e51f0a10beb90d56593",
-          "size": 2586
+          "sha256": "220ff3dc4f220007ff91eda70b694134c8e3b83ee14a7c24aec15afbe722259d",
+          "size": 2972
         },
         {
           "path": "README.md",
-          "sha256": "87255946250b15fc68530cf5f29aad0da6019424f6473ab84c51a806491b5de6",
-          "size": 19184
+          "sha256": "bdf466e8880dedf5e4a7a50636d7786ab16e2d8ddc51b41f966b12b828c3d505",
+          "size": 19775
         },
         {
           "path": "aggiorna.js",
@@ -138,8 +138,8 @@
         },
         {
           "path": "aks.js",
-          "sha256": "ff79fe086dac94d746f4159f6e69930a0879b8e6ac8de498a8e858a32816ed08",
-          "size": 21935
+          "sha256": "bf81c5e44af5f2d78f75fb85aabbdd89c209b76b0348438704b36f7c382e9f9f",
+          "size": 22160
         },
         {
           "path": "app.js",
@@ -148,8 +148,8 @@
         },
         {
           "path": "avvisi.js",
-          "sha256": "f63cdbbbfaee88ad6f895ae875797ca6757ebe8310d58a29c9874781dcc9a87b",
-          "size": 5191
+          "sha256": "06067426830e81771f15dd326bc349abd0b575dc7895eedfe6eeb691f525f781",
+          "size": 5160
         },
         {
           "path": "back.js",
@@ -203,7 +203,7 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "013712816d5f79895dbb6a1dcac0eaf95aef3c27acc8caabbdbb2ea595ec2390",
+          "sha256": "a5c0eca78473d7b9b27c8c907eec41849f1355ee55cd69501acd60e5d66b92df",
           "size": 1409
         },
         {
@@ -228,8 +228,8 @@
         },
         {
           "path": "regioni.js",
-          "sha256": "2e3088fca30ae2ed72ddb2ef025da1acc4b875d50f38776067b9ef4d669cd139",
-          "size": 8950
+          "sha256": "f2d8808b28b492d007cb2e34613e9a55452f643876468e4985a266dee947c563",
+          "size": 10293
         },
         {
           "path": "saved.js",
