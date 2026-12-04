@@ -15,6 +15,8 @@ non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
 - Per ogni gioco mostra l'offerta più economica che puoi usare, da quale negozio arriva e
   quanto risparmi rispetto al negozio ufficiale (Steam, PS Store…). Un bottone mostra tutti
   gli altri prezzi.
+- Nella scheda di un gioco vedi i suoi prezzi **su ogni piattaforma**, dal più basso, e passi
+  da una all'altra con un tocco (vedi «Le piattaforme»).
 - In cima alla scheda scegli **che cosa cerchi**: chiavi, gift, account, dischi, credito
   (vedi «I tipi di offerta»). All'inizio le chiavi.
 - Accanto a ogni chiave dice se si attiva nel tuo paese: «Si attiva in Italia», «Non si
@@ -25,8 +27,9 @@ non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
   evitare quel negozio: le sue offerte non entreranno più nel prezzo migliore.
 - Segnala i giochi che **conviene comprare dal negozio ufficiale o da un negozio che
   preferisci**, perché costa poco più del prezzo migliore. Quanto è «poco» lo decidi tu.
-- Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
-  quando lo chiedi tu.
+- Tiene la tua lista, con una riga per gioco, e ne aggiorna i prezzi: da sola quando hanno
+  più di 12 ore, oppure quando lo chiedi tu. Nella lista cerchi, ordini e filtri (vedi «La
+  lista»).
 - Aprendo un gioco della lista mostra subito i prezzi salvati, mentre legge quelli di adesso.
   Aprendone uno dai risultati, se il sito chiede di aspettare, dice quanti secondi mancano
   («Apro Elden Ring tra 3 s…»).
@@ -53,8 +56,43 @@ più di uno insieme; cambiano il prezzo migliore e l'elenco degli altri prezzi.
 - **Credito**: una ricarica del portafoglio del negozio (per esempio «PSN WALLET US»).
 
 Il bottone della lista dice che cosa entra: «Aggiungi chiavi alla lista», «Aggiungi chiavi e
-dischi alla lista». La voce segue quei tipi, e il suo prezzo migliore è il più basso tra
-quelli. Per cambiarli riapri il gioco, scegli i tipi e tocca «Segui …».
+dischi alla lista». Il gioco segue quei tipi, su tutte le sue piattaforme in lista, e il suo
+prezzo migliore è il più basso tra quelli. Per cambiarli riapri il gioco, scegli i tipi e
+tocca «Segui …».
+
+## Le piattaforme
+
+Sotto «Piattaforme», nella scheda di un gioco, ci sono i suoi prezzi sulle piattaforme lette,
+dal più basso (il primo più grande), con «Conviene» accanto al prezzo a cui si riferisce e
+«In lista» per quelle che hai in lista. Tocca una riga per vedere quella piattaforma. Le
+altre piattaforme del gioco, prese dalla pagina del sito, sono in «Altre piattaforme»:
+toccandone una la skill legge la sua pagina, come quando apri un gioco. Mentre i prezzi
+arrivano, al loro posto c'è il simbolo di caricamento con i nomi («Carico PS4 e Xbox
+One…»). La skill conosce PC, PS4, PS5, Xbox One, Xbox Series X|S, Switch e Switch 2.
+
+- Un gioco su più piattaforme è **un gioco solo**: una riga nella lista, con il prezzo di
+  ogni piattaforma e il più basso in cima. Lo aggiungi una piattaforma alla volta («Aggiungi
+  PS5 alla lista»); nella scheda togli una piattaforma («Togli PS5 dalla lista»), nella lista
+  «Togli» toglie il gioco intero.
+- I tipi di offerta valgono per tutto il gioco: «Segui chiavi e account» da una piattaforma
+  li fa seguire anche alle altre in lista.
+- Per ogni piattaforma in lista c'è un'edizione sola: sceglierne un'altra da «Edizione in
+  lista» la sostituisce subito, con gli stessi tipi.
+- Nel totale della lista un gioco conta con il suo prezzo più basso: per giocarci basta una
+  piattaforma.
+
+## La lista
+
+- **Cerca nella lista**: nei titoli, senza badare a maiuscole e accenti.
+- **Ordina per**: «Ultimi aggiunti» (all'inizio), «Prezzo», «Risparmio», «Titolo» e
+  «Conviene» per primi. Un gioco si ordina con il suo prezzo più basso. L'ordine resta
+  anche quando riapri la skill, e vale anche sugli altri tuoi dispositivi.
+- **Filtri**: tipo di offerta, negozio del prezzo migliore, piattaforma ed edizione (solo
+  quelli che ci sono nella lista), e «Solo quelle che convengono». Ricerca e filtri valgono
+  finché la skill è aperta.
+- Ricerca, ordine e filtri compaiono da due giochi in su.
+- «Aggiorna tutto» e l'aggiornamento automatico seguono l'ordine della lista, deciso quando
+  partono; in alto la skill dice a che punto è («Aggiorno 12 di 90»).
 
 ## Il paese e le regioni
 
@@ -149,8 +187,9 @@ riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia dell
 ## Dove finiscono i dati
 
 La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
-copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB) e con
-i nomi dei negozi di chiavi incontrati (raccolta `negozi`, uno per negozio). Al
+copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB), con
+i nomi dei negozi di chiavi incontrati (raccolta `negozi`, uno per negozio) e con l'ordine
+della lista e i filtri dell'ultima ricerca (raccolta `impostazioni`). Al
 sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
 che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi in
 lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerca.
@@ -160,13 +199,14 @@ lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerc
 ## Per i connettori
 
 La skill mette a disposizione, in sola lettura, la raccolta `desideri`: un documento per
-ogni gioco ed edizione in lista, con id `<prodotto>-<edizione>` (lo stesso gioco in due
-edizioni sono due documenti).
+ogni piattaforma di un gioco in lista, con id `<prodotto>-<edizione>` (`prodotto` è già il
+gioco su una piattaforma). Per ogni piattaforma c'è una sola edizione; lo stesso gioco su più
+piattaforme sono più documenti con lo stesso `gruppo`.
 
 | Campo | Tipo | Significato |
 | --- | --- | --- |
 | `prodotto` | numero intero | Id del prodotto su Allkeyshop (un gioco su una piattaforma). |
-| `titolo` | testo | Nome del gioco. |
+| `titolo` | testo | Nome del gioco. Una piattaforma aggiunta a un gioco già in lista prende il nome del gioco. |
 | `piattaforma` | `{ id, nome }` | Per esempio `{ "id": "pc", "nome": "PC" }`. |
 | `tipo` | testo | Come lo chiama il sito: oggi `game`, `dlc`, `account`, `software` o `prepaids`. |
 | `edizione` | `{ id, nome }` | L'edizione scelta, per esempio «Standard». |
@@ -174,7 +214,7 @@ edizioni sono due documenti).
 | `immagine` | indirizzo o `null` | La copertina. |
 | `valuta` | testo | Sempre `EUR`. |
 | `paese` | testo | Il paese per cui valgono i prezzi, come codice di due lettere (`IT`). |
-| `gruppo` | testo | Un testo opaco, scritto quando la voce entra in lista e mai ricalcolato. |
+| `gruppo` | testo | Un testo opaco: le voci con lo stesso `gruppo` sono lo stesso gioco su piattaforme diverse. Scritto quando la voce entra in lista (quello del gioco, se c'è già una sua piattaforma) e mai ricalcolato. |
 | `tipi` | elenco di testi | I tipi di offerta che la voce segue, tra `chiavi` (che comprende i gift), `gift`, `account`, `dischi` e `credito`. |
 | `negozi` | testo | Un testo opaco: i segni sui negozi con cui i prezzi sono stati calcolati. Serve alla skill per sapere quando ricalcolare. |
 | `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`). Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, spedizione da controllare). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
@@ -186,7 +226,8 @@ edizioni sono due documenti).
 
 Gli importi sono **centesimi interi e positivi** (`3088` = 30,88 €), così si sommano senza
 errori: le offerte con un prezzo che non si legge vengono scartate prima di arrivare qui.
-Il costo della lista è la somma di `migliore.centesimi` delle voci che lo hanno.
+Il costo della lista conta un prezzo per gioco: per ogni `gruppo`, il `migliore.centesimi`
+più basso tra le sue voci (per giocare basta una piattaforma).
 
 `migliore` è il più economico **tra i tipi che la voce segue**: se segue i dischi o gli
 account può essere un disco o un account (`migliore.tipo` lo dice). Una voce senza `tipi`
@@ -208,6 +249,9 @@ prima (`dal`, `ufficialeCentesimi`).
 - `copertine.js`: le copertine dei giochi in lista, chieste, ridisegnate e controllate.
 - `aggiorna.js`: l'aggiornamento dei prezzi della lista, una richiesta per pagina.
 - `saved.js`: ciò che la scheda mostra subito dal documento salvato.
+- `piattaforme.js`: le piattaforme di un gioco (la riga «Platforms» del sito, l'id del
+  prodotto di una pagina) e il `gruppo` delle voci.
+- `ordine.js`: la lista com'è mostrata: un blocco per gioco, ricerca, filtri e ordine.
 - `back.js`: dove porta «Indietro» dentro la skill.
 - `app.js`: l'interfaccia.
 

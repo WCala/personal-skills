@@ -14,7 +14,8 @@ import { cleanTypes, matchesTypes, offerType } from "./tipi.js";
 export const SITO = "https://www.allkeyshop.com";
 const IMMAGINI = "https://cdn.allkeyshop.com";
 
-function cambiata(dettaglio) {
+/** The error of a page whose shape is not the one the skill reads. */
+export function cambiata(dettaglio) {
   const errore = new Error(`La pagina di Allkeyshop è cambiata (${dettaglio}): la skill va aggiornata.`);
   errore.paginaCambiata = true;
   return errore;
@@ -355,7 +356,8 @@ export function documentoDesiderio(gioco, prodotto, scelta, adesso, contesto, pr
       valuta: "EUR",
       paese: contesto.paese,
       // Created at the first save and never computed again: it ties the platforms of a game.
-      gruppo: testo(precedente?.gruppo) ?? String(gioco.id),
+      // A platform added to a block takes the block's (`gioco.gruppo`, piattaforme.js).
+      gruppo: testo(precedente?.gruppo) ?? testo(gioco.gruppo) ?? String(gioco.id),
       tipi: scelta.tipi,
       negozi: marksKey(contesto.segni, scelta.piattaforma),
       migliore: migliore && {
@@ -371,11 +373,11 @@ export function documentoDesiderio(gioco, prodotto, scelta, adesso, contesto, pr
   };
 }
 
-/** Il gioco di una voce della lista, nella forma dei risultati di ricerca. */
+/** Il gioco di una voce della lista, nella forma dei risultati di ricerca, with its block. */
 export function giocoDaDocumento(dati) {
   return {
     id: dati.prodotto, titolo: dati.titolo, pagina: dati.pagina, tipo: dati.tipo,
-    piattaforma: dati.piattaforma, immagine: dati.immagine,
+    piattaforma: dati.piattaforma, immagine: dati.immagine, gruppo: testo(dati.gruppo),
   };
 }
 
@@ -432,7 +434,8 @@ export function daRileggere(dati, contesto) {
 
 /**
  * Le voci della lista (`{ id, data }`) da riaggiornare: quelle con i prezzi più vecchi di 12
- * ore e quelle che non valgono più per chi compra. Dalla più vecchia.
+ * ore e quelle che non valgono più per chi compra. In the order given: the list's saved
+ * order (ordine.js), fixed at the start of the round.
  */
 export function daAggiornare(voci, adesso, contesto) {
   // Una data mancante, illeggibile o nel futuro vale come «mai aggiornata».
@@ -440,7 +443,7 @@ export function daAggiornare(voci, adesso, contesto) {
     const passato = adesso - (Date.parse(v.data?.aggiornato) || 0);
     return passato >= 0 ? passato : Infinity;
   };
-  return voci.filter((v) => eta(v) >= VALIDITA_MS || daRileggere(v.data, contesto)).sort((a, b) => eta(b) - eta(a));
+  return voci.filter((v) => eta(v) >= VALIDITA_MS || daRileggere(v.data, contesto));
 }
 
 /**

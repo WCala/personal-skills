@@ -14,7 +14,7 @@ This file is also the guide for anyone who wants to write a skill or publish a c
 | Skill | What it does | Permissions |
 | --- | --- | --- |
 | [Blocco note](skills/blocco-note) | Quick notes, saved in the app. | None |
-| [Lista desideri](skills/lista-desideri) | The games you want to buy, with the cheapest key on Allkeyshop that activates in your country. Settings: sites to avoid, threshold for the official store. | Network: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
+| [Lista desideri](skills/lista-desideri) | The games you want to buy, on every platform, with the cheapest offer on Allkeyshop you can use in your country. Settings: shops (official, preferred, avoided), threshold for the official store. Needs Personal 0.1.4. | Network: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
 
 The skills' interface and their README files (which the app shows as the description) are
 in Italian.

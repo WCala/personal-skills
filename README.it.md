@@ -14,7 +14,7 @@ Questo file è anche la guida per chi vuole scrivere una skill o pubblicare un c
 | Skill | Cosa fa | Permessi |
 | --- | --- | --- |
 | [Blocco note](skills/blocco-note) | Appunti veloci, salvati nell'app. | Nessuno |
-| [Lista desideri](skills/lista-desideri) | I giochi che vuoi comprare, con la chiave più conveniente su Allkeyshop che si attiva nel tuo paese. Impostazioni: siti da evitare, soglia per il negozio ufficiale. | Rete: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
+| [Lista desideri](skills/lista-desideri) | I giochi che vuoi comprare, su ogni piattaforma, con l'offerta più conveniente su Allkeyshop che puoi usare nel tuo paese. Impostazioni: negozi (ufficiali, preferiti, evitati), soglia per il negozio ufficiale. Serve Personal 0.1.4. | Rete: `www.allkeyshop.com`, `cdn.allkeyshop.com` |
 
 L'interfaccia delle skill e i loro README (che l'app mostra come descrizione) sono in
 italiano.
