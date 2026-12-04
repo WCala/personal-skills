@@ -1,26 +1,35 @@
 # Lista desideri
 
-I giochi che vuoi comprare, con la chiave più conveniente trovata su
-[Allkeyshop](https://www.allkeyshop.com) che si attiva nel tuo paese, e il confronto con
-il negozio ufficiale.
+I giochi che vuoi comprare, con l'offerta più conveniente trovata su
+[Allkeyshop](https://www.allkeyshop.com) che puoi usare nel tuo paese, e il confronto con
+il negozio ufficiale e con i negozi che preferisci.
+
+**La 1.2.0 riparte da zero.** Aggiornando da una versione precedente la lista, le copertine
+e le impostazioni della skill si azzerano: l'app te lo chiede prima di aggiornare, e finché
+non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
 
 ## Cosa fa
 
 - Cerca un gioco per titolo, con i filtri del sito: piattaforma, tipo, genere, giocatori.
   Arrivando in fondo ai risultati carica i 24 successivi; da tastiera c'è «Mostra altri».
-- Per ogni gioco mostra la chiave più economica che puoi usare, da quale negozio arriva e
-  quanto risparmi rispetto al negozio della piattaforma (Steam, PS Store…). Un bottone
-  mostra tutti gli altri prezzi, account e dischi compresi.
+- Per ogni gioco mostra l'offerta più economica che puoi usare, da quale negozio arriva e
+  quanto risparmi rispetto al negozio ufficiale (Steam, PS Store…). Un bottone mostra tutti
+  gli altri prezzi.
+- In cima alla scheda scegli **che cosa cerchi**: chiavi, gift, account, dischi, credito
+  (vedi «I tipi di offerta»). All'inizio le chiavi.
 - Accanto a ogni chiave dice se si attiva nel tuo paese: «Si attiva in Italia», «Non si
   attiva in Italia», oppure «Regione non chiara» quando il sito non lo dice. Le chiavi che
-  non si attivano non sono mai il prezzo migliore.
-- Quando aggiungi un gioco ti avvisa se la chiave migliore ha una regione non chiara, e puoi
-  evitare quel sito: le sue offerte non entreranno più nel prezzo migliore.
-- Segnala i giochi che **conviene comprare dal negozio ufficiale**, perché costa poco più
-  della chiave migliore. Quanto è «poco» lo decidi tu.
+  non si attivano non sono mai il prezzo migliore. Se una chiave ha solo alcune lingue lo
+  dice («Solo inglese»).
+- Quando aggiungi un gioco ti avvisa se l'offerta migliore ha una regione non chiara, e puoi
+  evitare quel negozio: le sue offerte non entreranno più nel prezzo migliore.
+- Segnala i giochi che **conviene comprare dal negozio ufficiale o da un negozio che
+  preferisci**, perché costa poco più del prezzo migliore. Quanto è «poco» lo decidi tu.
 - Tiene la tua lista e ne aggiorna i prezzi: da sola quando hanno più di 12 ore, oppure
   quando lo chiedi tu.
 - Aprendo un gioco della lista mostra subito i prezzi salvati, mentre legge quelli di adesso.
+  Aprendone uno dai risultati, se il sito chiede di aspettare, dice quanti secondi mancano
+  («Apro Elden Ring tra 3 s…»).
 - La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
   gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
   alla lista. Dalla lista si torna alla Home dell'app. Da tastiera, Esc fa lo stesso.
@@ -30,33 +39,86 @@ I prezzi sono una fotografia del momento in cui sono stati letti: prima di compr
 controlla sempre sulla pagina del sito. La scheda di ogni gioco ha il bottone «Apri la pagina
 su Allkeyshop».
 
+## I tipi di offerta
+
+Il sito mescola cose diverse. Nella scheda di un gioco le scegli con i bottoni in cima, anche
+più di uno insieme; cambiano il prezzo migliore e l'elenco degli altri prezzi.
+
+- **Chiavi**: un codice da attivare sul tuo account. Comprendono i gift, segnati «Gift».
+- **Gift**: il gioco regalato da un altro account, di solito su Steam.
+- **Account**: compri l'accesso a un account di altri, e il gioco non va sul tuo. Prima di
+  metterli in lista la skill te lo ricorda.
+- **Dischi**: la copia spedita a casa. La skill non sa dove spedisce il negozio: dice
+  «Spedizione da controllare».
+- **Credito**: una ricarica del portafoglio del negozio (per esempio «PSN WALLET US»).
+
+Il bottone della lista dice che cosa entra: «Aggiungi chiavi alla lista», «Aggiungi chiavi e
+dischi alla lista». La voce segue quei tipi, e il suo prezzo migliore è il più basso tra
+quelli. Per cambiarli riapri il gioco, scegli i tipi e tocca «Segui …».
+
 ## Il paese e le regioni
 
 Il paese è quello che hai scelto nelle Impostazioni dell'app, o quello del dispositivo. Ogni
-offerta del sito ha una regione (per esempio «STEAM EU»), e la skill la confronta con il tuo
-paese:
+offerta del sito ha un'etichetta di regione (per esempio «STEAM EU»), e la skill la legge
+parola per parola:
 
-- per le regioni che il sito dichiara senza limiti («STEAM GLOBAL») o legate a una zona o a
-  un paese («EUROPE», «USA»), sa dire se la chiave si attiva o no. «Europa» vale per i 27 paesi
-  dell'Unione europea; per gli altri paesi europei resta da verificare;
-- per le regioni che il sito non spiega («ROW», «PS5», quelle in una sola lingua) e per
-  ogni nome che non conosce dice «Regione non chiara»: non dà mai per buona una regione
-  sconosciuta;
-- i negozi della piattaforma con un paese nel nome (PS Store IT, Xbox DE, Nintendo eShop FR)
-  valgono solo per quel paese;
-- i dischi («BOX») non sono chiavi: li vedi tra gli altri prezzi, mai come prezzo migliore.
+- conosce le regioni che ha visto sul sito: «GLOBAL», «EUROPE» e «EU», «EMEA», «ROW», «UK»,
+  «USA» e «US», «AUSTRIA», «FRANCE». «Europa» vale per i 27 paesi dell'Unione europea; per
+  gli altri paesi europei resta da verificare. «ROW» (il resto del mondo) non dice quali
+  paesi: resta sempre da verificare;
+- «GLOBAL» vale per tutti solo dove la chiave si attiva su un negozio per PC (Steam, GOG,
+  Epic, EA, Battle.net, Ubisoft, Windows); su console resta da verificare;
+- se l'etichetta nomina più regioni, la chiave «si attiva» solo se valgono tutte; se
+  contiene una negazione («EXCEPT», «NOT»…) o una parola che la skill non conosce dice
+  «Regione non chiara»: non dà mai per buona una regione sconosciuta. Ciò che sta tra
+  parentesi spiega la regione che lo precede, e non conta;
+- se l'etichetta non nomina una regione («STEAM ENG ONLY»), la cerca nella frase con cui il
+  sito la spiega; se non c'è neanche lì, «Regione non chiara»;
+- la lingua («ENGLISH ONLY», «ENG/POL/RUS») non toglie la chiave dal prezzo migliore: è
+  scritta accanto al prezzo;
+- i negozi ufficiali con un paese nel nome (PS Store IT, Xbox DE, Nintendo eShop FR) valgono
+  solo per quel paese.
 
-La tabella è in `regioni.js`: è ricavata dalla frase con cui il sito spiega ogni regione
-(«for EUROPE Only», «Region Free / Worldwide»), che non elenca mai i paesi.
+Le regole sono in `regioni.js` e coprono le etichette viste sul sito: il sito spiega ogni
+regione con una frase («for EUROPE Only», «Region Free / Worldwide») e non elenca mai i paesi.
+
+## I negozi
+
+**Negozi ufficiali.** Sono quelli della piattaforma, con cui la skill confronta il prezzo
+migliore.
+
+- Console: sono fissi, quelli del tuo paese. PS Store per PS4 e PS5, Xbox per Xbox One e
+  Xbox Series X|S, Nintendo eShop e My Nintendo Store per Switch e Switch 2.
+- PC: Steam, GOG, Epic Games Store, EA app, Battle.net, Xbox e Ubisoft Store, e li scegli tu
+  nelle impostazioni. Con almeno una spunta contano solo quelli spuntati; senza spunte
+  contano tutti quelli senza x. Un negozio con la x è ignorato: esce anche dal prezzo
+  migliore. Almeno uno deve restare senza x.
+- Tra quelli che contano e che puoi usare nel tuo paese la skill prende il più economico.
+- Per una voce che segue solo i dischi, l'ufficiale è il negozio che li vende (Amazon.fr).
+
+**Negozi di chiavi.** La skill ricorda i negozi che incontra nelle pagine che leggi (aperte
+o aggiornate): all'inizio l'elenco è vuoto e cresce da solo. Nelle impostazioni puoi
+segnarli:
+
+- spunta, **preferito**: la skill tiene da parte il suo prezzo e lo confronta con il migliore;
+- x, **evitato**: le sue offerte non entrano più nel prezzo migliore.
+
+**«Conviene».** Se il negozio ufficiale o un preferito costa al massimo la soglia in più del
+prezzo migliore, la voce è segnata: «Conviene l'ufficiale: Steam 34,99 €, solo 4,11 € in
+più», «Conviene: K4G (preferito), solo 2,50 € in più». Se il prezzo migliore è già di un
+preferito: «Conviene: K4G (preferito), 3,00 € meno di Steam». A parità di prezzo tra
+ufficiale e preferito vale l'ufficiale.
 
 ## Le impostazioni
 
 Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
 
-- **Siti da evitare**: l'elenco dei siti che non vuoi nel prezzo migliore. Si riempie quando
-  scegli «Evita» in un avviso; da lì puoi togliere un sito.
-- **Soglia per l'ufficiale (€)**: se il negozio ufficiale costa al massimo questa cifra in
-  più della chiave migliore, il gioco è segnato «Conviene l'ufficiale». All'inizio 5,99 €.
+- **Negozi**: in cima i negozi ufficiali delle console (fissi), poi quelli per PC e i negozi
+  di chiavi, da segnare con la spunta o con la x (vedi «I negozi»). Al massimo 500 voci in
+  tutto: se la skill ha incontrato più di 489 negozi di chiavi, si possono segnare i primi
+  in ordine alfabetico.
+- **Soglia per l'ufficiale (€)**: se il negozio ufficiale o un preferito costa al massimo
+  questa cifra in più del prezzo migliore, il gioco è segnato «Conviene». All'inizio 5,99 €.
 
 ## Perché chiede la rete
 
@@ -87,10 +149,13 @@ riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia dell
 ## Dove finiscono i dati
 
 La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
-copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB). Al
+copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB) e con
+i nomi dei negozi di chiavi incontrati (raccolta `negozi`, uno per negozio). Al
 sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
 che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi in
 lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerca.
+
+<!-- personal:end -->
 
 ## Per i connettori
 
@@ -108,11 +173,14 @@ edizioni sono due documenti).
 | `pagina` | indirizzo | La pagina del prodotto sul sito. |
 | `immagine` | indirizzo o `null` | La copertina. |
 | `valuta` | testo | Sempre `EUR`. |
-| `paese` | testo | Il paese per cui valgono i prezzi, come codice di due lettere (`IT`). Manca nelle voci scritte dalla 1.0.0, finché non si riaggiornano. |
-| `evitati` | elenco di testi | I siti che l'utente evitava quando i prezzi sono stati calcolati, in minuscolo. Serve alla skill per sapere quando ricalcolare. |
-| `migliore` | oggetto o `null` | La chiave più economica **che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`. Non viene mai da un sito evitato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara). `null` se non ci sono chiavi utilizzabili, anche perché l'edizione è esaurita. |
-| `ufficiale` | oggetto o `null` | Il prezzo sul negozio della piattaforma che vale per il paese: `centesimi`, `negozio`, `link`. `null` se non c'è. |
-| `occasione` | oggetto o `null` | Presente quando conviene il negozio ufficiale: `dal` (data ISO, da quando) e `ufficialeCentesimi` (a quale prezzo ufficiale). Resta uguale finché quel prezzo non cambia. |
+| `paese` | testo | Il paese per cui valgono i prezzi, come codice di due lettere (`IT`). |
+| `gruppo` | testo | Un testo opaco, scritto quando la voce entra in lista e mai ricalcolato. |
+| `tipi` | elenco di testi | I tipi di offerta che la voce segue, tra `chiavi` (che comprende i gift), `gift`, `account`, `dischi` e `credito`. |
+| `negozi` | testo | Un testo opaco: i segni sui negozi con cui i prezzi sono stati calcolati. Serve alla skill per sapere quando ricalcolare. |
+| `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`). Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, spedizione da controllare). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
+| `ufficiale` | oggetto o `null` | Il prezzo sul negozio ufficiale che vale per il paese: `centesimi`, `negozio`, `link`. `null` se non c'è. |
+| `preferiti` | elenco di oggetti | Per ogni negozio preferito che vende il gioco, la sua offerta più economica tra i tipi seguiti che l'utente può usare: `negozio`, `centesimi`, `link`, `attivabile`, `tipo`. In ordine di prezzo; vuoto se non ce ne sono. |
+| `occasione` | oggetto o `null` | Presente quando conviene il negozio ufficiale o un preferito: `dal`, `chi`, `negozio`, `centesimi`. `dal` è la data ISO da quando; `chi` è `"ufficiale"` o `"preferito"`. Resta uguale finché negozio e prezzo non cambiano. |
 | `aggiornato` | data ISO | Quando sono stati letti i prezzi. |
 | `aggiunto` | data ISO | Quando il gioco è entrato in lista. |
 
@@ -120,17 +188,21 @@ Gli importi sono **centesimi interi e positivi** (`3088` = 30,88 €), così si 
 errori: le offerte con un prezzo che non si legge vengono scartate prima di arrivare qui.
 Il costo della lista è la somma di `migliore.centesimi` delle voci che lo hanno.
 
-Dalla 1.1.0 `migliore` non è più «la chiave più economica» ma «la più economica utilizzabile»:
-può costare di più di prima, o mancare. Una voce scritta dalla 1.0.0 e non ancora
-riaggiornata si riconosce perché non ha `paese`: le mancano anche `evitati`, `occasione` e
-`migliore.attivabile`, e il suo `migliore` ha ancora il vecchio significato.
+`migliore` è il più economico **tra i tipi che la voce segue**: se segue i dischi o gli
+account può essere un disco o un account (`migliore.tipo` lo dice). Una voce senza `tipi`
+viene da una versione precedente alla 1.2.0 (da un altro dispositivo non ancora aggiornato, o
+da un backup): la skill la tratta come una voce che segue le chiavi e la riscrive alla prima
+lettura dei prezzi. Fino ad allora può avere ancora `evitati` e un'`occasione` nella forma di
+prima (`dal`, `ufficialeCentesimi`).
 
 ## Per chi sviluppa
 
 - `aks.js`: lettura delle pagine e regole sui prezzi, solo funzioni pure.
-- `regioni.js`: la tabella regione → paesi e lo stato di una chiave nel paese.
+- `regioni.js`: le etichette di regione lette per parti e lo stato di un'offerta nel paese.
+- `tipi.js`: i tipi di offerta (chiave, gift, account, disco, credito).
+- `negozi.js`: i negozi ufficiali, i segni sui negozi, l'elenco per l'impostazione «Negozi».
 - `avvisi.js`: che cosa chiedere prima di aggiungere un gioco.
-- `occasioni.js`: «Conviene l'ufficiale».
+- `occasioni.js`: «Conviene», per l'ufficiale e per i preferiti.
 - `formato.js`: come si scrivono gli importi.
 - `coda.js`: la coda che distanzia le richieste.
 - `copertine.js`: le copertine dei giochi in lista, chieste, ridisegnate e controllate.
@@ -139,8 +211,8 @@ riaggiornata si riconosce perché non ha `paese`: le mancano anche `evitati`, `o
 - `back.js`: dove porta «Indietro» dentro la skill.
 - `app.js`: l'interfaccia.
 
-Serve Personal con il paese e le impostazioni delle skill (`personal.app.paese`,
-`personal.settings`): su una versione precedente la skill lo dice e si ferma.
+Serve Personal 0.1.4 (`minAppVersion` nel manifest), per l'impostazione a segni
+(`personal.settings.setOptions`): su una versione precedente la skill lo dice e si ferma.
 
 Se il sito cambia la forma delle sue pagine, la skill lo dice («La pagina di Allkeyshop è
 cambiata») e la lista conserva gli ultimi prezzi letti.

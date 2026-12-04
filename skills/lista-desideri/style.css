@@ -60,6 +60,15 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-radius: 10px; background: #fff; min-width: 0; width: 100%;
 }
 
+/* Next to the number of results, the countdown of the game being opened: on the same line
+   when it fits. Under 30rem it has a line of its own, kept even when empty, so that the
+   results do not move when it appears. */
+.avvisi { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+#conto { margin: 0; font-weight: 700; }
+@media (max-width: 30rem) {
+  body[data-vista="risultati"] #conto { flex-basis: 100%; min-height: 1.5em; margin-bottom: 0.5rem; }
+  body[data-vista="risultati"] #stato { margin-bottom: 0; }
+}
 #stato { color: var(--grigio); margin: 1.25rem 0 0.5rem; }
 #stato:empty { margin: 0 0 1.25rem; }
 /* Nella scheda la ricerca non serve: lascia il posto al prezzo. Torna, com'era, nei risultati. */
@@ -97,16 +106,36 @@ body[data-vista="scheda"] #cerca { display: none; }
 .edizione { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); max-width: 22rem; }
 .edizione select { font-size: 0.9375rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--linea); border-radius: 10px; background: #fff; }
 
+/* The offer types: pill buttons that stay pressed, more than one at a time. Pressed: the
+   accent's tint, its border and a tick (not colour alone). */
+.tipi { margin-top: 1rem; font-size: 0.8125rem; color: var(--grigio); }
+.tipi > div { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+.gettone {
+  min-height: 2.75rem; padding: 0.5rem 1rem; border: 1.5px solid var(--linea); border-radius: 999px;
+  background: #fff; font-size: 0.9375rem; font-weight: 600; color: var(--inchiostro);
+}
+.gettone[aria-pressed="true"] {
+  border-color: var(--gp-accent); background: color-mix(in srgb, var(--gp-accent) 14%, #fff);
+}
+/* The tick is for the eye: `aria-pressed` already says it (the empty text after the slash). */
+.gettone[aria-pressed="true"]::before {
+  content: "✓"; content: "✓" / ""; margin-right: 0.4rem; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
+}
+@media (forced-colors: active) {
+  .gettone[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; }
+}
+
 /* Il prezzo è la cosa da vedere per prima: la cifra grande e la barra del confronto. */
 .prezzo { margin: 1.5rem 0 1.25rem; }
 .cifra { font: 700 3.5rem/1 var(--titoli); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 0; }
 .da { margin: 0.4rem 0 0.45rem; color: var(--grigio); }
-.stato-chiave { margin: 0 0 1.1rem; }
+.stato-chiave { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; margin: 0 0 1.1rem; }
 .stato-chiave .etichetta { margin-left: 0; font-size: 0.8125rem; padding: 0.2rem 0.6rem; }
 .barra { height: 0.75rem; border-radius: 999px; background: color-mix(in srgb, var(--inchiostro) 9%, transparent); overflow: hidden; }
 .barra-piena { height: 100%; border-radius: 999px; background: var(--gp-accent); }
 .confronto p { margin: 0.5rem 0 0; }
 .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.per-la-lista { display: contents; }
 
 .prezzi { list-style: none; margin: 0.5rem 0 1.25rem; padding: 0; }
 .prezzi li {
@@ -127,6 +156,9 @@ body[data-vista="scheda"] #cerca { display: none; }
 .etichetta.attivazione.si { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
 .etichetta.attivazione.no { background: #fdecea; color: #8c1d18; }
 .etichetta.attivazione.da-verificare { background: #fdecc8; color: #7a5200; }
+/* The language of a key that has only some: it stays in the best price, so it must be noticed. */
+.etichetta.lingua { background: #fdecc8; color: #7a5200; }
+.etichetta.preferito { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
 .etichetta.occasione { background: var(--gp-accent); color: var(--gp-accent-ink); }
 .prezzi .etichetta { display: inline-block; margin: 0.15rem 0 0.15rem 0.5rem; }
 .conviene { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }

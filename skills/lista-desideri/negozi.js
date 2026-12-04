@@ -1,0 +1,175 @@
+// The shops: which ones are the platform's official stores for who buys, which key shops the
+// user prefers or avoids, and the list the app shows in the «Negozi» setting. Only pure
+// functions, no DOM and no SDK.
+//
+// Who buys (`contesto`): `{ paese, soglia, segni }`. `segni` is the value of the «Negozi»
+// setting: element id → "yes" or "no". For an official PC store a tick means «only the ticked
+// ones count» and a cross «ignored»; for a key shop a tick is «preferred» and a cross
+// «avoided». What is asked of a page (`scelta`): `{ edizione, tipi, piattaforma }`.
+
+import { inUnion, statoOfferta } from "./regioni.js";
+
+/** The groups of the «Negozi» setting, as the manifest declares them. */
+export const GROUPS = ["playstation", "xbox", "nintendo", "pc", "chiavi"];
+/** The most elements the app takes in one setting. */
+export const MAX_OPTIONS = 500;
+
+const FAMILIES = {
+  pc: "pc", "playstation-4": "playstation", "playstation-5": "playstation", "xbox-one": "xbox", "xbox-series-x": "xbox",
+  switch: "nintendo", "switch-2": "nintendo",
+};
+/** The family of a page from the site's platform id: "pc", "playstation", "xbox", "nintendo", or `null`. */
+export const family = (piattaforma) => (Object.hasOwn(FAMILIES, piattaforma) ? FAMILIES[piattaforma] : null);
+
+/**
+ * The official stores, in the order of the setting. `site(c, eu)`: the names the site gives
+ * the store of who buys (`c`: the country as the site writes it; `eu`: in the European
+ * Union). Console stores are fixed, and shown with the name of the site.
+ */
+const OFFICIALS = [
+  { id: "ps-store", group: "playstation", site: (c) => [`PS Store ${c}`] },
+  { id: "xbox-console", group: "xbox", site: (c) => [`Xbox ${c}`] },
+  { id: "nintendo-eshop", group: "nintendo", site: (c) => [`Nintendo eShop ${c}`] },
+  { id: "nintendo-store", group: "nintendo", site: (c) => [`My Nintendo Store ${c}`] },
+  { id: "steam", group: "pc", label: "Steam", site: () => ["Steam"] },
+  { id: "gog", group: "pc", label: "GOG", site: () => ["Gog.com"] },
+  { id: "epic", group: "pc", label: "Epic Games Store", site: () => ["Epic Games"] },
+  { id: "ea", group: "pc", label: "EA app", site: () => ["EA.com"] },
+  { id: "battlenet", group: "pc", label: "Battle.net", site: () => ["Battle.net"] },
+  // The site has no «Xbox» without a country: on PC pages too it is the store of the country.
+  { id: "xbox-pc", group: "pc", label: "Xbox", site: (c) => [`Xbox ${c}`] },
+  { id: "ubisoft", group: "pc", label: "Ubisoft Store", site: (c, eu) => [`Ubisoft Store ${c}`, ...(eu ? ["Ubisoft Store EU"] : [])] },
+];
+/** The only shop seen selling discs: the official one for an entry that tracks only discs. */
+const DISC_SHOP = 690;
+
+const plain = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+const siteCountry = (paese) => (paese === "GB" ? "UK" : paese);
+const mark = (contesto, id) => {
+  const value = contesto.segni && typeof contesto.segni === "object" && Object.hasOwn(contesto.segni, id) ? contesto.segni[id] : null;
+  return value === "yes" || value === "no" ? value : null;
+};
+
+/**
+ * The element of «Negozi» an offer belongs to as an official store, or `null`: by name and
+ * by the site's own mark (`isFirstParty`), on a page of its family, for the buyer's country.
+ * A key shop called «Steam» is not Steam.
+ */
+export function officialId(offerta, piattaforma, paese) {
+  if (!offerta.ufficiale) return null;
+  const group = family(piattaforma);
+  const name = plain(offerta.negozio);
+  const names = (o) => o.site(siteCountry(paese), inUnion(paese)).map(plain);
+  return OFFICIALS.find((o) => o.group === group && names(o).includes(name))?.id ?? null;
+}
+
+/** True for an official PC store the user crossed out: out of the best price too. */
+export function ignored(offerta, scelta, contesto) {
+  const id = officialId(offerta, scelta.piattaforma, contesto.paese);
+  return id !== null && family(scelta.piattaforma) === "pc" && mark(contesto, id) === "no";
+}
+
+const shopMark = (offerta, contesto) => (offerta.ufficiale ? null : mark(contesto, String(offerta.idNegozio)));
+/** True for a key shop the user avoids. */
+export const avoided = (offerta, contesto) => shopMark(offerta, contesto) === "no";
+/** True for a key shop the user prefers. */
+export const preferred = (offerta, contesto) => shopMark(offerta, contesto) === "yes";
+
+/**
+ * True if the offer can be the best price: not of an avoided shop, not of an ignored PC
+ * store, not of a region that does not activate in the country. An unclear region stays in.
+ */
+export function usable(offerta, scelta, contesto) {
+  return !avoided(offerta, contesto) && !ignored(offerta, scelta, contesto) && statoOfferta(offerta, contesto.paese) !== "no";
+}
+
+/**
+ * True if the offer is of an official store that counts for the comparison. Console: the
+ * store of the buyer's country. PC: with at least one tick only the ticked stores, with none
+ * all those without a cross. An entry that tracks only discs: the disc shop.
+ */
+export function counts(offerta, scelta, contesto) {
+  if (scelta.tipi.length === 1 && scelta.tipi[0] === "dischi") return offerta.idNegozio === DISC_SHOP && offerta.tipo === "disco";
+  const id = officialId(offerta, scelta.piattaforma, contesto.paese);
+  if (id === null) return false;
+  if (family(scelta.piattaforma) !== "pc") return true;
+  const pc = OFFICIALS.filter((o) => o.group === "pc").map((o) => o.id);
+  return pc.some((other) => mark(contesto, other) === "yes") ? mark(contesto, id) === "yes" : mark(contesto, id) !== "no";
+}
+
+// ---- The list for the app -------------------------------------------------------
+
+/**
+ * True if the app would take the text as the label of an element: 1–80 characters, a letter
+ * or a digit in it, only letters, digits, signs and single plain spaces (none at the ends),
+ * at most 4 signs in a row. Stricter than the app, never looser: one refused label refuses
+ * the whole list.
+ */
+export function isLabel(text) {
+  if (typeof text !== "string" || !/^[\p{L}\p{N}\p{P}\p{S} ]+$/u.test(text) || [...text].length > 80) return false;
+  return /[\p{L}\p{N}]/u.test(text) && text.trim() === text && !text.includes("  ") && !/[\p{P}\p{S}]{5}/u.test(text);
+}
+
+/**
+ * The shops of a page not yet in the archive (`known`: their ids): `{ id, nome }`, the id of
+ * the site as text. Never the platform's own stores, and never a name the app would refuse.
+ */
+export function newShops(prodotto, known) {
+  const found = new Map();
+  for (const o of prodotto.offerte) {
+    const id = String(o.idNegozio);
+    if (!o.ufficiale && !known.has(id) && !found.has(id) && isLabel(o.negozio)) found.set(id, { id, nome: o.negozio });
+  }
+  return [...found.values()];
+}
+
+/**
+ * The elements of «Negozi» for `personal.settings.setOptions`: the official stores, then the
+ * key shops of the archive (`shops`: `{ id, nome }`) in alphabetical order, as many as fit
+ * in the app's limit. Two shops with the same name: the second carries its id.
+ */
+export function shopOptions(paese, shops) {
+  const c = siteCountry(paese);
+  const officials = OFFICIALS.map((o) =>
+    o.label ? { id: o.id, label: o.label, group: o.group } : { id: o.id, label: o.site(c)[0], group: o.group, readOnly: true });
+  const sorted = [...shops].sort((a, b) => a.nome.localeCompare(b.nome, "it", { sensitivity: "base" }) || a.nome.localeCompare(b.nome, "it") || Number(a.id) - Number(b.id));
+  const labels = new Set();
+  const keys = [];
+  for (const shop of sorted.slice(0, MAX_OPTIONS - officials.length)) {
+    const label = labels.has(shop.nome) ? `${shop.nome} (${shop.id})` : shop.nome;
+    labels.add(label);
+    keys.push({ id: shop.id, label, group: "chiavi" });
+  }
+  return [...officials, ...keys];
+}
+
+// ---- What a list entry remembers ---------------------------------------------------
+
+/**
+ * The marks an entry was computed with, as a text: those of the key shops and, for a PC
+ * page, of the PC stores. For who reads the document it is an opaque text.
+ */
+export function marksKey(segni, piattaforma) {
+  const pc = family(piattaforma) === "pc";
+  const official = new Set(OFFICIALS.map((o) => o.id));
+  return Object.keys(segni && typeof segni === "object" ? segni : {})
+    .filter((id) => mark({ segni }, id) && (pc || !official.has(id)))
+    .sort()
+    .map((id) => `${id}:${segni[id]}`)
+    .join(",");
+}
+
+/** The marks of a `marksKey` text, element id → "yes" or "no"; `null` if it is not one. */
+export function readKey(text) {
+  if (typeof text !== "string") return null;
+  const marks = new Map();
+  for (const part of text ? text.split(",") : []) {
+    const found = /^([a-z0-9-]{1,64}):(yes|no)$/.exec(part);
+    if (!found) return null;
+    marks.set(found[1], found[2]);
+  }
+  return marks;
+}
+
+/** True for the id of an official store of the setting (not of a key shop). */
+export const isOfficialId = (id) => OFFICIALS.some((o) => o.id === id);

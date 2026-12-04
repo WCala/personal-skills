@@ -5,16 +5,18 @@
 // richiesta al sito. La lista si rilegge ogni volta che serve, perché tra la richiesta e
 // la risposta passano secondi: una voce tolta nel frattempo non deve ricomparire.
 
-import { documentoDesiderio, giocoDaDocumento, leggiProdotto } from "./aks.js";
+import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDellaVoce } from "./aks.js";
 
 /**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
  * - `scarica(url, { priorita, utile })`: il testo della pagina, o `undefined` se al suo
  *   turno `utile()` ha detto che non serviva più;
  * - `salva(id, dati)`: scrive il documento di una voce;
- * - `contesto()`: chi compra in questo momento, `{ paese, evitati, soglia }` (vedi aks.js).
+ * - `contesto()`: chi compra in questo momento (vedi aks.js);
+ * - `letta(prodotto)`: called for every page read from the site, before its prices are saved
+ *   (the skill keeps there the shops it has not seen yet).
  */
-export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () => new Date() }) {
+export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async () => {}, adesso = () => new Date() }) {
   const lavori = new Map(); // pagina → promessa dell'aggiornamento in corso
   const errori = new Map(); // id della voce → perché l'ultimo aggiornamento non è riuscito
   // Dopo un errore gli aggiornamenti di sfondo si fermano: se il sito non risponde, o ci
@@ -29,7 +31,9 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
     const quando = adesso();
     for (const voce of diPagina(pagina)) {
       try {
-        const { dati } = documentoDesiderio(giocoDaDocumento(voce.data), prodotto, voce.data.edizione.id, quando, contesto(), voce.data);
+        const gioco = giocoDaDocumento(voce.data);
+        const scelta = sceltaDi(gioco, voce.data.edizione.id, tipiDellaVoce(voce.data));
+        const { dati } = documentoDesiderio(gioco, prodotto, scelta, quando, contesto(), voce.data);
         if (!ancoraInLista(voce.id)) continue;
         await salva(voce.id, dati);
         errori.delete(voce.id);
@@ -46,7 +50,11 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
       try {
         const utile = () => diPagina(pagina).length > 0 && (priorita || !fermo);
         const html = await scarica(pagina, { priorita, utile });
-        if (html !== undefined) await registra(pagina, leggiProdotto(html));
+        if (html !== undefined) {
+          const prodotto = leggiProdotto(html);
+          await letta(prodotto);
+          await registra(pagina, prodotto);
+        }
       } catch (errore) {
         // Una pagina che non c'è più riguarda solo quel gioco: le altre voci si aggiornano lo stesso.
         if (!priorita && !errore.soloQuestaPagina) fermo = true;

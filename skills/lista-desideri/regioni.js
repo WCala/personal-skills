@@ -1,37 +1,97 @@
-// Dove si attiva una chiave: la tabella delle regioni di Allkeyshop e ciò che se ne ricava
-// per il paese dell'utente. Solo funzioni pure, senza DOM né SDK.
+// Dove si attiva una chiave: l'etichetta di regione di Allkeyshop letta per parti, e ciò che se
+// ne ricava per il paese dell'utente. Solo funzioni pure, senza DOM né SDK.
 //
-// Le regioni sono i nomi che il sito mostra accanto a ogni offerta (`filter_name`). Il sito
-// spiega ciascuna con una frase («for EUROPE Only», «Region Free / Worldwide») ma non elenca
-// mai i paesi: quali paesi siano «Europa» lo decide questa tabella.
-// Regola di fondo: una regione che non è in tabella non è mai data per attivabile.
+// The region labels are the names the site shows next to every offer (`filter_name`). The
+// site explains each with a sentence but never lists the countries: which countries are
+// «Europe» is decided here. The rules cover only the words of the 64 labels seen on the site
+// (docs/lista-desideri-analisi.md in the work repository); a label with any other word is
+// never taken as usable: «regione non chiara».
 
 /** I 27 paesi dell'Unione europea: gli unici per cui «Europa» è certa. */
 const UE = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
+/** True for a country of the European Union. */
+export const inUnion = (paese) => UE.includes(paese);
 /** Gli altri paesi europei: per loro «Europa» resta da verificare. */
 const EUROPA_ALTRI = "AD AL BA BY CH FO GB GG GI IM IS JE LI MC MD ME MK NO RS SM TR UA VA XK".split(" ");
 
+// `si`: the countries where it surely activates. `incerti`: those for which nobody knows
+// («resto» = every other country). A country in neither: it does not activate.
 const TUTTI = { si: "tutti" };
 const EUROPA = { si: UE, incerti: EUROPA_ALTRI };
-// «Europe, Middle East and Africa and several other countries»: fuori dall'Unione non lo sappiamo.
+// «Europe, Middle East and Africa and several other countries»: outside the Union, unknown.
 const EMEA = { si: UE, incerti: "resto" };
+// «Rest Of the World. Can not be activated in several countries»: the site never says which.
+const ROW = { si: [], incerti: "resto" };
 const solo = (paese) => ({ si: [paese] });
 
-// `si`: i paesi in cui si attiva di certo. `incerti`: quelli per cui non si sa («resto» = ogni
-// altro paese). Un paese che non è né in `si` né in `incerti`: non si attiva.
-const REGIONI = new Map(Object.entries({
-  "STEAM GLOBAL": TUTTI, "STEAM GIFT GLOBAL": TUTTI, "EA GLOBAL": TUTTI, "EPIC GLOBAL": TUTTI, "GOG GLOBAL": TUTTI,
-  "WINDOWS GLOBAL": TUTTI, "XBOX X|S GLOBAL": TUTTI,
-  "STEAM EU": EUROPA, "STEAM GIFT EU": EUROPA, "EA EUROPE": EUROPA, "GOG EUROPE": EUROPA, "EUROPE": EUROPA,
-  "WINDOWS EU": EUROPA, "XBOX EUROPE CODE": EUROPA, "XBOX X|S EUROPE": EUROPA, "XBOX/PC EUROPE": EUROPA,
-  "STEAM EMEA": EMEA, "GOG EMEA (EUROPE MIDDLE EAST ASIA)": EMEA,
-  "USA": solo("US"), "PSN WALLET US": solo("US"), "XBOX X|S UK": solo("GB"), "AUSTRIA CODE": solo("AT"),
+/** The region words seen in the labels, as whole words. */
+const AREAS = new Map(Object.entries({
+  GLOBAL: TUTTI, EUROPE: EUROPA, EU: EUROPA, EMEA, ROW, UK: solo("GB"), USA: solo("US"), US: solo("US"), AUSTRIA: solo("AT"), FRANCE: solo("FR"),
 }));
-// Restano fuori apposta, quindi «da verificare»: le regioni ROW («Rest Of the World», senza
-// elenco dei paesi), quelle in una sola lingua («IN ENGLISH ONLY»), `XBOX CODE`, `XBOX/PC`,
-// `GLOBAL` di Nintendo e `PS5`, che il sito non lega a nessun paese.
+/** Words of the labels that say the store, the product or nothing: they are not regions. */
+const NOISE = new Set("STEAM EA EPIC GOG WINDOWS XBOX XS PC UBISOFT BATTLENET PLAYSTATION PSN PS5 SERIES CODE GIFT ACCOUNT BOX WALLET ONLY IN LANGUAGE".split(" "));
+const NEGATIONS = new Set(["EXCEPT", "EXCLUDING", "NOT", "NON", "WITHOUT"]);
+/** The language words seen in the labels. FR, DE, POL and RUS only inside a list with slashes. */
+const LANGUAGES = { ENGLISH: "inglese", ENG: "inglese", EN: "inglese", FR: "francese", DE: "tedesco", POL: "polacco", RUS: "russo" };
+const ENGLISH = ["ENGLISH", "ENG", "EN"];
+/** Where a key activates on a PC store: only there «GLOBAL» holds for every country. */
+const PC = new Set(["steam", "gog", "epic-store", "ea-app", "battle-net", "ubisoft-connect", "microsoft-windows"]);
 
-const norma = (nome) => String(nome ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+const upper = (text) => String(text ?? "").normalize("NFKC").toUpperCase();
+/** The words of a label or of a sentence: letters and digits, `X|S` as one word. */
+export const words = (text) => upper(text).replaceAll("X|S", "XS").split(/[^A-Z0-9]+/).filter(Boolean);
+
+/**
+ * The languages written in a label, and the label without them: a list with slashes made
+ * only of language words, with English among them (`ENG/POL/RUS`, `EN/FR/DE`), or English
+ * alone (`ENG`, `EN`, `ENGLISH`).
+ */
+function languages(label) {
+  let rest = upper(label);
+  const found = [];
+  for (const group of rest.match(/[A-Z]+(?:\/[A-Z]+)+/g) ?? []) {
+    const parts = group.split("/");
+    if (!parts.every((p) => Object.hasOwn(LANGUAGES, p)) || !parts.some((p) => ENGLISH.includes(p))) continue;
+    found.push(...parts.map((p) => LANGUAGES[p]));
+    rest = rest.replace(group, " ");
+  }
+  if (!found.length && words(rest).some((w) => ENGLISH.includes(w))) found.push("inglese");
+  return { found: [...new Set(found)], rest };
+}
+
+/**
+ * The languages of an offer written out, or `null`: «solo inglese», «solo inglese, polacco o
+ * russo», «inglese, francese o tedesco» (without «solo» when the label has no `ONLY`). They
+ * never take a key out of the best price: they are shown next to it.
+ */
+export function linguaOfferta(offerta) {
+  const { found } = languages(offerta.regione);
+  if (!found.length) return null;
+  const list = found.length === 1 ? found[0] : `${found.slice(0, -1).join(", ")} o ${found.at(-1)}`;
+  return words(offerta.regione).includes("ONLY") ? `solo ${list}` : list;
+}
+
+/**
+ * The regions named by a text, read word by word. `strict` (a label): any word that is
+ * neither a region, nor a language, nor a known word without a place makes it unclear. A
+ * sentence of the site is read for its region words only. `null`: unclear.
+ */
+function areas(text, strict) {
+  const found = new Set();
+  for (const word of words(text)) {
+    if (NEGATIONS.has(word)) return null;
+    if (AREAS.has(word)) found.add(AREAS.get(word));
+    else if (strict && !NOISE.has(word) && !ENGLISH.includes(word)) return null;
+  }
+  return [...found];
+}
+
+/** Whether a region holds for the country: "si", "no" or "da-verificare". */
+function inArea(area, paese, onPc) {
+  if (area.si === "tutti") return onPc ? "si" : "da-verificare";
+  if (area.si.includes(paese)) return "si";
+  return area.incerti === "resto" || area.incerti?.includes(paese) ? "da-verificare" : "no";
+}
 
 const nomi = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["it"], { type: "region" }) : null;
 
@@ -59,17 +119,25 @@ export function paeseDelNegozio(nome) {
 }
 
 /**
- * Se una chiave si attiva nel paese: "si", "no" o "da-verificare".
- * Per il negozio della piattaforma legato a un paese decide il negozio: su PS Store ES
- * compra solo chi ha l'account spagnolo, qualunque regione scriva il sito.
+ * Se un'offerta si attiva nel paese: "si", "no" o "da-verificare" (regione non chiara).
+ * - The platform's own store tied to a country decides by itself: on PS Store ES only who
+ *   has the Spanish account buys, whatever region the site writes.
+ * - A disc is never "no": its label says which edition it is, not where it works.
+ * - Otherwise the label, read by parts; the text in brackets explains the region before it
+ *   and does not count. With no region in the label, the site's sentence is read, for the
+ *   same region words. More than one region: "si" only if all of them hold.
  */
 export function statoOfferta(offerta, paese) {
   const delNegozio = offerta.ufficiale ? paeseDelNegozio(offerta.negozio) : null;
   if (delNegozio) return delNegozio === paese ? "si" : "no";
-  const regione = REGIONI.get(norma(offerta.regione));
-  if (!regione) return "da-verificare";
-  if (regione.si === "tutti" || regione.si.includes(paese)) return "si";
-  return regione.incerti === "resto" || regione.incerti?.includes(paese) ? "da-verificare" : "no";
+  if (offerta.fisico) return "da-verificare";
+  const label = languages(offerta.regione).rest.replace(/\([^)]*\)/g, " ");
+  let found = areas(label, true);
+  if (found && !found.length) found = areas(offerta.frase, false);
+  if (!found?.length) return "da-verificare";
+  const states = found.map((area) => inArea(area, paese, PC.has(offerta.attivazione)));
+  if (states.length === 1) return states[0];
+  return states.every((s) => s === "si") ? "si" : "da-verificare";
 }
 
 // ---- Il paese nelle frasi ------------------------------------------------------

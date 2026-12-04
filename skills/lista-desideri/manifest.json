@@ -1,7 +1,9 @@
 {
   "id": "lista-desideri",
   "name": "Lista desideri",
-  "version": "1.1.7",
+  "version": "1.2.0",
+  "minAppVersion": "0.1.4",
+  "resetDataBelow": "1.2.0",
   "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
   "author": "WCala",
   "kind": "skill",
@@ -17,7 +19,18 @@
     }
   ],
   "settings": [
-    { "id": "siti-evitati", "type": "list", "label": "Siti da evitare", "default": [] },
+    {
+      "id": "negozi",
+      "type": "marks",
+      "label": "Negozi",
+      "groups": [
+        { "id": "playstation", "label": "PlayStation", "note": "PS4, PS5" },
+        { "id": "xbox", "label": "Xbox", "note": "Xbox One, Xbox Series X|S" },
+        { "id": "nintendo", "label": "Nintendo", "note": "Switch, Switch 2" },
+        { "id": "pc", "label": "Negozi ufficiali per PC", "note": "Spunta: contano solo quelli spuntati. X: ignorato.", "min": 1 },
+        { "id": "chiavi", "label": "Negozi di chiavi", "note": "Spunta: preferito. X: evitato." }
+      ]
+    },
     {
       "id": "soglia-ufficiale",
       "type": "number",
