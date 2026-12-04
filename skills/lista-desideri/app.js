@@ -17,7 +17,7 @@ import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
 import { euro, joinWords } from "./formato.js";
-import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions } from "./negozi.js";
+import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
 import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
@@ -187,6 +187,8 @@ let lista = [];
 // The key shops seen so far on the pages read (collection `negozi`, one document per shop:
 // the site's id, `{ nome }`). From them the app draws the «Negozi» setting.
 let shops = [];
+// The ids of every document of `negozi`, read at the start.
+let shopIds = new Set();
 // Chi compra: il paese dell'utente (dall'app), la soglia e i segni sui negozi (dalle
 // impostazioni della skill, che l'utente vede nelle Impostazioni dell'app), i nomi dei negozi
 // dell'archivio e quali di loro si possono segnare. Se il paese cambia l'app ricarica la
@@ -221,19 +223,28 @@ async function sendShops() {
   }
 }
 
-/** Keeps the shops of a page just read that the archive does not have yet. */
+/**
+ * Keeps the shops of a page just read that the archive does not have yet, and gives the app the
+ * new list. True if it added any.
+ */
 async function keepShops(prodotto) {
-  const added = newShops(prodotto, new Set(shops.map((s) => s.id)));
-  if (!added.length) return;
+  // Every document of the archive counts as there, also one the list cannot show: never written over.
+  const added = newShops(prodotto, new Set([...shopIds, ...shops.map((s) => s.id)]));
+  const saved = [];
   try {
-    for (const shop of added) await negozi.put(shop.id, { nome: shop.nome });
+    for (const shop of added) {
+      await negozi.put(shop.id, { nome: shop.nome });
+      saved.push(shop);
+      shopIds.add(shop.id);
+    }
   } catch {
-    // Best effort: the prices do not need the archive; the next page tries again.
-    return;
+    // Best effort: the prices do not need the archive; the next page tries the others again.
   }
+  if (!saved.length) return false;
   // Another page may have added the same shop meanwhile: one per id, or the app refuses the list.
-  shops = [...new Map([...shops, ...added].map((s) => [s.id, s])).values()];
+  shops = [...new Map([...shops, ...saved].map((s) => [s.id, s])).values()];
   await sendShops();
+  return true;
 }
 
 try {
@@ -247,8 +258,11 @@ try {
   negozi = personal.storage.collection("negozi");
   contesto = { ...contesto, paese: await personal.app.paese() };
   usaImpostazioni(await personal.settings.get());
-  shops = readShops(await negozi.list());
-  await sendShops();
+  const docs = await negozi.list();
+  shopIds = new Set(docs.map((d) => d.id));
+  shops = readShops(docs);
+  // The publishers' stores are in the list from the first opening (STARTING_SHOPS).
+  if (!(await keepShops(STARTING_SHOPS))) await sendShops();
   const salvate = (await impostazioni.get("main"))?.data ?? {};
   elenchi = { ...FILTRI_INIZIALI, ...salvate.elenchi };
   scelti = salvate.filtri ?? {};

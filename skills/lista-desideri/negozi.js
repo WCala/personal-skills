@@ -7,7 +7,7 @@
 // ones count» and a cross «ignored»; for a key shop a tick is «preferred» and a cross
 // «avoided». What is asked of a page (`scelta`): `{ edizione, tipi, piattaforma }`.
 
-import { inUnion, statoOfferta } from "./regioni.js";
+import { statoOfferta } from "./regioni.js";
 import { onlyType } from "./tipi.js";
 
 /** The groups of the «Negozi» setting, as the manifest declares them. */
@@ -27,9 +27,9 @@ const FAMILIES = {
 export const family = (piattaforma) => (Object.hasOwn(FAMILIES, piattaforma) ? FAMILIES[piattaforma] : null);
 
 /**
- * The official stores, in the order of the setting. `site(c, eu)`: the names the site gives
- * the store of who buys (`c`: the country as the site writes it; `eu`: in the European
- * Union). Console stores are fixed, and shown with the name of the site.
+ * The official stores, in the order of the setting. `site(c)`: the names the site gives
+ * the store of who buys (`c`: the country as the site writes it). Console stores are fixed,
+ * and shown with the name of the site.
  */
 const OFFICIALS = [
   { id: "ps-store", group: "playstation", site: (c) => [`PS Store ${c}`] },
@@ -39,17 +39,36 @@ const OFFICIALS = [
   { id: "steam", group: "pc", label: "Steam", site: () => ["Steam"] },
   { id: "gog", group: "pc", label: "GOG", site: () => ["Gog.com"] },
   { id: "epic", group: "pc", label: "Epic Games Store", site: () => ["Epic Games"] },
-  { id: "ea", group: "pc", label: "EA app", site: () => ["EA.com"] },
-  { id: "battlenet", group: "pc", label: "Battle.net", site: () => ["Battle.net"] },
   // The site has no «Xbox» without a country: on PC pages too it is the store of the country.
   { id: "xbox-pc", group: "pc", label: "Xbox", site: (c) => [`Xbox ${c}`] },
-  { id: "ubisoft", group: "pc", label: "Ubisoft Store", site: (c, eu) => [`Ubisoft Store ${c}`, ...(eu ? ["Ubisoft Store EU"] : [])] },
 ];
 /** The only shop seen selling discs: the official one for an entry that tracks only discs. */
 const DISC_SHOP = 690;
 
 /** A shop name as it is compared: the same shop however the site spaces or capitalizes it. */
 export const plain = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * True if a shop the site marks as the platform's own (`isFirstParty`) is one of the official
+ * stores above, for any country: only those are official for the skill. The others the site
+ * marks so (EA app, Battle.net and Ubisoft Store sell only their publisher's games: Cala,
+ * 04/12/2026) are read as key shops.
+ */
+export function isOfficialName(nome) {
+  const name = plain(nome);
+  const country = / ([a-z]{2})$/.exec(name)?.[1]?.toUpperCase() ?? "";
+  return OFFICIALS.some((o) => o.site(country).map(plain).includes(name));
+}
+
+/**
+ * The key shops in the «Negozi» list from the first opening, even right after a reset (Cala,
+ * 04/12/2026): the stores of a publisher, with the site's ids and names. Shaped as a page,
+ * they are kept like the shops of a page read (`newShops`), and only if missing.
+ */
+export const STARTING_SHOPS = {
+  offerte: [[342, "EA.com"], [444, "Battle.net"], [50, "Ubisoft Store EU"], [505, "Ubisoft Store DE"], [506, "Ubisoft Store ES"], [503, "Ubisoft Store FR"], [502, "Ubisoft Store NL"]]
+    .map(([idNegozio, negozio]) => ({ idNegozio, negozio, ufficiale: false })),
+};
 const siteCountry = (paese) => (paese === "GB" ? "UK" : paese);
 const mark = (contesto, id) => {
   const value = contesto.segni && typeof contesto.segni === "object" && Object.hasOwn(contesto.segni, id) ? contesto.segni[id] : null;
@@ -65,7 +84,7 @@ export function officialId(offerta, piattaforma, paese) {
   if (!offerta.ufficiale) return null;
   const group = family(piattaforma);
   const name = plain(offerta.negozio);
-  const names = (o) => o.site(siteCountry(paese), inUnion(paese)).map(plain);
+  const names = (o) => o.site(siteCountry(paese)).map(plain);
   return OFFICIALS.find((o) => o.group === group && names(o).includes(name))?.id ?? null;
 }
 

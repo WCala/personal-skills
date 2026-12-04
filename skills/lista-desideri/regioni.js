@@ -9,19 +9,20 @@
 
 import { joinWords } from "./formato.js";
 
-/** I 27 paesi dell'Unione europea: gli unici per cui «Europa» è certa. */
+/** I 27 paesi dell'Unione europea. */
 const UE = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
-/** True for a country of the European Union. */
-export const inUnion = (paese) => UE.includes(paese);
+// For the site «EU», «EUROPE» and «EMEA» mean geographic Europe: the United Kingdom counts like
+// the Union (Cala, 04/12/2026). The other European countries stay unknown.
+const EUROPE_SURE = [...UE, "GB"];
 /** Gli altri paesi europei: per loro «Europa» resta da verificare. */
-const EUROPA_ALTRI = "AD AL BA BY CH FO GB GG GI IM IS JE LI MC MD ME MK NO RS SM TR UA VA XK".split(" ");
+const EUROPA_ALTRI = "AD AL BA BY CH FO GG GI IM IS JE LI MC MD ME MK NO RS SM TR UA VA XK".split(" ");
 
 // `si`: the countries where it surely activates. `incerti`: those for which nobody knows
 // («resto» = every other country). A country in neither: it does not activate.
 const TUTTI = { si: "tutti" };
-const EUROPA = { si: UE, incerti: EUROPA_ALTRI };
-// «Europe, Middle East and Africa and several other countries»: outside the Union, unknown.
-const EMEA = { si: UE, incerti: "resto" };
+const EUROPA = { si: EUROPE_SURE, incerti: EUROPA_ALTRI };
+// «Europe, Middle East and Africa and several other countries»: outside the Union and the UK, unknown.
+const EMEA = { si: EUROPE_SURE, incerti: "resto" };
 // «Rest Of the World. Can not be activated in several countries»: the site never says which.
 const ROW = { si: [], incerti: "resto" };
 const solo = (paese) => ({ si: [paese] });

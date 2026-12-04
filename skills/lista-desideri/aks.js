@@ -6,7 +6,7 @@
 // ciò che arriva dal sito è testo scritto da altri: indirizzi, numeri e forme si
 // controllano qui, prima che finiscano nell'interfaccia o nell'archivio.
 
-import { counts, isOfficialId, marksKey, plain, preferred, readKey, usable } from "./negozi.js";
+import { counts, isOfficialId, isOfficialName, marksKey, plain, preferred, readKey, usable } from "./negozi.js";
 import { occasione } from "./occasioni.js";
 import { linguaOfferta, statoOfferta } from "./regioni.js";
 import { cleanTypes, matchesTypes, offerType } from "./tipi.js";
@@ -227,8 +227,9 @@ export function leggiProdotto(html) {
         coupon: typeof o.voucher_code === "string" && o.voucher_code ? o.voucher_code : null,
         account: Boolean(o.account),
         // Solo ciò che il sito segna proprio come negozio della piattaforma: da qui dipende
-        // quale paese vale per l'offerta.
-        ufficiale: o.isFirstParty === true,
+        // quale paese vale per l'offerta. And only an official store of the skill (negozi.js):
+        // the other stores the site marks so are key shops.
+        ufficiale: o.isFirstParty === true && isOfficialName(nomeDelSito(o.merchantName)),
         // Un disco spedito a casa («This is not a downloadable product»), non una chiave.
         fisico: o.activationPlatform === "physical-medium",
       }))

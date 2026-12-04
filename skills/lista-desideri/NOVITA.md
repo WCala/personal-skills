@@ -16,6 +16,8 @@
 - Nelle impostazioni, «Negozi»: scegli i negozi ufficiali per PC, segna con la spunta i
   negozi di chiavi che preferisci e con la x quelli da evitare. «Conviene» vale anche per i
   preferiti.
+- EA app, Battle.net e Ubisoft Store non sono più negozi ufficiali per PC: vendono solo i
+  giochi del loro editore, e stanno tra i negozi di chiavi fin dall'inizio.
 - Nella lista cerchi, ordini (l'ordine resta) e filtri per tipo, negozio, piattaforma ed
   edizione. «Aggiorna tutto» dice a che punto è.
 - Nel totale della lista ogni gioco conta una volta, con la piattaforma più economica;

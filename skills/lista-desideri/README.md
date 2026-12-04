@@ -78,8 +78,9 @@ One…»). La skill conosce PC, PS4, PS5, Xbox One, Xbox Series X|S, Switch e Sw
   li fa seguire anche alle altre in lista.
 - Per ogni piattaforma in lista c'è un'edizione sola: sceglierne un'altra da «Edizione in
   lista» la sostituisce subito, con gli stessi tipi.
-- Nel totale della lista un gioco conta con il suo prezzo più basso: per giocarci basta una
-  piattaforma.
+- Nel totale della lista un gioco conta una volta, con una piattaforma: quella che scegli
+  nella scheda, in «Nel totale della lista», o senza una scelta la più economica. Se quella
+  scelta non ha un prezzo, intanto conta la più economica tra quelle che ce l'hanno.
 
 ## La lista
 
@@ -101,9 +102,9 @@ offerta del sito ha un'etichetta di regione (per esempio «STEAM EU»), e la ski
 parola per parola:
 
 - conosce le regioni che ha visto sul sito: «GLOBAL», «EUROPE» e «EU», «EMEA», «ROW», «UK»,
-  «USA» e «US», «AUSTRIA», «FRANCE». «Europa» vale per i 27 paesi dell'Unione europea; per
-  gli altri paesi europei resta da verificare. «ROW» (il resto del mondo) non dice quali
-  paesi: resta sempre da verificare;
+  «USA» e «US», «AUSTRIA», «FRANCE». «EUROPE», «EU» ed «EMEA» valgono per i 27 paesi
+  dell'Unione europea e per il Regno Unito; per gli altri paesi europei restano da
+  verificare. «ROW» (il resto del mondo) non dice quali paesi: resta sempre da verificare;
 - «GLOBAL» vale per tutti solo dove la chiave si attiva su un negozio per PC (Steam, GOG,
   Epic, EA, Battle.net, Ubisoft, Windows); su console resta da verificare;
 - se l'etichetta nomina più regioni, la chiave «si attiva» solo se valgono tutte, e «non si
@@ -129,15 +130,17 @@ migliore.
 
 - Console: sono fissi, quelli del tuo paese. PS Store per PS4 e PS5, Xbox per Xbox One e
   Xbox Series X|S, Nintendo eShop e My Nintendo Store per Switch e Switch 2.
-- PC: Steam, GOG, Epic Games Store, EA app, Battle.net, Xbox e Ubisoft Store, e li scegli tu
-  nelle impostazioni. Con almeno una spunta contano solo quelli spuntati; senza spunte
+- PC: Steam, GOG, Epic Games Store e Xbox, e li scegli tu nelle impostazioni. EA app,
+  Battle.net e Ubisoft Store vendono solo i giochi del loro editore: per la skill sono negozi
+  di chiavi, come gli altri. Con almeno una spunta contano solo quelli spuntati; senza spunte
   contano tutti quelli senza x. Un negozio con la x è ignorato: esce anche dal prezzo
   migliore. Almeno uno deve restare senza x.
 - Tra quelli che contano e che puoi usare nel tuo paese la skill prende il più economico.
 - Per una voce che segue solo i dischi, l'ufficiale è il negozio che li vende (Amazon.fr).
 
 **Negozi di chiavi.** La skill ricorda i negozi che incontra nelle pagine che leggi (aperte
-o aggiornate): all'inizio l'elenco è vuoto e cresce da solo. Nelle impostazioni puoi
+o aggiornate): all'inizio l'elenco ha EA.com, Battle.net e gli Ubisoft Store, poi cresce da
+solo. Nelle impostazioni puoi
 segnarli:
 
 - spunta, **preferito**: la skill tiene da parte il suo prezzo e lo confronta con il migliore;
@@ -155,7 +158,7 @@ Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
 
 - **Negozi**: in cima i negozi ufficiali delle console (fissi), poi quelli per PC e i negozi
   di chiavi, da segnare con la spunta o con la x (vedi «I negozi»). Al massimo 500 voci in
-  tutto: se la skill ha incontrato più di 489 negozi di chiavi, si possono segnare i primi
+  tutto: se la skill ha incontrato più di 492 negozi di chiavi, si possono segnare i primi
   in ordine alfabetico.
 - **Soglia per l'ufficiale (€)**: se il negozio ufficiale o un preferito costa al massimo
   questa cifra in più del prezzo migliore, il gioco è segnato «Conviene». All'inizio 5,99 €.

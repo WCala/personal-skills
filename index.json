@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-04T15:26:53.526Z",
+  "generatedAt": "2026-12-04T18:21:46.825Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -123,13 +123,13 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "7e3e3fabdb38b7ecb6a27dfdf78e50178fa0994a1fcfcb7542d9ca056479e82d",
-          "size": 2419
+          "sha256": "047c4af83748f3da41cf7b76466923f2518bff8644d78e51f0a10beb90d56593",
+          "size": 2586
         },
         {
           "path": "README.md",
-          "sha256": "e0afa65a9f29b9fccf2ee783c70a69aace7430e695e4281a58b0ba2857c33f6f",
-          "size": 18845
+          "sha256": "87255946250b15fc68530cf5f29aad0da6019424f6473ab84c51a806491b5de6",
+          "size": 19184
         },
         {
           "path": "aggiorna.js",
@@ -138,13 +138,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "6e4276566364abe8d2cc55ec5b2191d48dafffdf6344d5faf200258712244014",
-          "size": 21758
+          "sha256": "ff79fe086dac94d746f4159f6e69930a0879b8e6ac8de498a8e858a32816ed08",
+          "size": 21935
         },
         {
           "path": "app.js",
-          "sha256": "d088748940bfffb2645fb2e04155409a900a8600e0ebb295a51f234deb3e3644",
-          "size": 89029
+          "sha256": "36a48cec497b1339f66fe18fcf81e780283f2e9059b41f23367032cb24c78923",
+          "size": 89608
         },
         {
           "path": "avvisi.js",
@@ -208,8 +208,8 @@
         },
         {
           "path": "negozi.js",
-          "sha256": "73358cf713dc4d1e77cbbe79a3ef49e511dfdb7cf0dbdd3525e1d2c3a5fe3064",
-          "size": 10139
+          "sha256": "b8a4e78252e46da5ac343abd1ae2606d9d803d89e4a373be4c9a5cd7dc47113c",
+          "size": 10909
         },
         {
           "path": "occasioni.js",
@@ -228,8 +228,8 @@
         },
         {
           "path": "regioni.js",
-          "sha256": "30a566e3cc9daee2a2c8669c5119cfb5534823fe4a43afd50f554113b0d0de24",
-          "size": 8852
+          "sha256": "2e3088fca30ae2ed72ddb2ef025da1acc4b875d50f38776067b9ef4d669cd139",
+          "size": 8950
         },
         {
           "path": "saved.js",
