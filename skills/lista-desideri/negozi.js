@@ -8,6 +8,7 @@
 // «avoided». What is asked of a page (`scelta`): `{ edizione, tipi, piattaforma }`.
 
 import { inUnion, statoOfferta } from "./regioni.js";
+import { onlyType } from "./tipi.js";
 
 /** The groups of the «Negozi» setting, as the manifest declares them. */
 export const GROUPS = ["playstation", "xbox", "nintendo", "pc", "chiavi"];
@@ -47,7 +48,8 @@ const OFFICIALS = [
 /** The only shop seen selling discs: the official one for an entry that tracks only discs. */
 const DISC_SHOP = 690;
 
-const plain = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+/** A shop name as it is compared: the same shop however the site spaces or capitalizes it. */
+export const plain = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const siteCountry = (paese) => (paese === "GB" ? "UK" : paese);
 const mark = (contesto, id) => {
   const value = contesto.segni && typeof contesto.segni === "object" && Object.hasOwn(contesto.segni, id) ? contesto.segni[id] : null;
@@ -93,7 +95,7 @@ export function usable(offerta, scelta, contesto) {
  * all those without a cross. An entry that tracks only discs: the disc shop.
  */
 export function counts(offerta, scelta, contesto) {
-  if (scelta.tipi.length === 1 && scelta.tipi[0] === "dischi") return offerta.idNegozio === DISC_SHOP && offerta.tipo === "disco";
+  if (onlyType(scelta.tipi, "dischi")) return offerta.idNegozio === DISC_SHOP && offerta.tipo === "disco";
   const id = officialId(offerta, scelta.piattaforma, contesto.paese);
   if (id === null) return false;
   if (family(scelta.piattaforma) !== "pc") return true;
@@ -111,6 +113,8 @@ export function counts(offerta, scelta, contesto) {
  */
 export function isLabel(text) {
   if (typeof text !== "string" || !/^[\p{L}\p{N}\p{P}\p{S} ]+$/u.test(text) || [...text].length > 80) return false;
+  // Letters and signs that show nothing (Hangul fillers, blank Braille): the app refuses them.
+  if (/[\u115F\u1160\u2800\u3164\uFFA0]/u.test(text)) return false;
   return /[\p{L}\p{N}]/u.test(text) && text.trim() === text && !text.includes("  ") && !/[\p{P}\p{S}]{5}/u.test(text);
 }
 
@@ -134,14 +138,17 @@ export function newShops(prodotto, known) {
  * key shops of the archive (`shops`: `{ id, nome }`) in alphabetical order, as many as fit
  * in the app's limit. Two shops with the same name: the second carries its id.
  */
-export function shopOptions(paese, shops) {
+export function shopOptions(paese, shops, segni = {}) {
   const c = siteCountry(paese);
   const officials = OFFICIALS.map((o) =>
     o.label ? { id: o.id, label: o.label, group: o.group } : { id: o.id, label: o.site(c)[0], group: o.group, readOnly: true });
   const sorted = [...shops].sort((a, b) => a.nome.localeCompare(b.nome, "it", { sensitivity: "base" }) || a.nome.localeCompare(b.nome, "it") || Number(a.id) - Number(b.id));
   const labels = new Set();
   const keys = [];
-  for (const shop of sorted.slice(0, MAX_OPTIONS - officials.length)) {
+  // Over the limit the marked shops stay first: a cut shop would lose its mark in silence.
+  const marked = (shop) => Object.hasOwn(segni, shop.id);
+  const kept = new Set([...sorted.filter(marked), ...sorted.filter((s) => !marked(s))].slice(0, MAX_OPTIONS - officials.length));
+  for (const shop of sorted.filter((s) => kept.has(s))) {
     const label = labels.has(shop.nome) ? `${shop.nome} (${shop.id})` : shop.nome;
     labels.add(label);
     keys.push({ id: shop.id, label, group: "chiavi" });

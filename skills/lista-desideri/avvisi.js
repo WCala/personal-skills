@@ -7,7 +7,7 @@ import { migliorOfferta, seguite } from "./aks.js";
 import { euro } from "./formato.js";
 import { avoided, ignored } from "./negozi.js";
 import { nelPaese, paeseDelNegozio, statoOfferta } from "./regioni.js";
-import { typesLabel } from "./tipi.js";
+import { onlyType, typesLabel } from "./tipi.js";
 
 /** Ciò che si dice prima di seguire gli account. */
 export const AVVISO_ACCOUNT = "Un account non è una chiave: compri l'accesso a un account di altri, e il gioco non va sul tuo.";
@@ -24,8 +24,7 @@ export function controlloAggiunta(prodotto, scelta, contesto) {
   const { paese } = contesto;
   const migliore = migliorOfferta(prodotto, scelta, contesto);
   if (!migliore) {
-    const soloChiavi = scelta.tipi.length === 1 && scelta.tipi[0] === "chiavi";
-    const nessuna = soloChiavi ? "Nessuna chiave di questa edizione si attiva" : `Nessuna offerta di questa edizione (${typesLabel(scelta.tipi)}) si può usare`;
+    const nessuna = onlyType(scelta.tipi, "chiavi") ? "Nessuna chiave di questa edizione si attiva" : `Nessuna offerta di questa edizione (${typesLabel(scelta.tipi)}) si può usare`;
     const testo = `${nessuna} ${nelPaese(paese)}. Vuoi aggiungerlo lo stesso? Lo seguirò finché ne compare una.`;
     return { conferma: { tipo: "nessuna-chiave", testo }, nota: null };
   }

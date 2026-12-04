@@ -3,6 +3,7 @@
 // The site marks accounts (`account`) and discs (`activationPlatform: "physical-medium"`);
 // gifts and credit are told only by the words of the region label (`GIFT`, `WALLET`).
 
+import { joinWords } from "./formato.js";
 import { words } from "./regioni.js";
 
 /** The filters on a game sheet, also the tracked types of a list entry (`tipi`), in this order. */
@@ -53,6 +54,10 @@ export function cleanTypes(value) {
 
 /** «chiavi», «chiavi e dischi», «chiavi, account e dischi»: what a list entry follows. */
 export function typesLabel(tipi) {
-  const names = ORDER.filter((id) => tipi.includes(id));
-  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+  return joinWords(ORDER.filter((id) => tipi.includes(id)));
 }
+
+/** True if a list entry tracks only that type («chiavi», «dischi»). */
+export const onlyType = (tipi, id) => tipi.length === 1 && tipi[0] === id;
+/** True if two lists of tracked types are the same, in the same order (cleanTypes keeps it). */
+export const sameTypes = (a, b) => a.join() === b.join();

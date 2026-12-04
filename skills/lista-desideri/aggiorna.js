@@ -56,7 +56,8 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
         const html = await scarica(pagina, { priorita, utile });
         if (html !== undefined) {
           const prodotto = leggiProdotto(html);
-          await letta(prodotto);
+          // The shops' archive is a side matter: a failure there never stops the prices.
+          await letta(prodotto).catch(() => {});
           await registra(pagina, prodotto);
         }
       } catch (errore) {

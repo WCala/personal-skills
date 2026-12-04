@@ -7,6 +7,8 @@
 // (docs/lista-desideri-analisi.md in the work repository); a label with any other word is
 // never taken as usable: «regione non chiara».
 
+import { joinWords } from "./formato.js";
+
 /** I 27 paesi dell'Unione europea: gli unici per cui «Europa» è certa. */
 const UE = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 /** True for a country of the European Union. */
@@ -67,7 +69,7 @@ function languages(label) {
 export function linguaOfferta(offerta) {
   const { found } = languages(offerta.regione);
   if (!found.length) return null;
-  const list = found.length === 1 ? found[0] : `${found.slice(0, -1).join(", ")} o ${found.at(-1)}`;
+  const list = joinWords(found, "o");
   return words(offerta.regione).includes("ONLY") ? `solo ${list}` : list;
 }
 

@@ -4,7 +4,7 @@
 // not saved.
 
 import { risparmio } from "./aks.js";
-import { groupOf, shortName } from "./piattaforme.js";
+import { addedFirst, groupOf, shortName } from "./piattaforme.js";
 import { cleanTypes, FILTERS } from "./tipi.js";
 
 /** The orders of the list, in the order of the menu; the first is the default. */
@@ -39,7 +39,7 @@ export function blocks(lista) {
 /** A block's entry with the lowest price (the first one): what the block costs and how it sorts. */
 export const lowest = (block) => block.voci[0];
 /** The title of a block: that of the entry added first. */
-export const blockTitle = (block) => [...block.voci].sort((a, b) => added(a).localeCompare(added(b)))[0]?.data?.titolo ?? "";
+export const blockTitle = (block) => addedFirst(block.voci)?.data?.titolo ?? "";
 
 /** For the search on the title: without capitals and accents. */
 const plain = (testo) => String(testo ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -84,7 +84,6 @@ const savingOf = (block) => {
 const entered = (block) => block.voci.map(added).sort()[0] ?? "";
 const byAdded = (a, b) => entered(b).localeCompare(entered(a));
 const byTitle = (a, b) => blockTitle(a).localeCompare(blockTitle(b), "it", { sensitivity: "base" });
-const worthIt = (block) => block.voci.some((v) => v.data?.occasione);
 
 const COMPARE = {
   // The game that entered the list last, first: a block counts from its first platform.
@@ -92,7 +91,6 @@ const COMPARE = {
   prezzo: (a, b) => price(lowest(a)) - price(lowest(b)) || byAdded(a, b),
   risparmio: (a, b) => savingOf(b) - savingOf(a) || byAdded(a, b),
   titolo: (a, b) => byTitle(a, b) || byAdded(a, b),
-  conviene: (a, b) => Number(worthIt(b)) - Number(worthIt(a)) || byAdded(a, b),
 };
 
 /**
@@ -100,13 +98,16 @@ const COMPARE = {
  * filters, each with only those entries, in the order `ordine`. A block sorts by its lowest
  * price among the entries shown.
  */
-export function shownBlocks(lista, ordine, filtri = {}) {
+export function shownBlocks(lista, ordine, filtri = {}, conviene = (dati) => Boolean(dati?.occasione)) {
   const shown = blocks(lista.filter((v) => matches(v.data, filtri)));
-  return shown.sort(COMPARE[cleanOrder(ordine)]);
+  const key = cleanOrder(ordine);
+  // `conviene`: when an entry shows «Conviene» (the app also checks that its prices still hold).
+  const worthIt = (block) => Number(block.voci.some((v) => conviene(v.data)));
+  return shown.sort(key === "conviene" ? (a, b) => worthIt(b) - worthIt(a) || byAdded(a, b) : COMPARE[key]);
 }
 
 /**
  * The entries in the order of the list with nothing filtered: the order of a round of
  * updates, fixed when it starts.
  */
-export const roundOrder = (lista, ordine) => shownBlocks(lista, ordine).flatMap((b) => b.voci);
+export const roundOrder = (lista, ordine, conviene) => shownBlocks(lista, ordine, {}, conviene).flatMap((b) => b.voci);

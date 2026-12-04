@@ -54,8 +54,8 @@ button:disabled { opacity: 0.5; cursor: default; }
   border: 1.5px solid var(--linea); border-radius: 999px; background: #fff;
 }
 .filtri { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.9rem; }
-.filtri label { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); flex: 1 1 8.5rem; }
-.filtri select {
+.filtri label, .ordina { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); flex: 1 1 8.5rem; }
+.filtri select, .ordina select {
   font-size: 0.9375rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--linea);
   border-radius: 10px; background: #fff; min-width: 0; width: 100%;
 }
@@ -118,7 +118,7 @@ body[data-vista="scheda"] #cerca { display: none; }
   border-color: var(--gp-accent); background: color-mix(in srgb, var(--gp-accent) 14%, #fff);
 }
 /* The tick is for the eye: `aria-pressed` already says it (the empty text after the slash). */
-.gettone[aria-pressed="true"]::before {
+.gettone[aria-pressed="true"]::before, .gradino[aria-pressed="true"] .nome::before {
   content: "✓"; content: "✓" / ""; margin-right: 0.4rem; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
 }
 @media (forced-colors: active) {
@@ -153,12 +153,10 @@ body[data-vista="scheda"] #cerca { display: none; }
 /* Un account o un disco non sono una chiave: vanno notati. */
 .etichetta.account { background: #fdecc8; color: #7a5200; }
 /* Se la chiave si attiva nel paese dell'utente: sì, no, non si sa. */
-.etichetta.attivazione.si { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
+.etichetta.attivazione.si, .etichetta.preferito { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
 .etichetta.attivazione.no { background: #fdecea; color: #8c1d18; }
-.etichetta.attivazione.da-verificare { background: #fdecc8; color: #7a5200; }
-/* The language of a key that has only some: it stays in the best price, so it must be noticed. */
-.etichetta.lingua { background: #fdecc8; color: #7a5200; }
-.etichetta.preferito { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
+/* da-verificare, and the language of a key that has only some: it stays in the best price, so it must be noticed. */
+.etichetta.attivazione.da-verificare, .etichetta.lingua { background: #fdecc8; color: #7a5200; }
 .etichetta.occasione { background: var(--gp-accent); color: var(--gp-accent-ink); }
 .prezzi .etichetta { display: inline-block; margin: 0.15rem 0 0.15rem 0.5rem; }
 .conviene { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
@@ -233,9 +231,6 @@ body[data-vista="scheda"] #cerca { display: none; }
 .gradino .etichetta { margin-left: 0; }
 .gradino:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
 .gradino[aria-pressed="true"] { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); }
-.gradino[aria-pressed="true"] .nome::before {
-  content: "✓"; content: "✓" / ""; margin-right: 0.4rem; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
-}
 @media (forced-colors: active) {
   .gradino[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
 }
@@ -266,10 +261,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .riga-strumenti input {
   flex: 1 1 11rem; min-width: 0; padding: 0.55rem 1rem; border: 1.5px solid var(--linea); border-radius: 999px; background: #fff;
 }
-.ordina { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); flex: 1 1 9rem; }
-.ordina select, .filtri-lista select {
-  font-size: 0.9375rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--linea); border-radius: 10px; background: #fff; min-width: 0; width: 100%;
-}
+.ordina { flex-basis: 9rem; }
 .filtri-lista { margin-top: 0.5rem; }
 .filtri-lista summary { display: inline-block; cursor: pointer; margin-left: -0.6rem; min-height: 2.75rem; line-height: 2rem; }
 .filtri-lista summary::before { content: "▸"; content: "▸" / ""; margin-right: 0.35rem; }

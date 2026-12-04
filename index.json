@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-04T13:35:19.463Z",
+  "generatedAt": "2026-12-04T13:52:34.542Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -133,23 +133,23 @@
         },
         {
           "path": "aggiorna.js",
-          "sha256": "97dfba9dce28d95fcbe64228f6c2ea90e2ad9ee5ed8786f876ef974ea8e75c7b",
-          "size": 4882
+          "sha256": "c62ce57e46da7be6db8deffa67cc5ebbbc8e6e28be1ac2c9b53a95b0ff369577",
+          "size": 4988
         },
         {
           "path": "aks.js",
-          "sha256": "f0f9c7774bf6ca793efad922e2724a6ea5257ab76a5f572a8527bd270e7af6d1",
-          "size": 21309
+          "sha256": "3afc2b13fc773661e00884e30318283d1bb14fddd3ff018c74a3070f9555ff09",
+          "size": 21600
         },
         {
           "path": "app.js",
-          "sha256": "4002989d146a5d0c0f42a95925ea093998a3e811356d1fd90e854be1a35d7b4f",
-          "size": 78048
+          "sha256": "f62d476fe751125df96ad76a53fc47f8ed12decdbbe04ddaf8282752e0cbf33d",
+          "size": 79147
         },
         {
           "path": "avvisi.js",
-          "sha256": "bd3aaaf8157116d63d77814f79c41352ea5a161b4b326c17fdcc5d6a1105288d",
-          "size": 5240
+          "sha256": "f63cdbbbfaee88ad6f895ae875797ca6757ebe8310d58a29c9874781dcc9a87b",
+          "size": 5191
         },
         {
           "path": "back.js",
@@ -183,8 +183,8 @@
         },
         {
           "path": "formato.js",
-          "sha256": "b0b494792965108c51e7ba335c04c398b606b1c41f3d243c38c8e6a553c9fd12",
-          "size": 302
+          "sha256": "375943e851aaedc4a06ceb59170020c4f05f07990abee72251cfb93fe2d69634",
+          "size": 552
         },
         {
           "path": "icon.svg",
@@ -203,8 +203,8 @@
         },
         {
           "path": "negozi.js",
-          "sha256": "0aee3f291c5d11cfa561ad06b25b82a56ac34a71578569621e3c156c90fcb88f",
-          "size": 9581
+          "sha256": "73358cf713dc4d1e77cbbe79a3ef49e511dfdb7cf0dbdd3525e1d2c3a5fe3064",
+          "size": 10139
         },
         {
           "path": "occasioni.js",
@@ -213,18 +213,18 @@
         },
         {
           "path": "ordine.js",
-          "sha256": "18638a98f259752b0501c8417778ce304a94db80284496a067c28902c64bbf11",
-          "size": 5617
+          "sha256": "7a5a33ec92b1c6c437b258022e2cfe032270ea244d0b2dbb26a79b4e10c0971c",
+          "size": 5777
         },
         {
           "path": "piattaforme.js",
-          "sha256": "df89f87ac6b33bada55072180856bbf069dd4c55ad4e2db8a4341ce15365b7a2",
-          "size": 5615
+          "sha256": "86745a203c1f6adba8ec84ebe110e05d675de3b5bf92412d7e99cad3f9dbb55b",
+          "size": 5757
         },
         {
           "path": "regioni.js",
-          "sha256": "d619795db90dfb751b7eef80a941c8ea64921317e0accd7876b46d3a138db098",
-          "size": 8711
+          "sha256": "5d6893b232fdca06ebb6780239be431ad3ec24d195dd4e40ae0ed6ed5322399d",
+          "size": 8691
         },
         {
           "path": "saved.js",
@@ -233,13 +233,13 @@
         },
         {
           "path": "style.css",
-          "sha256": "c9c4ef57386426e7e53c19524f6998d1a07a9a271e64a2a12838f403a20cb0db",
-          "size": 15196
+          "sha256": "b52040476f264affdd93dc42646db8b7dc82486b9e27699fc4a32a58028e3c48",
+          "size": 14677
         },
         {
           "path": "tipi.js",
-          "sha256": "0dd5313587c8595e14b04faa9c0b0422e1a31aee741fef7278781f046eb72b0e",
-          "size": 2643
+          "sha256": "c8326d761a7c33d597742913b7c2b07192ab21eff156fd1855558ea8b93dddd0",
+          "size": 2897
         }
       ]
     }

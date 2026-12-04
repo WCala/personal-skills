@@ -78,7 +78,7 @@ export function readProductId(doc) {
     .map((s) => s.textContent.match(/\bproductId\s*=\s*([0-9]{1,16})\b/)?.[1])
     .filter(Boolean);
   const sku = typeof product?.sku === "string" && /^[0-9]{1,16}$/.test(product.sku) ? Number(product.sku) : NaN;
-  if (!Number.isSafeInteger(sku) || ids.length !== 1 || Number(ids[0]) !== sku) throw cambiata("manca l'id del prodotto");
+  if (!Number.isSafeInteger(sku) || new Set(ids).size !== 1 || Number(ids[0]) !== sku) throw cambiata("manca l'id del prodotto");
   return sku;
 }
 
@@ -94,11 +94,12 @@ export const groupOf = (dati) => text(dati?.gruppo) ?? (Number.isSafeInteger(dat
  */
 export function findGroup(lista, prodotto, pagine = []) {
   const keys = new Set(pagine.map(pageKey).filter(Boolean));
-  const found = lista
-    .filter((v) => v.data && (v.data.prodotto === prodotto || keys.has(pageKey(v.data.pagina))) && groupOf(v.data))
-    .sort((a, b) => String(a.data.aggiunto ?? "").localeCompare(String(b.data.aggiunto ?? "")));
-  return found.length ? groupOf(found[0].data) : null;
+  const found = lista.filter((v) => v.data && (v.data.prodotto === prodotto || keys.has(pageKey(v.data.pagina))) && groupOf(v.data));
+  return found.length ? groupOf(addedFirst(found).data) : null;
 }
+
+/** The entry added first (by `aggiunto`): it gives a game its title and cover. */
+export const addedFirst = (voci) => [...voci].sort((a, b) => String(a.data?.aggiunto ?? "").localeCompare(String(b.data?.aggiunto ?? "")))[0];
 
 /** The entries of the list in a block. */
 export const inGroup = (lista, gruppo) => (gruppo ? lista.filter((v) => groupOf(v.data) === gruppo) : []);

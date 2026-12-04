@@ -6,7 +6,7 @@
 // ciò che arriva dal sito è testo scritto da altri: indirizzi, numeri e forme si
 // controllano qui, prima che finiscano nell'interfaccia o nell'archivio.
 
-import { counts, isOfficialId, marksKey, preferred, readKey, usable } from "./negozi.js";
+import { counts, isOfficialId, marksKey, plain, preferred, readKey, usable } from "./negozi.js";
 import { occasione } from "./occasioni.js";
 import { linguaOfferta, statoOfferta } from "./regioni.js";
 import { cleanTypes, matchesTypes, offerType } from "./tipi.js";
@@ -384,8 +384,15 @@ export function giocoDaDocumento(dati) {
 /** I tipi che una voce segue; una voce scritta prima che esistessero segue le chiavi. */
 export const tipiDellaVoce = (dati) => cleanTypes(dati?.tipi);
 
+/**
+ * A list entry that now tracks other types, before its page is read again: its prices were
+ * computed for the old ones, so it forgets the marks it was computed with (`negozi`) and
+ * daRileggere says it must be read again («Prezzi da riaggiornare»).
+ */
+export const conTipi = (dati, tipi) => ({ ...dati, tipi, negozi: null });
+
 const VALIDITA_MS = 12 * 60 * 60 * 1000;
-const normaNegozio = (nome) => (typeof nome === "string" ? nome.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase() : "");
+const normaNegozio = (nome) => (typeof nome === "string" ? plain(nome) : "");
 
 /**
  * Che cosa cambia per una voce tra i segni con cui è stata calcolata e quelli di adesso:

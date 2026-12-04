@@ -8,21 +8,21 @@
 import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
-  altriPrezzi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
+  altriPrezzi, conTipi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
   cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
   riallineata, mergeResults, readMoreResults, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
-import { euro } from "./formato.js";
+import { euro, joinWords } from "./formato.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
-import { blockTitle, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
+import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
 import { etichettaStato, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
-import { defaultTypes, FILTERS, typesLabel, typesWithOffers } from "./tipi.js";
+import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
 
 // ---- Piccoli attrezzi -------------------------------------------------------
 
@@ -168,6 +168,19 @@ let elenchi = FILTRI_INIZIALI;
 let scelti = {};
 // The order of the list (ordine.js): saved in `impostazioni/main`, the same on every device.
 let ordineLista = "aggiunta";
+/**
+ * staleLabel for the current `contesto`, once per document: a redraw asks it several times
+ * for each entry. `contesto` is always replaced, never changed, so a new one empties the memory.
+ */
+let staleMemo = { contesto: null, perDoc: new WeakMap() };
+function vecchia(dati) {
+  if (!dati || typeof dati !== "object") return staleLabel(dati, contesto);
+  if (staleMemo.contesto !== contesto) staleMemo = { contesto, perDoc: new WeakMap() };
+  if (!staleMemo.perDoc.has(dati)) staleMemo.perDoc.set(dati, staleLabel(dati, contesto));
+  return staleMemo.perDoc.get(dati);
+}
+/** An entry that shows «Conviene» now: the row, the filter and the order agree. */
+const convieneOra = (dati) => !vecchia(dati) && Boolean(testoOccasione(dati));
 // La lista: un documento per gioco ed edizione nella raccolta `desideri` (vedi `documentoDesiderio`).
 let lista = [];
 // The key shops seen so far on the pages read (collection `negozi`, one document per shop:
@@ -194,7 +207,7 @@ const readShops = (docs) => docs.filter((d) => isShopId(d.id) && isLabel(d.data?
  * only when it has changed. If it refuses it, the list of before stays: nothing else stops.
  */
 async function sendShops() {
-  const options = shopOptions(contesto.paese, shops);
+  const options = shopOptions(contesto.paese, shops, contesto.segni);
   contesto = {
     ...contesto,
     nomi: new Map(shops.map((s) => [s.id, s.nome])),
@@ -211,8 +224,14 @@ async function sendShops() {
 async function keepShops(prodotto) {
   const added = newShops(prodotto, new Set(shops.map((s) => s.id)));
   if (!added.length) return;
-  for (const shop of added) await negozi.put(shop.id, { nome: shop.nome });
-  shops = [...shops, ...added];
+  try {
+    for (const shop of added) await negozi.put(shop.id, { nome: shop.nome });
+  } catch {
+    // Best effort: the prices do not need the archive; the next page tries again.
+    return;
+  }
+  // Another page may have added the same shop meanwhile: one per id, or the app refuses the list.
+  shops = [...new Map([...shops, ...added].map((s) => [s.id, s])).values()];
   await sendShops();
 }
 
@@ -240,7 +259,6 @@ try {
   throw errore;
 }
 
-const inLista = (id) => lista.some((voce) => voce.id === id);
 const aggiornatore = creaAggiornatore({
   voci: () => lista,
   scarica: pagina,
@@ -272,7 +290,7 @@ async function allineaLista() {
   }
   try {
     // In the order of the list, fixed now (ordine.js).
-    aggiorna(aggiornatore.aggiornaTutte(daAggiornare(roundOrder(lista, ordineLista), adesso, contesto)));
+    aggiorna(aggiornatore.aggiornaTutte(daAggiornare(roundOrder(lista, ordineLista, convieneOra), adesso, contesto)));
   } catch (errore) {
     avvisa(`I prezzi non si aggiornano da soli: ${errore.message}`, true);
   }
@@ -580,7 +598,7 @@ const offerSource = (migliore) =>
     migliore.coupon && `con il coupon ${migliore.coupon}`,
   ].filter(Boolean).join(", ");
 
-const onlyKeys = (tipi) => tipi.length === 1 && tipi[0] === "chiavi";
+const onlyKeys = (tipi) => onlyType(tipi, "chiavi");
 /** What a list entry or a sheet says when no offer is shown: `stale` is the entry's staleLabel. */
 const noKeyText = (stale, tipi) => {
   const cosa = onlyKeys(tipi) ? "Nessuna chiave" : "Nessuna offerta";
@@ -694,7 +712,6 @@ const bloccoDel = (f) =>
 const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ?? null;
 
 /** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
-const inFila = (nomi) => (nomi.length < 2 ? nomi.join("") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}`);
 
 /**
  * Reads a platform's page for the open sheet `f`: a request of the user (5 seconds). The
@@ -712,13 +729,15 @@ async function leggiPiattaforma(f, gioco, { onWait, utile = () => foglio === f }
     const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile }), { onWait, still: utile });
     if (html === undefined) return null;
     const prodotto = leggiProdotto(html);
-    const doc = parsePage(html);
-    if (!f.riga.length) f.riga = readPlatforms(doc, gioco.pagina);
-    const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(doc);
+    // The page as a document only when its «Platforms» row or its product id is still needed.
+    let doc;
+    const page = () => (doc ??= parsePage(html));
+    if (!f.riga.length) f.riga = readPlatforms(page(), gioco.pagina);
+    const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(page());
     const letta = { gioco: { ...gioco, id, immagine: gioco.immagine ?? prodotto.immagine }, prodotto, letto: new Date() };
     // The shops not seen before go to the archive, so the prices know their names; if the
     // game is in the list, the prices just read update it too.
-    await keepShops(prodotto).catch(() => {});
+    await keepShops(prodotto);
     aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
     return letta;
@@ -773,10 +792,9 @@ function scalaDel(f) {
 }
 
 /** The «Conviene» label of a price, next to it (Cala, 04/12/2026), or nothing. */
-const worthLabel = (dati) => {
-  const testo = testoOccasione(dati);
-  return testo ? el("em", { className: "etichetta occasione", textContent: testo.etichetta }) : "";
-};
+const worthLabel = (dati) => worthIt(dati)[0] ?? "";
+/** The «Conviene» line of a sheet, from worthIt's nodes, or nothing. */
+const worthLine = (nodi) => (nodi.length ? el("p", { className: "conviene" }, ...nodi) : "");
 
 /**
  * «Piattaforme»: the price ladder of the open game, lowest first and the first one bigger;
@@ -802,7 +820,7 @@ function nodiScala(f) {
         r.vecchia ? el("em", { className: "etichetta attivazione da-verificare", textContent: "Prezzo salvato" }) : ""));
     return el("li", {}, gradino);
   });
-  if (carico.size) gradini.push(el("li", { className: "carico" }, el("span", { className: "simbolo" }), el("span", { textContent: `Carico ${inFila([...carico.values()])}…` })));
+  if (carico.size) gradini.push(el("li", { className: "carico" }, el("span", { className: "simbolo" }), el("span", { textContent: `Carico ${joinWords([...carico.values()])}…` })));
   const altri = altre.map((p) => bottone("gettone", p.breve, () => apriPiattaforma(f, { id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null }), {
     fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}`,
   }));
@@ -929,7 +947,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     prezzo.append(
       ...priceLines(migliore, ...useLabels(migliore, statoOfferta(migliore, contesto.paese), linguaOfferta(migliore))),
       confronto(migliore, ufficiale, nonScelto),
-      chiConviene.length ? el("p", { className: "conviene" }, ...chiConviene) : "");
+      worthLine(chiConviene));
   } else {
     // Senza i negozi evitati o ignorati ci sarebbe un'offerta utilizzabile? Allora il motivo sono quelli.
     // «Potresti usare», non «si attivano»: tra quelle può essercene una dalla regione non chiara.
@@ -993,13 +1011,13 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     if (prima && prima.id !== documento.id) await desideri.delete(prima.id);
     let altre = 0;
     for (const altra of blocco) {
-      if (altra.data.prodotto === gioco.id || tipiDellaVoce(altra.data).join() === scelta.tipi.join()) continue;
+      if (altra.data.prodotto === gioco.id || sameTypes(tipiDellaVoce(altra.data), scelta.tipi)) continue;
       const letta = f.lette.get(pageKey(altra.data.pagina));
       const suo = giocoDaDocumento(altra.data);
       if (letta) {
         await desideri.put(altra.id, documentoDesiderio(suo, letta.prodotto, sceltaDi(suo, altra.data.edizione.id, scelta.tipi), letta.letto, contesto, altra.data).dati);
       } else {
-        await desideri.put(altra.id, { ...altra.data, tipi: scelta.tipi });
+        await desideri.put(altra.id, conTipi(altra.data, scelta.tipi));
         aggiornatore.aggiornaPagina(altra.data.pagina);
       }
       altre++;
@@ -1034,7 +1052,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     const blocco = bloccoDel(f);
     const altrePiattaforme = blocco.some((v) => v.data?.prodotto !== gioco.id);
     if (salvata) {
-      const stessiTipi = tipiDellaVoce(salvata.data).join() === scelta.tipi.join();
+      const stessiTipi = sameTypes(tipiDellaVoce(salvata.data), scelta.tipi);
       perLaLista.replaceChildren(
         stessiTipi ? "" : bottone("contorno", `Segui ${cosa}`, () => occupata(aggiungi), { fuoco: "segui" }),
         bottone("contorno", altrePiattaforme ? `Togli ${breve} dalla lista` : "Togli dalla lista", () => occupata(() => togli(salvata.id)), { fuoco: "lista" }));
@@ -1110,7 +1128,7 @@ function showSaved(f, gioco, dati) {
   const worth = sheet.stale ? [] : worthIt(dati);
   if (sheet.best) {
     price.append(...priceLines(sheet.best, ...labels), sheet.stale ? "" : confronto(sheet.best, sheet.official),
-      worth.length ? el("p", { className: "conviene" }, ...worth) : "");
+      worthLine(worth));
   } else {
     price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale, tipiDellaVoce(dati))}.` }), labels.length ? el("p", { className: "stato-chiave" }, ...labels) : "");
   }
@@ -1198,7 +1216,6 @@ function aggiorna(lavoro) {
   ridisegna();
 }
 
-const addedFirst = (voci) => [...voci].sort((a, b) => String(a.data?.aggiunto ?? "").localeCompare(String(b.data?.aggiunto ?? "")))[0];
 
 /**
  * The prices of a block in the list row: the lowest first and bigger, one per platform,
@@ -1209,11 +1226,11 @@ function prezziDelBlocco(voci) {
   const prezzo = el("div", { className: "prezzo-riga" });
   // Short next to the price: who makes it worth it is said under the title, in the labels.
   const conviene = (voce) =>
-    !staleLabel(voce.data, contesto) && testoOccasione(voce.data) ? el("em", { className: "etichetta occasione", textContent: "Conviene" }) : "";
+    convieneOra(voce.data) ? el("em", { className: "etichetta occasione", textContent: "Conviene" }) : "";
   if (voci.length === 1) {
     const { data } = voci[0];
     if (!data.migliore) {
-      prezzo.append(el("span", { textContent: noKeyText(staleLabel(data, contesto), tipiDellaVoce(data)) }));
+      prezzo.append(el("span", { textContent: noKeyText(vecchia(data), tipiDellaVoce(data)) }));
       return prezzo;
     }
     prezzo.append(el("div", { className: "cifra-riga" }, el("b", { textContent: euro(data.migliore.centesimi) }), conviene(voci[0])), el("span", { textContent: data.migliore.negozio }));
@@ -1237,7 +1254,7 @@ function prezziDelBlocco(voci) {
 }
 
 /** A row of the list: a game with its platforms (a block, ordine.js). */
-function rigaBlocco(blocco) {
+function rigaBlocco(blocco, sola = false) {
   const { voci } = blocco;
   const primo = lowest(blocco);
   const { data } = addedFirst(voci);
@@ -1247,10 +1264,10 @@ function rigaBlocco(blocco) {
   const dettaglio = (piu ? edizioni : [data.edizione.nome, data.piattaforma.nome]).concat(onlyKeys(tipi) ? [] : [typesLabel(tipi)]);
   const fuoco = `apri:blocco:${blocco.gruppo}|`;
   // Title and cover are the whole game's, also when a filter shows only some of its platforms.
-  const tutte = inGroup(lista, blocco.gruppo);
+  const tutte = sola ? [] : inGroup(lista, blocco.gruppo);
   const intero = tutte.length ? { voci: tutte } : blocco;
-  const titolo = blockTitle(intero);
   const copertina = addedFirst(intero.voci).data;
+  const titolo = copertina.titolo ?? "";
   const gioco = rigaGioco(
     { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio: dettaglio.join(", ") },
     () => apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco),
@@ -1261,11 +1278,11 @@ function rigaBlocco(blocco) {
   // stata riaggiornata per questo paese e questi segni sui negozi non dice nulla
   // sull'attivazione, e avverte che è da riaggiornare.
   const etichette = el("div", { className: "etichette" });
-  const stale = voci.map((v) => staleLabel(v.data, contesto)).find(Boolean);
+  const stale = voci.map((v) => vecchia(v.data)).find(Boolean);
   if (stale) etichette.append(el("span", { textContent: stale }));
-  if (!staleLabel(primo.data, contesto) && primo.data.migliore) etichette.append(...useLabels(primo.data.migliore, primo.data.migliore.attivabile, primo.data.migliore.lingua));
+  if (!vecchia(primo.data) && primo.data.migliore) etichette.append(...useLabels(primo.data.migliore, primo.data.migliore.attivabile, primo.data.migliore.lingua));
   for (const voce of voci) {
-    const testo = staleLabel(voce.data, contesto) ? null : testoOccasione(voce.data);
+    const testo = vecchia(voce.data) ? null : testoOccasione(voce.data);
     if (testo) etichette.append(el("span", { textContent: piu ? `${shortName(voce.data.piattaforma)}: ${testo.testo}` : testo.testo }));
   }
 
@@ -1394,28 +1411,36 @@ const testaLista = el("header", { className: "intestazione" });
 const corpoLista = el("div");
 
 function disegnaLista() {
-  const tutti = shownBlocks(lista, ordineLista);
+  const tutti = blocks(lista);
   strumenti.aggiorna(tutti.length);
   if (!lista.length) {
     testaLista.replaceChildren();
     corpoLista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
     return;
   }
-  const occasioni = soloOccasioni ? lista.filter((voce) => voce.data?.occasione && !daRileggere(voce.data, contesto)) : lista;
-  const mostrati = shownBlocks(occasioni, ordineLista, filtriLista);
-  const righe = mostrati.map((blocco) => {
+  const occasioni = soloOccasioni ? lista.filter((voce) => convieneOra(voce.data)) : lista;
+  const mostrati = shownBlocks(occasioni, ordineLista, filtriLista, convieneOra);
+  const righe = mostrati.flatMap((blocco) => {
     try {
-      return rigaBlocco(blocco);
+      return [rigaBlocco(blocco)];
     } catch {
-      // Un documento di forma inattesa (scritto da una versione diversa) non deve nascondere gli altri.
-      return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-        bottone("quieto", "Togli", () => togliTutte(blocco.voci), { fuoco: `togli:${blocco.gruppo}|` }));
+      // Un documento di forma inattesa (scritto da una versione diversa) non deve nascondere gli
+      // altri: the game's platforms are drawn one by one, and «Togli» removes only what is unreadable.
+      return blocco.voci.map((voce) => {
+        const sola = { gruppo: `${blocco.gruppo}:${voce.id}`, voci: [voce] };
+        try {
+          return rigaBlocco(sola, true);
+        } catch {
+          return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
+            bottone("quieto", "Togli", () => togliTutte([voce]).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), { fuoco: `togli:${sola.gruppo}|` }));
+        }
+      });
     }
   });
   // A game costs its lowest price: one platform is enough to play it.
   const totale = tutti.reduce((somma, b) => somma + (lowest(b).data?.migliore?.centesimi ?? 0), 0);
   const giro = aggiornatore.giro();
-  const tutto = bottone("quieto", "Aggiorna tutto", () => aggiorna(aggiornatore.aggiornaTutte(roundOrder(lista, ordineLista))), { fuoco: "tutto" });
+  const tutto = bottone("quieto", "Aggiorna tutto", () => aggiorna(aggiornatore.aggiornaTutte(roundOrder(lista, ordineLista, convieneOra))), { fuoco: "tutto" });
   tutto.disabled = aggiornatore.occupato();
   testaLista.replaceChildren(
     el("div", {},
