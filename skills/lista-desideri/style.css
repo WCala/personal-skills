@@ -103,8 +103,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .testata h1 { font: 700 1.75rem/1.1 var(--titoli); margin: 0 0 0.3rem; text-wrap: balance; }
 .testata p { margin: 0; color: var(--grigio); }
 
-.edizione { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); max-width: 22rem; }
-.edizione select { font-size: 0.9375rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--linea); border-radius: 10px; background: #fff; }
+.edizione, .nel-totale-scelta { display: grid; gap: 0.15rem; font-size: 0.8125rem; color: var(--grigio); max-width: 22rem; }
+.edizione select, .nel-totale-scelta select { font-size: 0.9375rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--linea); border-radius: 10px; background: #fff; }
 
 /* The offer types: pill buttons that stay pressed, more than one at a time. Pressed: the
    accent's tint, its border and a tick (not colour alone). */
@@ -184,15 +184,48 @@ body[data-vista="scheda"] #cerca { display: none; }
 .intestazione h1 { font: 700 1.75rem/1.1 var(--titoli); margin: 0 0 0.25rem; }
 .intestazione p { margin: 0; color: var(--grigio); }
 .intestazione .nota { margin-top: 0.25rem; }
-.voce { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: center; padding-bottom: 0.4rem; }
-.prezzo-riga { text-align: right; min-width: 7.5rem; }
-.prezzo-riga b { display: block; font: 700 1.375rem/1.2 var(--titoli); font-variant-numeric: tabular-nums; }
-.prezzo-riga span { display: block; color: var(--grigio); font-size: 0.875rem; }
+/* A row: the game on the left (cover, title on one line, details), the prices in a column on
+   the right, the first one on the title's line. */
+.voce { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: start; padding-bottom: 0.4rem; }
+.voce .gioco { grid-template-columns: 3.25rem minmax(0, 1fr); align-items: start; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.voce .gioco > div { min-width: 0; }
+.prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; }
+/* The small lines under a price wrap, so the column is as wide as its prices only. */
+.prezzo-riga .nel-totale, .piattaforma-prezzo .segni { max-width: 9rem; margin-left: auto; }
+.prezzo-riga b { font: 700 1.375rem/1.2 var(--titoli); font-variant-numeric: tabular-nums; }
+.prezzo-riga .negozio, .prezzo-riga .nota-prezzo, .prezzo-riga .da-rileggere { display: block; color: var(--grigio); font-size: 0.875rem; }
+.prezzo-riga .nota-prezzo { padding-top: 0.15rem; }
 .prezzo-riga .barra { height: 0.375rem; margin: 0.35rem 0 0.2rem; }
+.piattaforma-prezzo + .piattaforma-prezzo { margin-top: 0.4rem; }
+.piattaforma-prezzo .segni { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2rem 0.3rem; margin-top: 0.2rem; }
+.piattaforma-prezzo .segni .etichetta { margin-left: 0; }
+.nel-totale { display: block; font-size: 0.75rem; line-height: 1.3; color: var(--grigio); }
+.nel-totale.scelta { font-weight: 600; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro)); }
+.gradino .etichetta.nel-totale { display: inline; font-size: 0.75rem; }
+.nel-totale-scelta { margin-top: 0.6rem; }
+.nel-totale-nota { margin-top: 0.3rem; font-size: 0.8125rem; max-width: 22rem; }
+
+/* The title of a row: one line. When it does not fit with «Conviene» it runs right to left
+   under the label, in a loop with a short stop (misuraTitoli); still while the mouse is over
+   the row or a finger holds it. With reduced motion it does not run and ends with «…». */
+.titolo-riga { overflow: hidden; white-space: nowrap; }
+.titolo-riga .nastro { display: inline-block; color: inherit; font-size: inherit; }
+.titolo-riga.scorre .nastro { animation: scorre var(--durata, 8s) linear infinite; }
+.titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
+.voce .gioco.premuto .nastro { animation-play-state: paused; }
+/* Only where a pointer hovers: after a touch, Android keeps :hover on what was touched. */
+@media (hover: hover) { .voce .gioco:hover .nastro { animation-play-state: paused; } }
+@keyframes scorre { 0%, 15% { transform: none; } to { transform: translateX(calc(-1 * var(--distanza, 0px))); } }
+@media (prefers-reduced-motion: reduce) {
+  .titolo-riga { text-overflow: ellipsis; padding-right: var(--coperto, 0px); }
+  .titolo-riga .nastro { display: inline; }
+  .titolo-riga.scorre .nastro { animation: none; }
+  .titolo-riga.scorre .nastro::after { content: none; }
+}
 .piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .piede span { margin-right: auto; }
 .piede .errore { color: #a4282c; }
-/* Sotto il nome del gioco: l'attivazione e, se c'è, «Conviene l'ufficiale». */
+/* Sotto il nome del gioco: chi fa convenire un prezzo, per esteso. */
 .etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding: 0 0 0.35rem 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .etichette .etichetta { margin-left: 0; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
@@ -228,7 +261,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .gradino .nome { font-weight: 600; }
 .gradino b { font: 600 1.0625rem var(--titoli); font-variant-numeric: tabular-nums; }
 .gradino.primo b { font-size: 1.5rem; font-weight: 700; }
-.gradino .etichetta { margin-left: 0; }
+.gradino .etichetta { margin-left: 0; white-space: nowrap; }
 .gradino:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
 .gradino[aria-pressed="true"] { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); }
 @media (forced-colors: active) {
@@ -247,13 +280,19 @@ body[data-vista="scheda"] #cerca { display: none; }
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
    first and bigger, «Conviene» next to the price it is about. */
-.cifra-riga { display: flex; justify-content: flex-end; align-items: baseline; gap: 0.4rem; white-space: nowrap; }
-.cifra-riga .etichetta { margin-left: 0; }
-.prezzo-riga .cifra-riga b { display: inline; }
-.scala-riga .cifra-riga { gap: 0.15rem 0.45rem; }
-.scala-riga .cifra-riga span { display: inline; font-size: 0.8125rem; }
-.scala-riga .cifra-riga b { font-size: 1rem; }
-.scala-riga .cifra-riga.primo b { font-size: 1.375rem; }
+.cifra-riga { display: flex; justify-content: flex-end; white-space: nowrap; }
+/* «Conviene» left of its price; on the first price it lies over the end of the title's line,
+   opaque, and the title runs under it. */
+.valore { position: relative; display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
+.valore .etichetta { margin-left: 0; align-self: center; }
+.etichetta.occasione.sopra { position: absolute; right: calc(100% + 0.45rem); top: 50%; transform: translateY(-50%); z-index: 1; pointer-events: none; }
+.scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; }
+.scala-riga .valore b { font-size: 1rem; }
+.scala-riga .valore .senza { color: var(--grigio); font-size: 0.8125rem; }
+.scala-riga .primo .valore b { font-size: 1.375rem; }
+@media (forced-colors: active) {
+  .etichetta.occasione { border: 1px solid CanvasText; }
+}
 
 /* Search, order and filters of the list: the first two in view, the rest under «Filtri». */
 .strumenti { margin: 0.75rem 0 0.25rem; }

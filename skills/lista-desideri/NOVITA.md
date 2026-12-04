@@ -18,6 +18,12 @@
   preferiti.
 - Nella lista cerchi, ordini (l'ordine resta) e filtri per tipo, negozio, piattaforma ed
   edizione. «Aggiorna tutto» dice a che punto è.
+- Nel totale della lista ogni gioco conta una volta, con la piattaforma più economica;
+  dalla scheda puoi scegliere quale piattaforma contare, in «Nel totale della lista». Se
+  quella scelta resta senza prezzo, intanto conta la più economica.
+- Nella lista «Conviene» sta a sinistra del suo prezzo, ogni piattaforma ha le sue
+  etichette, e il nome del gioco sta su una riga: se non ci sta scorre, e si ferma finché ci
+  tieni sopra il dito o il mouse.
 
 ## 1.1.7
 

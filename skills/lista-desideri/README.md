@@ -106,10 +106,12 @@ parola per parola:
   paesi: resta sempre da verificare;
 - «GLOBAL» vale per tutti solo dove la chiave si attiva su un negozio per PC (Steam, GOG,
   Epic, EA, Battle.net, Ubisoft, Windows); su console resta da verificare;
-- se l'etichetta nomina più regioni, la chiave «si attiva» solo se valgono tutte; se
-  contiene una negazione («EXCEPT», «NOT»…) o una parola che la skill non conosce dice
-  «Regione non chiara»: non dà mai per buona una regione sconosciuta. Ciò che sta tra
-  parentesi spiega la regione che lo precede, e non conta;
+- se l'etichetta nomina più regioni, la chiave «si attiva» solo se valgono tutte, e «non si
+  attiva» se la skill le conosce tutte e nessuna comprende il tuo paese («USA/UK» per
+  l'Italia); se alcune valgono e altre no resta da verificare;
+- se l'etichetta contiene una negazione («EXCEPT», «NOT»…) o una parola che la skill non
+  conosce dice «Regione non chiara»: non dà mai per buona una regione sconosciuta. Ciò che
+  sta tra parentesi spiega la regione che lo precede, e non conta;
 - se l'etichetta non nomina una regione («STEAM ENG ONLY»), la cerca nella frase con cui il
   sito la spiega; se non c'è neanche lì, «Regione non chiara»;
 - la lingua («ENGLISH ONLY», «ENG/POL/RUS») non toglie la chiave dal prezzo migliore: è
@@ -223,11 +225,23 @@ piattaforme sono più documenti con lo stesso `gruppo`.
 | `occasione` | oggetto o `null` | Presente quando conviene il negozio ufficiale o un preferito: `dal`, `chi`, `negozio`, `centesimi`. `dal` è la data ISO da quando; `chi` è `"ufficiale"` o `"preferito"`. Resta uguale finché negozio e prezzo non cambiano. |
 | `aggiornato` | data ISO | Quando sono stati letti i prezzi. |
 | `aggiunto` | data ISO | Quando il gioco è entrato in lista. |
+| `conta` | `true` o assente | Presente solo sulla piattaforma che l'utente ha scelto per il costo della lista. Nessuna piattaforma è scelta da sola. |
 
 Gli importi sono **centesimi interi e positivi** (`3088` = 30,88 €), così si sommano senza
 errori: le offerte con un prezzo che non si legge vengono scartate prima di arrivare qui.
-Il costo della lista conta un prezzo per gioco: per ogni `gruppo`, il `migliore.centesimi`
-più basso tra le sue voci (per giocare basta una piattaforma).
+Il costo della lista conta un prezzo per gioco, cioè per ogni `gruppo` (per giocare basta una
+piattaforma). Chi lo calcola lo legge così, come fa la skill:
+
+1. un gioco con una sola voce conta con quella;
+2. se una voce del gruppo ha `conta: true` e un `migliore`, conta quella; se ce ne sono più di
+   una (scritte da due dispositivi), la più economica tra loro;
+3. altrimenti (nessuna scelta, o la scelta in questo momento ha `migliore` uguale a `null`)
+   conta la voce con il `migliore.centesimi` più basso tra quelle che ne hanno uno. La scelta
+   resta salvata e torna a contare appena la sua voce ha di nuovo un prezzo;
+4. solo se nessuna voce del gruppo ha un `migliore`, il gioco non aggiunge nulla.
+
+Solo `true` vale come scelta. Quando l'utente toglie dalla lista la piattaforma scelta, il
+gioco torna alla regola 3.
 
 `migliore` è il più economico **tra i tipi che la voce segue**: se segue i dischi o gli
 account può essere un disco o un account (`migliore.tipo` lo dice). Una voce senza `tipi`
@@ -252,6 +266,7 @@ prima (`dal`, `ufficialeCentesimi`).
 - `piattaforme.js`: le piattaforme di un gioco (la riga «Platforms» del sito, l'id del
   prodotto di una pagina) e il `gruppo` delle voci.
 - `ordine.js`: la lista com'è mostrata: un blocco per gioco, ricerca, filtri e ordine.
+- `costo.js`: il costo della lista, una piattaforma per gioco, e la scelta «Nel totale».
 - `back.js`: dove porta «Indietro» dentro la skill.
 - `app.js`: l'interfaccia.
 

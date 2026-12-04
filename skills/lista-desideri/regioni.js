@@ -127,7 +127,8 @@ export function paeseDelNegozio(nome) {
  * - A disc is never "no": its label says which edition it is, not where it works.
  * - Otherwise the label, read by parts; the text in brackets explains the region before it
  *   and does not count. With no region in the label, the site's sentence is read, for the
- *   same region words. More than one region: "si" only if all of them hold.
+ *   same region words. More than one region: "si" if all of them hold, "no" if all of them are
+ *   known and none holds («USA/UK» for Italy), otherwise not clear (Cala, 04/12/2026).
  */
 export function statoOfferta(offerta, paese) {
   const delNegozio = offerta.ufficiale ? paeseDelNegozio(offerta.negozio) : null;
@@ -139,7 +140,8 @@ export function statoOfferta(offerta, paese) {
   if (!found?.length) return "da-verificare";
   const states = found.map((area) => inArea(area, paese, PC.has(offerta.attivazione)));
   if (states.length === 1) return states[0];
-  return states.every((s) => s === "si") ? "si" : "da-verificare";
+  if (states.every((s) => s === "si")) return "si";
+  return states.every((s) => s === "no") ? "no" : "da-verificare";
 }
 
 // ---- Il paese nelle frasi ------------------------------------------------------

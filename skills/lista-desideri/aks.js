@@ -369,6 +369,8 @@ export function documentoDesiderio(gioco, prodotto, scelta, adesso, contesto, pr
       occasione: occasione(precedente?.occasione, migliore, ufficiale, preferiti, contesto.soglia, adesso),
       aggiornato: quando,
       aggiunto: precedente?.aggiunto ?? quando,
+      // The platform Cala chose for the cost of the list (costo.js): kept, never created here.
+      ...(precedente?.conta === true ? { conta: true } : {}),
     },
   };
 }
