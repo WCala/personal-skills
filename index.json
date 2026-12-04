@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-04T01:56:14.826Z",
+  "generatedAt": "2026-12-04T02:20:58.570Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -138,13 +138,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "d2ade453d2ea8d0b46bef8cabeaf633fd6e4cf8e341ff9aa7331048855d43a5f",
-          "size": 21013
+          "sha256": "787c58179a8e5a7f7096b801181f85b6bfe1694b4f57ff9aaedbf955ab8384f4",
+          "size": 21035
         },
         {
           "path": "app.js",
-          "sha256": "584dff9f94d5e642b88dbbccd8ab47ae396cca62d2dff2cb10e0f6bf76385a00",
-          "size": 56653
+          "sha256": "fd1a9321cadb471a9abd69317ccfa4bbcbf7346c95057904e77f44918d12730e",
+          "size": 56933
         },
         {
           "path": "avvisi.js",
@@ -203,8 +203,8 @@
         },
         {
           "path": "negozi.js",
-          "sha256": "2afca7cc52b59acbd2e36c5e451a0c7c7b1f91cc3ce9405994217174eeeba4e1",
-          "size": 8899
+          "sha256": "0aee3f291c5d11cfa561ad06b25b82a56ac34a71578569621e3c156c90fcb88f",
+          "size": 9581
         },
         {
           "path": "occasioni.js",

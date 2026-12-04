@@ -13,6 +13,10 @@ import { inUnion, statoOfferta } from "./regioni.js";
 export const GROUPS = ["playstation", "xbox", "nintendo", "pc", "chiavi"];
 /** The most elements the app takes in one setting. */
 export const MAX_OPTIONS = 500;
+/** The most shops the archive keeps: the names come from pages of a site, and must not grow without end. */
+export const MAX_SHOPS = 1000;
+/** True for the id of a shop as the archive keeps it: the site's number, as text. */
+export const isShopId = (id) => typeof id === "string" && /^[0-9]{1,16}$/.test(id);
 
 const FAMILIES = {
   pc: "pc", "playstation-4": "playstation", "playstation-5": "playstation", "xbox-one": "xbox", "xbox-series-x": "xbox",
@@ -112,13 +116,15 @@ export function isLabel(text) {
 
 /**
  * The shops of a page not yet in the archive (`known`: their ids): `{ id, nome }`, the id of
- * the site as text. Never the platform's own stores, and never a name the app would refuse.
+ * the site as text. Never the platform's own stores, never a name the app would refuse, and
+ * no more than `MAX_SHOPS` in all.
  */
 export function newShops(prodotto, known) {
   const found = new Map();
   for (const o of prodotto.offerte) {
     const id = String(o.idNegozio);
-    if (!o.ufficiale && !known.has(id) && !found.has(id) && isLabel(o.negozio)) found.set(id, { id, nome: o.negozio });
+    if (known.size + found.size >= MAX_SHOPS) break;
+    if (!o.ufficiale && isShopId(id) && !known.has(id) && !found.has(id) && isLabel(o.negozio)) found.set(id, { id, nome: o.negozio });
   }
   return [...found.values()];
 }
@@ -145,6 +151,9 @@ export function shopOptions(paese, shops) {
 
 // ---- What a list entry remembers ---------------------------------------------------
 
+/** The id of an element of the setting, as the app wants it. */
+const MARK_ID = /^[a-z0-9-]{1,64}$/;
+
 /**
  * The marks an entry was computed with, as a text: those of the key shops and, for a PC
  * page, of the PC stores. For who reads the document it is an opaque text.
@@ -153,7 +162,8 @@ export function marksKey(segni, piattaforma) {
   const pc = family(piattaforma) === "pc";
   const official = new Set(OFFICIALS.map((o) => o.id));
   return Object.keys(segni && typeof segni === "object" ? segni : {})
-    .filter((id) => mark({ segni }, id) && (pc || !official.has(id)))
+    // Only ids `readKey` reads back: a text it cannot read would make every entry stale for good.
+    .filter((id) => MARK_ID.test(id) && mark({ segni }, id) && (pc || !official.has(id)))
     .sort()
     .map((id) => `${id}:${segni[id]}`)
     .join(",");
@@ -164,9 +174,9 @@ export function readKey(text) {
   if (typeof text !== "string") return null;
   const marks = new Map();
   for (const part of text ? text.split(",") : []) {
-    const found = /^([a-z0-9-]{1,64}):(yes|no)$/.exec(part);
-    if (!found) return null;
-    marks.set(found[1], found[2]);
+    const [id, value, ...more] = part.split(":");
+    if (more.length || !MARK_ID.test(id) || (value !== "yes" && value !== "no")) return null;
+    marks.set(id, value);
   }
   return marks;
 }

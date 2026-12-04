@@ -15,7 +15,7 @@ import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
 import { euro } from "./formato.js";
-import { avoided, counts, ignored, isLabel, newShops, officialId, preferred, shopOptions } from "./negozi.js";
+import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { etichettaStato, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
@@ -181,7 +181,7 @@ function usaImpostazioni(valori) {
 }
 
 /** The shops of the archive as they are used: a numeric id and a name the app would show. */
-const readShops = (docs) => docs.filter((d) => /^[0-9]{1,15}$/.test(d.id) && isLabel(d.data?.nome)).map((d) => ({ id: d.id, nome: d.data.nome }));
+const readShops = (docs) => docs.filter((d) => isShopId(d.id) && isLabel(d.data?.nome)).slice(0, MAX_SHOPS).map((d) => ({ id: d.id, nome: d.data.nome }));
 
 /**
  * Gives the app the elements of «Negozi» (the official stores and the shops of the archive)
@@ -660,12 +660,11 @@ let schedaAperta = null;
 function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titolo", tipi = null) {
   const idVoce = `${gioco.id}-${edizione}`;
   const voce = () => lista.find((v) => v.id === idVoce);
-  // The types pressed: those of before that this edition sells, else those the entry in the
-  // list follows, else the keys (or the first type on sale).
+  // The types pressed: those given, else those the entry in the list follows, else the keys
+  // (or the first type on sale).
   const dellEdizione = altriPrezzi(prodotto, edizione);
   const inVendita = typesWithOffers(dellEdizione);
-  const tenuti = (tipi ?? []).filter((id) => inVendita.includes(id));
-  const premuti = tenuti.length ? tenuti : voce() ? tipiDellaVoce(voce().data) : defaultTypes(dellEdizione);
+  const premuti = tipi?.length ? tipi : voce() ? tipiDellaVoce(voce().data) : defaultTypes(dellEdizione);
   const scelta = sceltaDi(gioco, edizione, premuti);
   const ridisegnata = (dove, altri = premuti, altraEdizione = edizione) => mostraScheda(gioco, prodotto, altraEdizione, letto, indietro, dove, altri);
 
@@ -680,7 +679,14 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
 
   const selezione = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   selezione.dataset.fuoco = "edizione";
-  selezione.addEventListener("change", () => ridisegnata("edizione", premuti, selezione.value));
+  // Another edition: the types its entry follows, if it is in the list; else those pressed
+  // here that it sells.
+  selezione.addEventListener("change", () => {
+    const altra = selezione.value;
+    const vende = typesWithOffers(altriPrezzi(prodotto, altra));
+    const inListaAnche = lista.some((v) => v.id === `${gioco.id}-${altra}`);
+    ridisegnata("edizione", inListaAnche ? null : premuti.filter((id) => vende.includes(id)), altra);
+  });
   const edizioni = el("label", { className: "edizione", textContent: "Edizione " }, selezione);
 
   // The offer types: one button for each type on sale in this edition (and for those

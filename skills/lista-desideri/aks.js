@@ -414,7 +414,8 @@ function usciti(dati, { segni, nomi }) {
  */
 export function miglioreEvitato(dati, { segni, nomi }) {
   const nome = normaNegozio(dati?.migliore?.negozio);
-  return Boolean(nome) && [...(nomi ?? [])].some(([id, altro]) => readKey(marksKey(segni, ""))?.get(id) === "no" && normaNegozio(altro) === nome);
+  const marks = readKey(marksKey(segni, ""));
+  return Boolean(nome) && [...(nomi ?? [])].some(([id, altro]) => marks.get(id) === "no" && normaNegozio(altro) === nome);
 }
 
 /**
