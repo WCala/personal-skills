@@ -5,21 +5,27 @@
 // richiesta al sito. La lista si rilegge ogni volta che serve, perché tra la richiesta e
 // la risposta passano secondi: una voce tolta nel frattempo non deve ricomparire.
 
-import { documentoDesiderio, giocoDaDocumento, leggiProdotto } from "./aks.js";
+import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDellaVoce } from "./aks.js";
 
 /**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
  * - `scarica(url, { priorita, utile })`: il testo della pagina, o `undefined` se al suo
  *   turno `utile()` ha detto che non serviva più;
  * - `salva(id, dati)`: scrive il documento di una voce;
- * - `contesto()`: chi compra in questo momento, `{ paese, evitati, soglia }` (vedi aks.js).
+ * - `contesto()`: chi compra in questo momento (vedi aks.js);
+ * - `letta(prodotto)`: called for every page read from the site, before its prices are saved
+ *   (the skill keeps there the shops it has not seen yet);
+ * - `cambiato()`: called when a page of a round is done, so the count on screen moves.
  */
-export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () => new Date() }) {
+export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async () => {}, cambiato = () => {}, adesso = () => new Date() }) {
   const lavori = new Map(); // pagina → promessa dell'aggiornamento in corso
   const errori = new Map(); // id della voce → perché l'ultimo aggiornamento non è riuscito
   // Dopo un errore gli aggiornamenti di sfondo si fermano: se il sito non risponde, o ci
   // sta dicendo di rallentare, non si insiste con tutte le altre pagine.
   let fermo = false;
+  // The round of «Aggiorna tutto» or of the automatic update: its pages and those done, for
+  // «Aggiorno 12 di 90». A round asked while another runs adds its pages to it.
+  let giro = null;
 
   const diPagina = (pagina) => voci().filter((v) => v.data.pagina === pagina);
   const ancoraInLista = (id) => voci().some((v) => v.id === id);
@@ -29,7 +35,9 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
     const quando = adesso();
     for (const voce of diPagina(pagina)) {
       try {
-        const { dati } = documentoDesiderio(giocoDaDocumento(voce.data), prodotto, voce.data.edizione.id, quando, contesto(), voce.data);
+        const gioco = giocoDaDocumento(voce.data);
+        const scelta = sceltaDi(gioco, voce.data.edizione.id, tipiDellaVoce(voce.data));
+        const { dati } = documentoDesiderio(gioco, prodotto, scelta, quando, contesto(), voce.data);
         if (!ancoraInLista(voce.id)) continue;
         await salva(voce.id, dati);
         errori.delete(voce.id);
@@ -46,7 +54,12 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
       try {
         const utile = () => diPagina(pagina).length > 0 && (priorita || !fermo);
         const html = await scarica(pagina, { priorita, utile });
-        if (html !== undefined) await registra(pagina, leggiProdotto(html));
+        if (html !== undefined) {
+          const prodotto = leggiProdotto(html);
+          // The shops' archive is a side matter: a failure there never stops the prices.
+          await letta(prodotto).catch(() => {});
+          await registra(pagina, prodotto);
+        }
       } catch (errore) {
         // Una pagina che non c'è più riguarda solo quel gioco: le altre voci si aggiornano lo stesso.
         if (!priorita && !errore.soloQuestaPagina) fermo = true;
@@ -62,11 +75,25 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, adesso = () =
   return {
     registra,
     aggiornaPagina,
-    /** Aggiorna, sullo sfondo, le pagine delle voci date (tutta la lista se non si dice quali). */
+    /**
+     * Aggiorna, sullo sfondo, le pagine delle voci date (tutta la lista se non si dice quali),
+     * in the order given: the queue keeps it, so the order is fixed when the round starts.
+     */
     aggiornaTutte(scelte = voci()) {
       fermo = false;
-      return Promise.all([...new Set(scelte.map((v) => v.data.pagina))].map((pagina) => aggiornaPagina(pagina)));
+      const pagine = [...new Set(scelte.map((v) => v.data.pagina))];
+      if (!pagine.length) return Promise.resolve([]);
+      giro ??= { pagine: new Set(), fatte: new Set() };
+      const questo = giro;
+      for (const pagina of pagine) questo.pagine.add(pagina);
+      return Promise.all(pagine.map((pagina) => aggiornaPagina(pagina).finally(() => {
+        questo.fatte.add(pagina);
+        if (giro === questo && questo.fatte.size >= questo.pagine.size) giro = null;
+        cambiato();
+      })));
     },
+    /** Where the round is: `{ n, di }` for «Aggiorno 12 di 90» (the page in progress), or `null`. */
+    giro: () => (giro ? { n: Math.min(giro.fatte.size + 1, giro.pagine.size), di: giro.pagine.size } : null),
     errore: (id) => errori.get(id),
     inCorso: (pagina) => lavori.has(pagina),
     occupato: () => lavori.size > 0,

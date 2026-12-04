@@ -168,3 +168,11 @@ export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
     },
   };
 }
+
+/**
+ * The cover a game sheet shows: the saved one, else the one of the open search, else the one
+ * the sheet already shows for the same game. A sheet drawn again (another edition, a shop
+ * avoided) must not empty its frame: the saved cover may have gone with «Togli dalla lista»
+ * while the new one waits its turn, and the search one may be past `SEARCH_COVERS_MAX`.
+ */
+export const sheetCover = ({ saved, search, shown }) => saved ?? search ?? shown ?? undefined;

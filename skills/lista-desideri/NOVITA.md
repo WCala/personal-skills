@@ -1,5 +1,32 @@
 # Novità della Lista desideri
 
+## 1.2.0
+
+### Cosa cambia per te
+
+- **La lista riparte da zero.** Aggiornando, la lista, le copertine e le impostazioni della
+  skill si azzerano: l'app te lo chiede prima, e finché non dici di sì resta la versione che
+  hai. Serve Personal 0.1.4 o più recente.
+- Un gioco su più piattaforme è un gioco solo: nella scheda vedi i prezzi di ogni piattaforma,
+  dal più basso, e passi da una all'altra con un tocco; nella lista ha una riga sola.
+- Nella scheda scegli che cosa cerchi: chiavi, gift, account, dischi o credito, anche più di
+  uno insieme. Valgono per tutte le piattaforme del gioco.
+- Le regioni delle chiavi si leggono parola per parola: «Si attiva in Italia», «Non si
+  attiva», oppure «Regione non chiara» quando il sito non lo dice.
+- Nelle impostazioni, «Negozi»: scegli i negozi ufficiali per PC, segna con la spunta i
+  negozi di chiavi che preferisci e con la x quelli da evitare. «Conviene» vale anche per i
+  preferiti.
+- EA app, Battle.net e Ubisoft Store non sono più negozi ufficiali per PC: vendono solo i
+  giochi del loro editore, e stanno tra i negozi di chiavi fin dall'inizio.
+- Nella lista cerchi, ordini (l'ordine resta) e filtri per tipo, negozio, piattaforma ed
+  edizione. «Aggiorna tutto» dice a che punto è.
+- Nel totale della lista ogni gioco conta una volta, con la piattaforma più economica;
+  dalla scheda puoi scegliere quale piattaforma contare, in «Nel totale della lista». Se
+  quella scelta resta senza prezzo, intanto conta la più economica.
+- Nella lista «Conviene» sta a sinistra del suo prezzo, ogni piattaforma ha le sue
+  etichette, e il nome del gioco sta su una riga: se non ci sta scorre, e si ferma finché ci
+  tieni sopra il dito o il mouse.
+
 ## 1.1.7
 
 ### Cosa cambia per te

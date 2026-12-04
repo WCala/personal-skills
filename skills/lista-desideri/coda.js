@@ -82,6 +82,15 @@ export function creaCoda({
 
   return {
     /**
+     * How long a request of the user queued now would wait for its turn, in milliseconds:
+     * what the countdown shows. The request before it may still be on its way: then the
+     * wait is longer than this, by nobody knows how much.
+     */
+    async userWait() {
+      if (ultimaFa) await (pronta ??= leggiUltima());
+      return Math.max(0, ultimaPartenza + intervallo - adesso());
+    },
+    /**
      * Esegue `lavoro` quando è il suo turno. Con `priorita` passa davanti a chi aspetta
      * (tra due richieste con priorità, prima l'ultima arrivata). A request with `priorita` is
      * the user's and waits `intervallo`; one without is automatic and waits longer (above). Se al suo turno `utile()`
@@ -112,4 +121,28 @@ export function explainPace(error, { countdown = true } = {}) {
     ? `Il sito chiede di aspettare: riprova fra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}.`
     : "Il sito chiede di aspettare: si riprova più tardi.";
   return Object.assign(new Error(text), { code: "rate", retryAfterMs: error.retryAfterMs });
+}
+
+/** The visible line of the countdown: «Apro Elden Ring tra 3 s…», and «Apro Elden Ring…» at zero. */
+export function countdownText(title, ms) {
+  const seconds = Math.ceil(ms / 1000);
+  return seconds > 0 ? `Apro ${title} tra ${seconds} s…` : `Apro ${title}…`;
+}
+
+/**
+ * Runs a request of the user. If the app's pace refuses it (`code: "rate"`, the turn is too
+ * far away) it says for how long (`onWait(ms)`: the countdown starts again from there),
+ * waits and tries once more, unless the user has meanwhile chosen something else (`still()`
+ * false: `undefined`). A second refusal, or any other error, goes to who asked.
+ */
+export async function retryOnPace(work, { onWait = () => {}, wait = pausa, still = () => true } = {}) {
+  try {
+    return await work();
+  } catch (error) {
+    const ms = Number(error?.retryAfterMs);
+    if (error?.code !== "rate" || !Number.isFinite(ms) || ms <= 0) throw error;
+    onWait(ms);
+    await wait(ms);
+    return still() ? work() : undefined;
+  }
 }

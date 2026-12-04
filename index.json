@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-02T00:44:01.940Z",
+  "generatedAt": "2026-12-04T18:21:46.825Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,9 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.1.7",
+      "version": "1.2.0",
+      "minAppVersion": "0.1.4",
+      "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
       "kind": "skill",
@@ -77,10 +79,37 @@
       ],
       "settings": [
         {
-          "id": "siti-evitati",
-          "type": "list",
-          "label": "Siti da evitare",
-          "default": []
+          "id": "negozi",
+          "type": "marks",
+          "label": "Negozi",
+          "groups": [
+            {
+              "id": "playstation",
+              "label": "PlayStation",
+              "note": "PS4, PS5"
+            },
+            {
+              "id": "xbox",
+              "label": "Xbox",
+              "note": "Xbox One, Xbox Series X|S"
+            },
+            {
+              "id": "nintendo",
+              "label": "Nintendo",
+              "note": "Switch, Switch 2"
+            },
+            {
+              "id": "pc",
+              "label": "Negozi ufficiali per PC",
+              "note": "Spunta: contano solo quelli spuntati. X: ignorato.",
+              "min": 1
+            },
+            {
+              "id": "chiavi",
+              "label": "Negozi di chiavi",
+              "note": "Spunta: preferito. X: evitato."
+            }
+          ]
         },
         {
           "id": "soglia-ufficiale",
@@ -94,33 +123,33 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "596c17d42dcf4ff999f13481a197a92d9a044fce5ab4cf615b4b11aaf3239768",
-          "size": 857
+          "sha256": "047c4af83748f3da41cf7b76466923f2518bff8644d78e51f0a10beb90d56593",
+          "size": 2586
         },
         {
           "path": "README.md",
-          "sha256": "02d6fa4862b8cf0a20f40941ce2b195ff11fd664844cab04a697c73719907472",
-          "size": 9559
+          "sha256": "87255946250b15fc68530cf5f29aad0da6019424f6473ab84c51a806491b5de6",
+          "size": 19184
         },
         {
           "path": "aggiorna.js",
-          "sha256": "42f4546498ca08aa1d503dacfd7a87df3e5c2d8aa356f848b61dff4f96af1efe",
-          "size": 3498
+          "sha256": "c62ce57e46da7be6db8deffa67cc5ebbbc8e6e28be1ac2c9b53a95b0ff369577",
+          "size": 4988
         },
         {
           "path": "aks.js",
-          "sha256": "557847d559a1f8732a2992de65228be8c8266c2319f1925f204f224d49b1f032",
-          "size": 17868
+          "sha256": "ff79fe086dac94d746f4159f6e69930a0879b8e6ac8de498a8e858a32816ed08",
+          "size": 21935
         },
         {
           "path": "app.js",
-          "sha256": "86dd8cf42c8936f00b3ed2538087dbc8c0cda20b8d42e4fb866dbf40e6a80cb8",
-          "size": 46677
+          "sha256": "36a48cec497b1339f66fe18fcf81e780283f2e9059b41f23367032cb24c78923",
+          "size": 89608
         },
         {
           "path": "avvisi.js",
-          "sha256": "c2c2e6382cacf4ada65e60bf2e62099d34c4fd65364a7dcf6ace6cc4f8138189",
-          "size": 3965
+          "sha256": "f63cdbbbfaee88ad6f895ae875797ca6757ebe8310d58a29c9874781dcc9a87b",
+          "size": 5191
         },
         {
           "path": "back.js",
@@ -129,13 +158,18 @@
         },
         {
           "path": "coda.js",
-          "sha256": "d05125a183e10868c741373534718229fe38ca0b4b9c970113d88a0fbf074098",
-          "size": 4688
+          "sha256": "b52f18a5b1e24d663ee6ad22aa326472df99f7f6eca0fd6083ec160611b33864",
+          "size": 6099
         },
         {
           "path": "copertine.js",
-          "sha256": "7336aa7330966415413f109edbd43d7fe5123267add5e86b55b7351f1b18b92b",
-          "size": 7220
+          "sha256": "074064618d0320467dd63310bb98423d814a4a6e45507b91bc2a8caa6fa69180",
+          "size": 7693
+        },
+        {
+          "path": "costo.js",
+          "sha256": "1fba8ed8f51ae4de3c06926990bfe67d0e769d8e806425f205b491647b778c93",
+          "size": 3278
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -154,8 +188,8 @@
         },
         {
           "path": "formato.js",
-          "sha256": "b0b494792965108c51e7ba335c04c398b606b1c41f3d243c38c8e6a553c9fd12",
-          "size": 302
+          "sha256": "375943e851aaedc4a06ceb59170020c4f05f07990abee72251cfb93fe2d69634",
+          "size": 552
         },
         {
           "path": "icon.svg",
@@ -164,33 +198,53 @@
         },
         {
           "path": "index.html",
-          "sha256": "4c8967e595c261355b667fa7febc34719ebf85507d2885eebd0f177fc810d599",
-          "size": 1175
+          "sha256": "b5f56c6aaa6cd071d8008782a4071267dd9e9a60c9d8f4af191108257e2b0d81",
+          "size": 1263
         },
         {
           "path": "manifest.json",
-          "sha256": "23f5c9c8b79c40abaf9f9a23fba09cd010f853b23268098fe596c6ecdc8e47b7",
-          "size": 866
+          "sha256": "013712816d5f79895dbb6a1dcac0eaf95aef3c27acc8caabbdbb2ea595ec2390",
+          "size": 1409
+        },
+        {
+          "path": "negozi.js",
+          "sha256": "b8a4e78252e46da5ac343abd1ae2606d9d803d89e4a373be4c9a5cd7dc47113c",
+          "size": 10909
         },
         {
           "path": "occasioni.js",
-          "sha256": "bd7dce46abad54c5e3f900e075863c758f3b226e81885fe25b77eac7c2481be7",
-          "size": 1995
+          "sha256": "0a623d18ea15d74b57c8b129c32a62c15cff529029578da838eeb359cc819091",
+          "size": 4381
+        },
+        {
+          "path": "ordine.js",
+          "sha256": "7a5a33ec92b1c6c437b258022e2cfe032270ea244d0b2dbb26a79b4e10c0971c",
+          "size": 5777
+        },
+        {
+          "path": "piattaforme.js",
+          "sha256": "86745a203c1f6adba8ec84ebe110e05d675de3b5bf92412d7e99cad3f9dbb55b",
+          "size": 5757
         },
         {
           "path": "regioni.js",
-          "sha256": "65091dff75f417765c81ebdea14113ff7cad94dd7f5a81ef6c085b3ce909c352",
-          "size": 5255
+          "sha256": "2e3088fca30ae2ed72ddb2ef025da1acc4b875d50f38776067b9ef4d669cd139",
+          "size": 8950
         },
         {
           "path": "saved.js",
-          "sha256": "1ff935d7d6eddd40209115c73dcfa3c543258796a5a5149ca263f5b2a5439b77",
-          "size": 1286
+          "sha256": "eef423162d2199252daa43666c5acea502fc2673125a8973eafc900b6742543e",
+          "size": 1273
         },
         {
           "path": "style.css",
-          "sha256": "80ed45bd9c6e15bcd48b0a59cc3292305837b4a7c19e72cfc33de6423a6ec0e0",
-          "size": 9345
+          "sha256": "e01008566cf43c000d365137ba915042277aca5253c02da4e7939dfce914bd97",
+          "size": 17728
+        },
+        {
+          "path": "tipi.js",
+          "sha256": "c8326d761a7c33d597742913b7c2b07192ab21eff156fd1855558ea8b93dddd0",
+          "size": 2897
         }
       ]
     }

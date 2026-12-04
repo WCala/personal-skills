@@ -1,23 +1,29 @@
 // L'interfaccia della skill: tre viste (la lista, i risultati di una ricerca, la scheda di
 // un gioco) dentro #vista. La lettura del sito e le regole sui prezzi stanno in aks.js, le
-// regioni in regioni.js, gli avvisi in avvisi.js, «Conviene l'ufficiale» in occasioni.js, il
-// ritmo delle richieste in coda.js, l'aggiornamento dei prezzi in aggiorna.js, ciò che la
-// scheda mostra subito dal documento salvato in saved.js.
+// regioni in regioni.js, i tipi di offerta in tipi.js, i negozi in negozi.js, gli avvisi in
+// avvisi.js, «Conviene» in occasioni.js, il ritmo delle richieste in coda.js, l'aggiornamento
+// dei prezzi in aggiorna.js, ciò che la scheda mostra subito dal documento salvato in saved.js,
+// the platforms of a game in piattaforme.js, search, filters and order of the list in ordine.js.
 
 import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
-  altriPrezzi, chiavi, daAggiornare, daRileggere, documentoDesiderio, edizionePredefinita, evitato, giocoDaDocumento,
-  cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezzoUfficiale, riallineata,
-  mergeResults, readMoreResults, risparmio, SITO, urlRicerca,
+  altriPrezzi, conTipi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
+  cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
+  riallineata, mergeResults, readMoreResults, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
-import { creaCoda, explainPace } from "./coda.js";
-import { coverKey, createCovers, createSearchCovers, shrink, validCover } from "./copertine.js";
-import { euro } from "./formato.js";
-import { conviene, sogliaInCentesimi, testoConviene } from "./occasioni.js";
-import { etichettaStato, nelPaese, STATI, statoOfferta } from "./regioni.js";
+import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
+import { choose, counted, isChosen, listCost, priced } from "./costo.js";
+import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
+import { euro, joinWords } from "./formato.js";
+import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
+import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
+import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
+import { etichettaStato, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
+import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
 
 // ---- Piccoli attrezzi -------------------------------------------------------
 
@@ -95,6 +101,28 @@ const coda = creaCoda({
 // own. Older apps have no onBack, and keep them.
 const conOnBack = typeof personal.app.onBack === "function";
 
+// The countdown next to the number of results: «Apro Elden Ring tra 3 s…». Only to be seen
+// (aria-hidden): a screen reader hears it once, from `announceWait`, not every second.
+const countdown = $("conto");
+let countdownTimer = null;
+
+function stopCountdown() {
+  clearInterval(countdownTimer);
+  countdownTimer = null;
+  countdown.textContent = "";
+}
+
+/** Counts down `ms` for the game being opened; at zero it stays, without a number, until `stopCountdown`. */
+function startCountdown(titolo, ms) {
+  stopCountdown();
+  const end = performance.now() + ms;
+  const write = () => (countdown.textContent = countdownText(titolo, end - performance.now()));
+  write();
+  countdownTimer = setInterval(write, 250);
+  const seconds = Math.ceil(ms / 1000);
+  announceWait(`Apro ${titolo} tra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}…`);
+}
+
 /** Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore. */
 function avvisa(testo, errore = false) {
   waitingNote.textContent = "";
@@ -133,37 +161,112 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null } 
 let impostazioni;
 let desideri;
 let copertine;
+let negozi;
 /** Saved covers by product (copertine.js): only the valid ones, checked once when read. */
 let covers = new Map();
 const coverMap = (docs) => new Map(docs.map((d) => [d.id, validCover(d.data)]).filter(([, url]) => url));
 let elenchi = FILTRI_INIZIALI;
 let scelti = {};
+// The order of the list (ordine.js): saved in `impostazioni/main`, the same on every device.
+let ordineLista = "aggiunta";
+/**
+ * staleLabel for the current `contesto`, once per document: a redraw asks it several times
+ * for each entry. `contesto` is always replaced, never changed, so a new one empties the memory.
+ */
+let staleMemo = { contesto: null, perDoc: new WeakMap() };
+function vecchia(dati) {
+  if (!dati || typeof dati !== "object") return staleLabel(dati, contesto);
+  if (staleMemo.contesto !== contesto) staleMemo = { contesto, perDoc: new WeakMap() };
+  if (!staleMemo.perDoc.has(dati)) staleMemo.perDoc.set(dati, staleLabel(dati, contesto));
+  return staleMemo.perDoc.get(dati);
+}
+/** An entry that shows «Conviene» now: the row, the filter and the order agree. */
+const convieneOra = (dati) => !vecchia(dati) && Boolean(testoOccasione(dati));
 // La lista: un documento per gioco ed edizione nella raccolta `desideri` (vedi `documentoDesiderio`).
 let lista = [];
-// Chi compra: il paese dell'utente (dall'app), i siti che non vuole e la soglia per il negozio
-// ufficiale (dalle impostazioni della skill, che l'utente vede nelle Impostazioni dell'app).
-// Se il paese cambia l'app ricarica la skill; i siti evitati cambiano anche da qui, con «Evita».
-let contesto = { paese: "IT", evitati: [], soglia: 0 };
+// The key shops seen so far on the pages read (collection `negozi`, one document per shop:
+// the site's id, `{ nome }`). From them the app draws the «Negozi» setting.
+let shops = [];
+// The ids of every document of `negozi`, read at the start.
+let shopIds = new Set();
+// Chi compra: il paese dell'utente (dall'app), la soglia e i segni sui negozi (dalle
+// impostazioni della skill, che l'utente vede nelle Impostazioni dell'app), i nomi dei negozi
+// dell'archivio e quali di loro si possono segnare. Se il paese cambia l'app ricarica la
+// skill; un negozio si evita anche da qui, con «Evita».
+let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set() };
 
 /** Le impostazioni della skill, come le dà l'app, dentro `contesto`. */
 function usaImpostazioni(valori) {
-  const evitati = Array.isArray(valori["siti-evitati"]) ? valori["siti-evitati"].filter((nome) => typeof nome === "string") : [];
-  contesto = { ...contesto, evitati, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]) };
+  const segni = valori.negozi && typeof valori.negozi === "object" ? valori.negozi : {};
+  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]) };
+}
+
+/** The shops of the archive as they are used: a numeric id and a name the app would show. */
+const readShops = (docs) => docs.filter((d) => isShopId(d.id) && isLabel(d.data?.nome)).slice(0, MAX_SHOPS).map((d) => ({ id: d.id, nome: d.data.nome }));
+
+/**
+ * Gives the app the elements of «Negozi» (the official stores and the shops of the archive)
+ * and keeps in `contesto` the names and which shops can be marked. The app writes the list
+ * only when it has changed. If it refuses it, the list of before stays: nothing else stops.
+ */
+async function sendShops() {
+  const options = shopOptions(contesto.paese, shops, contesto.segni);
+  contesto = {
+    ...contesto,
+    nomi: new Map(shops.map((s) => [s.id, s.nome])),
+    segnabili: new Set(options.filter((o) => o.group === "chiavi").map((o) => o.id)),
+  };
+  try {
+    usaImpostazioni(await personal.settings.setOptions("negozi", options));
+  } catch {
+    // The marks already read stay in use.
+  }
+}
+
+/**
+ * Keeps the shops of a page just read that the archive does not have yet, and gives the app the
+ * new list. True if it added any.
+ */
+async function keepShops(prodotto) {
+  // Every document of the archive counts as there, also one the list cannot show: never written over.
+  const added = newShops(prodotto, new Set([...shopIds, ...shops.map((s) => s.id)]));
+  const saved = [];
+  try {
+    for (const shop of added) {
+      await negozi.put(shop.id, { nome: shop.nome });
+      saved.push(shop);
+      shopIds.add(shop.id);
+    }
+  } catch {
+    // Best effort: the prices do not need the archive; the next page tries the others again.
+  }
+  if (!saved.length) return false;
+  // Another page may have added the same shop meanwhile: one per id, or the app refuses the list.
+  shops = [...new Map([...shops, ...saved].map((s) => [s.id, s])).values()];
+  await sendShops();
+  return true;
 }
 
 try {
   await personal.ready();
-  if (typeof personal.settings?.get !== "function" || typeof personal.app.paese !== "function") {
+  if (typeof personal.settings?.setOptions !== "function" || typeof personal.app.paese !== "function") {
     throw new Error("serve una versione più recente di Personal. Aggiorna l'app e riapri la Lista desideri.");
   }
   impostazioni = personal.storage.collection("impostazioni");
   desideri = personal.storage.collection("desideri");
   copertine = personal.storage.collection("covers");
+  negozi = personal.storage.collection("negozi");
   contesto = { ...contesto, paese: await personal.app.paese() };
   usaImpostazioni(await personal.settings.get());
+  const docs = await negozi.list();
+  shopIds = new Set(docs.map((d) => d.id));
+  shops = readShops(docs);
+  // The publishers' stores are in the list from the first opening (STARTING_SHOPS).
+  if (!(await keepShops(STARTING_SHOPS))) await sendShops();
   const salvate = (await impostazioni.get("main"))?.data ?? {};
   elenchi = { ...FILTRI_INIZIALI, ...salvate.elenchi };
   scelti = salvate.filtri ?? {};
+  ordineLista = cleanOrder(salvate.ordine);
   lista = await desideri.list();
   covers = coverMap(await copertine.list());
 } catch (errore) {
@@ -171,17 +274,31 @@ try {
   throw errore;
 }
 
-const inLista = (id) => lista.some((voce) => voce.id === id);
+/**
+ * Writes an entry of the list with `conta` as it is stored now: only «Nel totale della lista»
+ * (sceltaTotale) writes Cala's choice, so a write built from the list in memory (a price
+ * refresh, a sheet) does not undo a choice made meanwhile. `da`: the stored entry the choice
+ * comes from, when the entry changes id (another edition).
+ */
+async function salvaVoce(id, dati, da = id) {
+  const ora = await desideri.get(da);
+  const { conta, ...resto } = dati;
+  await desideri.put(id, isChosen(ora?.data) ? { ...resto, conta: true } : resto);
+}
+
 const aggiornatore = creaAggiornatore({
   voci: () => lista,
   scarica: pagina,
-  salva: (id, dati) => desideri.put(id, dati),
+  salva: (id, dati) => salvaVoce(id, dati),
   contesto: () => contesto,
+  letta: keepShops,
+  // «Aggiorno 12 di 90» moves at every page of a round.
+  cambiato: () => ridisegna(),
 });
 
 /**
- * Porta la lista al passo con chi compra, dopo l'apertura e dopo ogni cambio dei siti
- * evitati: ciò che dipende solo dalle impostazioni si corregge subito, senza richieste; le
+ * Porta la lista al passo con chi compra, dopo l'apertura e dopo ogni cambio dei segni sui
+ * negozi: ciò che dipende solo dalle impostazioni si corregge subito, senza richieste; le
  * voci i cui prezzi non valgono più (e quelle più vecchie di 12 ore) passano dalla coda.
  */
 async function allineaLista() {
@@ -193,13 +310,14 @@ async function allineaLista() {
       const voce = lista.find((v) => v.id === id);
       if (!voce || aggiornatore.inCorso(voce.data?.pagina)) continue;
       const dati = riallineata(voce.data, contesto, adesso);
-      if (dati) await desideri.put(id, dati);
+      if (dati) await salvaVoce(id, dati);
     } catch {
       // Una voce illeggibile o non salvata resta com'è: la lista la mostra comunque.
     }
   }
   try {
-    aggiorna(aggiornatore.aggiornaTutte(daAggiornare(lista, adesso, contesto)));
+    // In the order of the list, fixed now (ordine.js).
+    aggiorna(aggiornatore.aggiornaTutte(daAggiornare(roundOrder(lista, ordineLista, convieneOra), adesso, contesto)));
   } catch (errore) {
     avvisa(`I prezzi non si aggiornano da soli: ${errore.message}`, true);
   }
@@ -240,6 +358,22 @@ function etichettaAttivazione(stato, offerta) {
   return el("em", { className: `etichetta attivazione ${noto}`, textContent: etichettaStato(noto, offerta, contesto.paese) });
 }
 
+const maiuscola = (testo) => testo.charAt(0).toUpperCase() + testo.slice(1);
+
+/**
+ * The labels that say whether an offer can be used: for a disc «Spedizione da controllare»
+ * (its label says the edition, not where it works), for an account none, otherwise the
+ * activation in the country; then the language, when the key has only some. `offerta`: an
+ * offer of the page or the saved `migliore` of an entry, with its `tipo`.
+ */
+function useLabels(offerta, stato, lingua) {
+  const labels = [];
+  if (offerta.tipo === "disco") labels.push(el("em", { className: "etichetta attivazione da-verificare", textContent: "Spedizione da controllare" }));
+  else if (offerta.tipo !== "account") labels.push(etichettaAttivazione(stato, offerta));
+  if (typeof lingua === "string" && lingua) labels.push(el("em", { className: "etichetta lingua", textContent: maiuscola(lingua) }));
+  return labels;
+}
+
 // ---- Viste ------------------------------------------------------------------
 
 // Il numero dell'ultima cosa chiesta dall'utente (una ricerca, una scheda, il ritorno alla
@@ -252,7 +386,10 @@ let asking = 0;
 let ridisegna = () => {};
 
 function cambiaVista(nomeVista, comeRidisegnare) {
-  // Leaving the results: their observer (and with it the old list) goes.
+  // Leaving the results: their observer (and with it the old list) goes, and so does the countdown.
+  stopCountdown();
+  // Leaving a game's sheet: the pages of its other platforms still on their way are no longer wanted.
+  if (nomeVista !== "scheda") foglio = null;
   moreObserver?.disconnect();
   moreObserver = null;
   document.body.dataset.vista = nomeVista;
@@ -275,6 +412,8 @@ function conIlFuoco(disegna) {
 async function chiedi(messaggio, lavoro) {
   const questa = ++richiesta;
   const attuale = () => questa === richiesta;
+  // Another choice of the user stops the countdown of the one before.
+  stopCountdown();
   announceWait(messaggio);
   asking++;
   try {
@@ -319,11 +458,17 @@ function showCover(img, url) {
   return img;
 }
 
-function rigaGioco({ titolo, copertina: cover, key, dettaglio }, alClic, fuoco) {
+function rigaGioco({ titolo, copertina: cover, key, dettaglio, nastro = false }, alClic, fuoco) {
   const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
   // A cover that arrives later fills this frame (fillCover).
   if (key) copertina.dataset.cover = key;
-  const testo = el("div", {}, el("strong", { textContent: titolo }), el("span", { textContent: dettaglio }));
+  // In the list the title stays on one line and runs when it does not fit (misuraTitoli); the
+  // copy that follows it is drawn by the CSS, so the text is there once, for every reader.
+  const nome = nastro
+    ? el("strong", { className: "titolo-riga" }, el("span", { className: "nastro", textContent: titolo }))
+    : el("strong", { textContent: titolo });
+  if (nastro) nome.firstChild.dataset.copia = titolo;
+  const testo = el("div", {}, nome, el("span", { textContent: dettaglio }));
   const riga = bottone("gioco", "", alClic, { fuoco });
   riga.append(copertina, testo);
   return riga;
@@ -447,7 +592,7 @@ function cerca(testo) {
     // Gli elenchi dei filtri si sostituiscono solo se il sito li ha mandati.
     for (const [, elenco] of CAMPI) if (filtri[elenco].length) elenchi = { ...elenchi, [elenco]: filtri[elenco] };
     disegnaFiltri();
-    impostazioni.put("main", { elenchi, filtri: scelti }).catch(() => {});
+    salvaImpostazioni({ elenchi, filtri: scelti }).catch(() => {});
     ultimaRicerca = { testo, filtri: scelti, ...ricerca };
     searchCovers?.reset();
     mostraRisultati();
@@ -471,16 +616,35 @@ async function apriNelBrowser(url) {
   }
 }
 
-/** Where the best offer comes from: «da GAMESEAL, regione STEAM EU, con il coupon X». */
-const offerSource = (migliore) =>
-  [`da ${migliore.negozio}`, migliore.regione && `regione ${migliore.regione}`, migliore.coupon && `con il coupon ${migliore.coupon}`].filter(Boolean).join(", ");
+const TYPE_NAMES = { chiave: "Chiave", gift: "Gift", account: "Account", disco: "Disco", credito: "Credito" };
+const typeName = (offerta) => (Object.hasOwn(TYPE_NAMES, offerta.tipo) ? TYPE_NAMES[offerta.tipo] : TYPE_NAMES.chiave);
 
-/** What a list entry or a sheet says when no key is shown: `stale` is the entry's staleLabel. */
-const noKeyText = (stale) => (stale ? "Nessuna chiave in vendita" : "Nessuna chiave che puoi usare");
+/**
+ * Where the best offer comes from: «da GAMESEAL, regione STEAM EU, con il coupon X»; what is
+ * not a key says so («da Amazon.fr, disco»). A disc has no region: its label is the edition.
+ */
+const offerSource = (migliore) =>
+  [
+    `da ${migliore.negozio}`,
+    typeName(migliore) !== TYPE_NAMES.chiave && typeName(migliore).toLowerCase(),
+    migliore.tipo !== "disco" && migliore.regione && `regione ${migliore.regione}`,
+    migliore.coupon && `con il coupon ${migliore.coupon}`,
+  ].filter(Boolean).join(", ");
+
+const onlyKeys = (tipi) => onlyType(tipi, "chiavi");
+/** What a list entry or a sheet says when no offer is shown: `stale` is the entry's staleLabel. */
+const noKeyText = (stale, tipi) => {
+  const cosa = onlyKeys(tipi) ? "Nessuna chiave" : "Nessuna offerta";
+  return stale ? `${cosa} in vendita` : `${cosa} che puoi usare`;
+};
+
+/** The cover the sheet on screen shows for `key`: a sheet drawn again keeps it (copertine.js, sheetCover). */
+const shownCover = (key) => [...vista.querySelectorAll("img.copertina.grande[src]")].find((img) => img.dataset.cover === key)?.src;
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
 function sheetHeader(titolo, key, ...righe) {
-  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), coverFor(key));
+  const cover = sheetCover({ saved: covers.get(key), search: searchCovers?.get(key), shown: shownCover(key) });
+  const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), cover);
   // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
   if (key) copertina.dataset.cover = key;
   const h1 = el("h1", { textContent: titolo, tabIndex: -1 });
@@ -488,44 +652,59 @@ function sheetHeader(titolo, key, ...righe) {
   return el("header", { className: "testata" }, copertina, el("div", {}, h1, ...righe.map((riga) => el("p", { textContent: riga }))));
 }
 
-/** The best offer on a sheet: price, where it comes from and a label. */
-function priceLines(migliore, etichetta) {
+/** The best offer on a sheet: price, where it comes from and its labels. */
+function priceLines(migliore, ...etichette) {
   return [
     el("p", { className: "cifra", textContent: euro(migliore.centesimi) }),
     el("p", { className: "da", textContent: offerSource(migliore) }),
-    el("p", { className: "stato-chiave" }, etichetta),
+    el("p", { className: "stato-chiave" }, ...etichette),
   ];
 }
 
-/** La barra di confronto: intera è il prezzo ufficiale, la parte piena è il prezzo migliore. */
-function confronto(migliore, ufficiale) {
+/**
+ * La barra di confronto: intera è il prezzo ufficiale, la parte piena è il prezzo migliore.
+ * `nonScelto`: an official store sells the edition, but the user's marks leave it out.
+ */
+function confronto(migliore, ufficiale, nonScelto = false) {
   const r = risparmio(migliore, ufficiale);
-  if (!r) return el("p", { className: "nota", textContent: `Prezzo ufficiale non disponibile ${nelPaese(contesto.paese)} per questa edizione.` });
+  if (!r) {
+    const testo = nonScelto
+      ? "Il negozio ufficiale che vende questa edizione non è tra quelli che hai scelto nelle impostazioni."
+      : `Prezzo ufficiale non disponibile ${nelPaese(contesto.paese)} per questa edizione.`;
+    return el("p", { className: "nota", textContent: testo });
+  }
   const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
   barra.firstChild.style.width = `${Math.max(0, Math.min(100, 100 - r.percento))}%`;
   const testo = r.centesimi > 0
     ? `Su ${ufficiale.negozio} costa ${euro(ufficiale.centesimi)}: risparmi ${euro(r.centesimi)} (${r.percento}%).`
     : `Su ${ufficiale.negozio} costa ${euro(ufficiale.centesimi)}: qui non si risparmia.`;
-  return el("div", { className: "confronto" }, barra, el("p", { textContent: testo }), occasioneVisibile(migliore, ufficiale));
+  return el("div", { className: "confronto" }, barra, el("p", { textContent: testo }));
 }
 
-/** «Conviene l'ufficiale», con la differenza: quando il negozio della piattaforma costa poco di più. */
-function occasioneVisibile(migliore, ufficiale) {
-  if (!conviene(migliore, ufficiale, contesto.soglia)) return "";
-  return el("p", { className: "conviene" },
-    el("em", { className: "etichetta occasione", textContent: "Conviene l'ufficiale" }),
-    el("span", { textContent: testoConviene(migliore, ufficiale) }));
+/**
+ * «Conviene», with who and by how much (occasioni.js): the official store or a preferred
+ * shop that costs little more than the best price. `dati`: the fields of an entry
+ * (`occasione`, `migliore`, `ufficiale`). The nodes to show, or none.
+ */
+function worthIt(dati) {
+  const testo = testoOccasione(dati);
+  return testo ? [el("em", { className: "etichetta occasione", textContent: testo.etichetta }), el("span", { textContent: testo.testo })] : [];
 }
 
-function rigaPrezzo(offerta) {
-  const tipo = offerta.account ? "Account" : offerta.fisico ? "Disco" : "Chiave";
+function rigaPrezzo(offerta, scelta) {
+  const tipo = typeName(offerta);
   const dettagli = [offerta.regione, offerta.coupon && `coupon ${offerta.coupon}`].filter(Boolean).join(", ");
+  const marks = [
+    preferred(offerta, contesto) && el("em", { className: "etichetta preferito", textContent: "Preferito" }),
+    avoided(offerta, contesto) && el("em", { className: "etichetta", textContent: "Evitato" }),
+    ignored(offerta, scelta, contesto) && el("em", { className: "etichetta", textContent: "Ignorato" }),
+  ].filter(Boolean);
   const negozio = el("div", {},
     el("strong", { textContent: offerta.negozio }),
-    el("em", { className: offerta.account || offerta.fisico ? "etichetta account" : "etichetta", textContent: tipo }),
-    // Un account e un disco non si attivano con un codice: l'etichetta vale solo per le chiavi.
-    offerta.account || offerta.fisico ? "" : etichettaAttivazione(statoOfferta(offerta, contesto.paese), offerta),
-    evitato(offerta, contesto.evitati) ? el("em", { className: "etichetta", textContent: "Sito evitato" }) : "",
+    // Un account e un disco non sono una chiave: vanno notati.
+    el("em", { className: ["account", "disco"].includes(offerta.tipo) ? "etichetta account" : "etichetta", textContent: tipo }),
+    ...marks,
+    ...useLabels(offerta, statoOfferta(offerta, contesto.paese), linguaOfferta(offerta)),
     el("span", { textContent: dettagli }));
   const apri = bottone("quieto", "Apri", () => apriNelBrowser(linkOfferta(offerta)), {
     etichetta: `Apri l'offerta di ${offerta.negozio}, ${tipo.toLowerCase()} a ${euro(offerta.centesimi)}`,
@@ -533,40 +712,328 @@ function rigaPrezzo(offerta) {
   return el("li", {}, el("b", { textContent: euro(offerta.centesimi) }), negozio, apri);
 }
 
-// Il gioco e l'edizione della scheda che si sta guardando (vedi `ancoraQui` in `mostraScheda`).
-let schedaAperta = null;
+// ---- The open sheet: one game, on one or more platforms -----------------------
 
-/** `fuoco`: dove mettere il fuoco dopo il disegno («titolo» all'apertura, «edizione» se si è cambiata quella). */
-function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titolo") {
-  const migliore = migliorOfferta(prodotto, edizione, contesto);
-  const ufficiale = prezzoUfficiale(prodotto, edizione, contesto.paese);
-  const tutte = altriPrezzi(prodotto, edizione);
+/** A page of the site parsed by the browser, only to be read (scripts do not run, nothing loads). */
+const parsePage = (html) => new DOMParser().parseFromString(html, "text/html");
 
-  const torna = bottoneIndietro(gioco, indietro);
+/**
+ * The sheet on screen, or `null` elsewhere: a game on the platforms read so far. `riga`: the
+ * «Platforms» row of the site (piattaforme.js); `lette`: the pages read in this sheet, by
+ * pageKey, `{ gioco, prodotto, letto }`; `carico`: those of «Altre piattaforme» being read,
+ * with their short name; `falliti`: the pages that did not arrive; `edizioni`: the edition
+ * shown for each page; `attuale`: the page shown under the platforms; `tipi`: the offer types
+ * pressed, which hold for every platform; `ritorno`: where the focus goes back.
+ */
+let foglio = null;
 
-  const testata = sheetHeader(gioco.titolo, coverKey({ prodotto: gioco.id }), descrizione(gioco));
+function nuovoFoglio(gioco, indietro, ritorno) {
+  // A game already in the list keeps the title and the cover of its row (ordine.js), whichever
+  // platform the sheet opens on.
+  const blocco = inGroup(lista, findGroup(lista, gioco.id, [gioco.pagina]));
+  const primo = blocco.length ? addedFirst(blocco).data : { titolo: gioco.titolo, prodotto: gioco.id };
+  return {
+    titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), indietro, ritorno,
+    riga: [], lette: new Map(), carico: new Map(), falliti: new Map(), edizioni: new Map(), attuale: null, tipi: null, voluta: null,
+  };
+}
 
-  const scelta = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
-  scelta.dataset.fuoco = "edizione";
-  scelta.addEventListener("change", () => mostraScheda(gioco, prodotto, scelta.value, letto, indietro, "edizione"));
-  const edizioni = el("label", { className: "edizione", textContent: "Edizione " }, scelta);
+/** The entries of the list in the open game's block: one per platform (piattaforme.js). */
+const bloccoDel = (f) =>
+  inGroup(lista, findGroup(lista, f.prodotto, [...f.riga.map((p) => p.pagina), ...[...f.lette.values()].map((l) => l.gioco.pagina)]));
+/** The entry of the list for a platform's product, whatever its edition. */
+const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ?? null;
+
+/** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
+
+/**
+ * Reads a platform's page for the open sheet `f`: a request of the user (5 seconds). The
+ * prices of the list's entry for that page are saved too. `gioco`: a game as in the results;
+ * for a platform of the row its id is `null` and comes from the page. `null` if, at its turn,
+ * the sheet is no longer on screen.
+ */
+async function leggiPiattaforma(f, gioco, { onWait, utile = () => foglio === f } = {}) {
+  const key = pageKey(gioco.pagina);
+  if (!key || f.lette.has(key) || f.carico.has(key)) return null;
+  f.carico.set(key, shortName(gioco.piattaforma));
+  f.falliti.delete(key);
+  if (foglio === f) ridisegna();
+  try {
+    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile }), { onWait, still: utile });
+    if (html === undefined) return null;
+    const prodotto = leggiProdotto(html);
+    // The page as a document only when its «Platforms» row or its product id is still needed.
+    let doc;
+    const page = () => (doc ??= parsePage(html));
+    if (!f.riga.length) f.riga = readPlatforms(page(), gioco.pagina);
+    const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(page());
+    const letta = { gioco: { ...gioco, id, immagine: gioco.immagine ?? prodotto.immagine }, prodotto, letto: new Date() };
+    // The shops not seen before go to the archive, so the prices know their names; if the
+    // game is in the list, the prices just read update it too.
+    await keepShops(prodotto);
+    aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
+    f.lette.set(key, letta);
+    return letta;
+  } catch (errore) {
+    f.falliti.set(key, errore.message);
+    throw errore;
+  } finally {
+    f.carico.delete(key);
+    if (foglio === f) ridisegna();
+  }
+}
+
+/** The edition shown for a page read in the sheet: the one chosen here, else the one in the list, else as on the page shown. */
+function edizioneDi(f, key, letta) {
+  const scelta = f.edizioni.get(key);
+  const salvata = salvataDi(letta.gioco)?.data?.edizione?.id;
+  const noti = [...letta.prodotto.edizioni, ...letta.prodotto.edizioniNote];
+  if (scelta && noti.some((e) => e.id === scelta)) return scelta;
+  if (salvata && noti.some((e) => e.id === salvata)) return salvata;
+  const attuale = f.lette.get(f.attuale);
+  const nome = attuale && [...attuale.prodotto.edizioni, ...attuale.prodotto.edizioniNote].find((e) => e.id === f.edizioni.get(f.attuale))?.nome;
+  return editionFor(letta.prodotto, nome);
+}
+
+/**
+ * The rows of the price ladder: the platforms read here, with the price for the types
+ * pressed, and those of the block not read (`vecchia`: the saved price, when its page did
+ * not arrive). Lowest price first. `carico`: the short names of the platforms whose price is
+ * on its way (those of the block not read yet, and those asked from «Altre piattaforme»).
+ */
+function scalaDel(f) {
+  const righe = new Map();
+  const carico = new Map(f.carico);
+  for (const voce of bloccoDel(f)) {
+    const key = pageKey(voce.data.pagina);
+    if (!key || f.lette.has(key)) continue;
+    if (!f.falliti.has(key)) carico.set(key, shortName(voce.data.piattaforma));
+    else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, vecchia: true });
+  }
+  for (const [key, letta] of f.lette) {
+    const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta), f.tipi ?? ["chiavi"]);
+    const migliore = migliorOfferta(letta.prodotto, scelta, contesto);
+    const ufficiale = prezzoUfficiale(letta.prodotto, scelta, contesto);
+    const preferiti = prezziPreferiti(letta.prodotto, scelta, contesto);
+    righe.set(key, {
+      key, voce: salvataDi(letta.gioco), nome: shortName(letta.gioco.piattaforma), migliore,
+      dati: { migliore, ufficiale, occasione: occasione(null, migliore, ufficiale, preferiti, contesto.soglia, letta.letto) }, vecchia: false,
+    });
+  }
+  const prezzo = (r) => r.migliore?.centesimi ?? Infinity;
+  return { righe: [...righe.values()].sort((a, b) => prezzo(a) - prezzo(b)), carico };
+}
+
+/** The «Conviene» label of a price, next to it (Cala, 04/12/2026), or nothing. */
+const worthLabel = (dati) => worthIt(dati)[0] ?? "";
+/** The «Conviene» line of a sheet, from worthIt's nodes, or nothing. */
+const worthLine = (nodi) => (nodi.length ? el("p", { className: "conviene" }, ...nodi) : "");
+
+/**
+ * «Piattaforme»: the price ladder of the open game, lowest first and the first one bigger;
+ * each row shows that platform below (pressed: the one shown). The platforms on their way in
+ * one row, with the loading sign; the others of the site's row as buttons. Nothing with one
+ * platform only.
+ */
+function nodiScala(f) {
+  const { righe, carico } = scalaDel(f);
+  const altre = f.riga.filter((p) => !righe.some((r) => r.key === pageKey(p.pagina)) && !carico.has(pageKey(p.pagina)));
+  if (righe.length + carico.size <= 1 && !altre.length) return [];
+  // The cost of the list counts one platform of the game (costo.js): which one, here.
+  const inLista = bloccoDel(f);
+  const contato = inLista.length > 1 ? counted(inLista) : null;
+  // With no price on any platform the game adds nothing: no platform is «Nel totale».
+  const conta = priced(contato?.voce) ? contato : null;
+  const gradini = righe.map((r, i) => {
+    const gradino = bottone(i === 0 ? "gradino primo" : "gradino", "", () => (f.lette.has(r.key) ? mostraPiattaforma(f, r.key) : apriPiattaforma(f, giocoDaDocumento(r.voce.data))), {
+      fuoco: `piattaforma:${r.key}|`,
+    });
+    gradino.setAttribute("aria-pressed", String(r.key === f.attuale));
+    gradino.append(
+      el("span", { className: "nome", textContent: r.nome }),
+      el("b", { textContent: r.migliore ? euro(r.migliore.centesimi) : "Nessuna offerta" }),
+      el("span", { className: "segni" },
+        r.vecchia ? "" : worthLabel(r.dati),
+        r.voce ? el("em", { className: "etichetta", textContent: "In lista" }) : "",
+        r.voce && r.voce.id === conta?.voce.id ? el("em", { className: "etichetta nel-totale", textContent: "Nel totale" }) : "",
+        r.voce && r.voce.id === conta?.attesa?.id ? el("em", { className: "etichetta nel-totale", textContent: "Scelta, senza prezzo" }) : "",
+        r.vecchia ? el("em", { className: "etichetta attivazione da-verificare", textContent: "Prezzo salvato" }) : ""));
+    return el("li", {}, gradino);
+  });
+  if (carico.size) gradini.push(el("li", { className: "carico" }, el("span", { className: "simbolo" }), el("span", { textContent: `Carico ${joinWords([...carico.values()])}…` })));
+  const altri = altre.map((p) => bottone("gettone", p.breve, () => apriPiattaforma(f, { id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null }), {
+    fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}`,
+  }));
+  return [
+    el("h2", { textContent: "Piattaforme" }),
+    el("ul", { className: "scala" }, ...gradini),
+    contato ? sceltaTotale(f, inLista, contato) : "",
+    altri.length ? el("div", { className: "tipi altre" }, el("span", { textContent: "Altre piattaforme" }), el("div", {}, ...altri)) : "",
+  ];
+}
+
+/**
+ * «Nel totale della lista»: which platform of the game counts in the cost of the list. The
+ * cheapest, by default, or one Cala chooses; choosing again moves `conta` (costo.js).
+ */
+function sceltaTotale(f, inLista, contato) {
+  const piu = (v) => shortName(v.data.piattaforma);
+  const scelta = el("select", {},
+    el("option", { value: "", textContent: contato.scelta || !priced(contato.voce) ? "La più economica" : `La più economica (ora ${piu(contato.voce)})` }),
+    ...inLista.map((v) => el("option", { value: v.id, textContent: piu(v) })));
+  const scelto = contato.scelta ? contato.voce : contato.attesa;
+  scelta.value = scelto?.id ?? "";
+  scelta.dataset.fuoco = "nel-totale";
+  scelta.addEventListener("change", async () => {
+    const id = scelta.value || null;
+    try {
+      // The game's entries as stored now, not as the list in memory has them: a price refresh
+      // or another device may have written meanwhile.
+      const voci = (await Promise.all(bloccoDel(f).map((v) => desideri.get(v.id)))).filter(Boolean);
+      for (const { id: doc, data } of choose(voci, id)) await desideri.put(doc, data);
+      const ora = voci.find((v) => v.id === id);
+      if (foglio === f) avvisa(ora ? `Nel totale della lista ora conta ${piu(ora)}.` : "Nel totale della lista ora conta la piattaforma più economica.");
+    } catch (errore) {
+      if (foglio === f) avvisa(`La lista non è stata salvata: ${errore.message}`, true);
+    }
+  });
+  const etichetta = el("label", { className: "nel-totale-scelta" }, "Nel totale della lista ", scelta);
+  if (!contato.attesa) return etichetta;
+  // The chosen platform has no price now: another counts until it has one again.
+  return el("div", {}, etichetta, el("p", { className: "nota nel-totale-nota",
+    textContent: `${piu(contato.attesa)} ora non ha un prezzo: nel totale conta ${piu(contato.voce)}, finché ${piu(contato.attesa)} non ne ha di nuovo uno.` }));
+}
+
+/**
+ * Shows a platform already read under the ladder, with the focus on its row; one without
+ * offers stays in the ladder («Nessuna offerta»), and the sheet says so.
+ */
+function mostraPiattaforma(f, key) {
+  f.voluta = key;
+  const letta = f.lette.get(key);
+  if (foglio !== f || !letta) return;
+  if (letta.prodotto.edizioni.length) mostraScheda(f, key, `piattaforma:${key}|`);
+  else avvisa(`Al momento «${f.titolo}» per ${shortName(letta.gioco.piattaforma)} non ha offerte.`);
+}
+
+/** Reads another platform for the sheet and shows it when it arrives, unless another was chosen meanwhile. */
+async function apriPiattaforma(f, gioco) {
+  const key = pageKey(gioco.pagina);
+  f.voluta = key;
+  announceWait(`Leggo i prezzi per ${shortName(gioco.piattaforma)}…`);
+  try {
+    await leggiPiattaforma(f, gioco);
+    if (f.voluta === key) mostraPiattaforma(f, key);
+  } catch (errore) {
+    if (foglio === f) avvisa(`${shortName(gioco.piattaforma)}: ${errore.message}`, true);
+  }
+}
+
+/**
+ * Draws the sheet of the open game, with the platform `key` (a page read) under the ladder.
+ * `fuoco`: where the focus goes after drawing («titolo» at the opening, «edizione» after
+ * changing it). `tipi`: the offer types pressed before this drawing, if any.
+ */
+function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
+  const { gioco, prodotto, letto } = f.lette.get(key);
+  // The edition before `attuale` changes: another platform takes the name of the one shown.
+  let edizione = edizioneDi(f, key, f.lette.get(key));
+  // An edition in the list that is no longer on sale: the sheet shows another (as before 1.2.0).
+  if (!prodotto.edizioni.some((e) => e.id === edizione)) edizione = edizionePredefinita(prodotto);
+  f.attuale = key;
+  f.edizioni.set(key, edizione);
+  const voce = () => salvataDi(gioco);
+  const breve = shortName(gioco.piattaforma);
+  // The types pressed: those given, else those the block in the list follows, else the keys
+  // (or the first type on sale).
+  const dellEdizione = altriPrezzi(prodotto, edizione);
+  const inVendita = typesWithOffers(dellEdizione);
+  const bloccoOra = bloccoDel(f);
+  const premuti = tipi?.length ? tipi : bloccoOra.length ? tipiDellaVoce((voce() ?? bloccoOra[0]).data) : defaultTypes(dellEdizione);
+  f.tipi = premuti;
+  const scelta = sceltaDi(gioco, edizione, premuti);
+  const ridisegnata = (dove, altri = premuti, altraEdizione = edizione) => {
+    f.edizioni.set(key, altraEdizione);
+    mostraScheda(f, key, dove, altri);
+  };
+
+  const migliore = migliorOfferta(prodotto, scelta, contesto);
+  const ufficiale = prezzoUfficiale(prodotto, scelta, contesto);
+  const preferiti = prezziPreferiti(prodotto, scelta, contesto);
+  const tutte = seguite(prodotto, scelta);
+
+  const torna = bottoneIndietro(f);
+  const testata = sheetHeader(f.titolo, f.copertina, descrizione(gioco));
+
+  const scala = el("section", { className: "piattaforme" });
+  const disegnaScala = () => scala.replaceChildren(...nodiScala(f));
+  disegnaScala();
+
+  // One edition per platform in the list (Cala, 03/12/2026): for a platform in the list,
+  // another edition replaces its entry at once, with the same types and date of adding.
+  const salvataOra = voce();
+  const selezione = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
+  selezione.dataset.fuoco = "edizione";
+  selezione.addEventListener("change", async () => {
+    const altra = selezione.value;
+    const salvata = voce();
+    if (!salvata) {
+      // Another edition: the types pressed here that it sells.
+      const vende = typesWithOffers(altriPrezzi(prodotto, altra));
+      ridisegnata("edizione", premuti.filter((id) => vende.includes(id)), altra);
+      return;
+    }
+    ridisegnata("edizione", premuti, altra);
+    try {
+      const { id, dati } = documentoDesiderio({ ...gioco, titolo: salvata.data.titolo, gruppo: groupOf(salvata.data) }, prodotto, sceltaDi(gioco, altra, tipiDellaVoce(salvata.data)), letto, contesto, salvata.data);
+      await salvaVoce(id, dati, salvata.id);
+      if (id !== salvata.id) await desideri.delete(salvata.id);
+      if (foglio === f) avvisa(`In lista ora c'è l'edizione ${dati.edizione.nome} per ${breve}.`);
+    } catch (errore) {
+      if (foglio === f) avvisa(`La lista non è stata salvata: ${errore.message}`, true);
+    }
+  });
+  const edizioni = el("label", { className: "edizione", textContent: salvataOra ? "Edizione in lista " : "Edizione " }, selezione);
+
+  // The offer types: one button for each type on sale in this edition (and for those
+  // pressed), more than one at a time. They are the filter of the price and of the other
+  // prices, and what the block of the list follows. One always stays pressed.
+  const gettoni = FILTERS.filter((t) => inVendita.includes(t.id) || premuti.includes(t.id)).map((t) => {
+    const premuto = premuti.includes(t.id);
+    const gettone = bottone("gettone", t.label, () => {
+      const altri = premuto ? premuti.filter((id) => id !== t.id) : [...premuti, t.id];
+      if (altri.length) ridisegnata(`tipo:${t.id}`, altri);
+    }, { fuoco: `tipo:${t.id}` });
+    gettone.setAttribute("aria-pressed", String(premuto));
+    return gettone;
+  });
+  const tipiOfferta = el("div", { className: "tipi", role: "group" }, el("span", { id: "tipi-titolo", textContent: "Tipi di offerta" }), el("div", {}, ...gettoni));
+  tipiOfferta.setAttribute("aria-labelledby", "tipi-titolo");
 
   const azioni = el("div", { className: "azioni" });
   const prezzo = el("section", { className: "prezzo" });
+  const chiConviene = worthIt({ occasione: occasione(null, migliore, ufficiale, preferiti, contesto.soglia, letto), migliore, ufficiale });
+  // A PC store the user crossed out, or left without a tick while others have one.
+  const nonScelto = !ufficiale && tutte.some((o) => officialId(o, scelta.piattaforma, contesto.paese) !== null && !counts(o, scelta, contesto));
   if (migliore) {
     azioni.append(bottone("pieno", "Apri l'offerta", () => apriNelBrowser(linkOfferta(migliore))));
-    prezzo.append(...priceLines(migliore, etichettaAttivazione(statoOfferta(migliore, contesto.paese), migliore)), confronto(migliore, ufficiale));
+    prezzo.append(
+      ...priceLines(migliore, ...useLabels(migliore, statoOfferta(migliore, contesto.paese), linguaOfferta(migliore))),
+      confronto(migliore, ufficiale, nonScelto),
+      worthLine(chiConviene));
   } else {
-    const dellEdizione = chiavi(prodotto, edizione);
-    // Senza i siti evitati ci sarebbe una chiave utilizzabile? Allora il motivo sono quelli.
+    // Senza i negozi evitati o ignorati ci sarebbe un'offerta utilizzabile? Allora il motivo sono quelli.
     // «Potresti usare», non «si attivano»: tra quelle può essercene una dalla regione non chiara.
-    const perISitiEvitati = dellEdizione.some((o) => statoOfferta(o, contesto.paese) !== "no");
-    const motivo = !dellEdizione.length
-      ? "Nessuna chiave in vendita per questa edizione."
-      : perISitiEvitati
-        ? `Le chiavi che potresti usare ${nelPaese(contesto.paese)} sono solo di siti che eviti.`
-        : `Nessuna chiave di questa edizione si attiva ${nelPaese(contesto.paese)}.`;
-    prezzo.append(el("p", { className: "nota", textContent: `${motivo} Guarda gli altri prezzi qui sotto.` }), confronto(migliore, ufficiale));
+    const perINegozi = tutte.some((o) => statoOfferta(o, contesto.paese) !== "no");
+    const [una, le] = onlyKeys(scelta.tipi) ? ["Nessuna chiave", "Le chiavi"] : ["Nessuna offerta", "Le offerte"];
+    const motivo = !tutte.length
+      ? `${una} in vendita per questa edizione.`
+      : perINegozi
+        ? `${le} che potresti usare ${nelPaese(contesto.paese)} sono solo di negozi che eviti.`
+        : onlyKeys(scelta.tipi)
+          ? `Nessuna chiave di questa edizione si attiva ${nelPaese(contesto.paese)}.`
+          : `Nessuna offerta di questa edizione si può usare ${nelPaese(contesto.paese)}.`;
+    prezzo.append(el("p", { className: "nota", textContent: tutte.length ? `${motivo} Guarda gli altri prezzi qui sotto.` : motivo }), confronto(migliore, ufficiale, nonScelto));
   }
   prezzo.append(azioni);
 
@@ -574,61 +1041,102 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   // il messaggio di stato si tocca, solo se si sta ancora guardando questo gioco in questa edizione.
   const questa = `${gioco.pagina}#${edizione}`;
   schedaAperta = questa;
-  const ancoraQui = () => document.body.dataset.vista === "scheda" && schedaAperta === questa;
+  const ancoraQui = () => document.body.dataset.vista === "scheda" && foglio === f && schedaAperta === questa;
 
-  // Evitare un sito: lo ricorda l'app, tra le impostazioni della skill. La scheda si
-  // ricalcola sui prezzi già letti (e con loro le voci di questa pagina già in lista), il
-  // resto della lista si riallinea.
-  const evita = async (negozio) => {
+  // Evitare un negozio: lo ricorda l'app, tra le impostazioni della skill (la x su quel
+  // negozio in «Negozi»). La scheda si ricalcola sui prezzi già letti (e con loro le voci delle
+  // pagine lette qui), il resto della lista si riallinea.
+  const evita = async (idNegozio, negozio) => {
     try {
-      // Si riparte dall'elenco com'è adesso nell'app, non dalla copia letta all'apertura.
+      // Si riparte dai segni come sono adesso nell'app, non dalla copia letta all'apertura.
       usaImpostazioni(await personal.settings.get());
-      if (!evitato({ negozio }, contesto.evitati)) {
-        usaImpostazioni(await personal.settings.set("siti-evitati", [...contesto.evitati, negozio]));
+      if (contesto.segni[idNegozio] !== "no") {
+        usaImpostazioni(await personal.settings.set("negozi", { ...contesto.segni, [idNegozio]: "no" }));
       }
     } catch (errore) {
       throw new Error(`Non sono riuscito a evitare ${negozio}: ${errore.message}`);
     }
-    if (ancoraQui()) mostraScheda(gioco, prodotto, edizione, letto, indietro, "lista");
-    await aggiornatore.registra(gioco.pagina, prodotto);
+    if (ancoraQui()) ridisegnata("lista");
+    for (const letta of f.lette.values()) await aggiornatore.registra(letta.gioco.pagina, letta.prodotto);
     allineaLista();
   };
 
   /** La domanda di un avviso, con i suoi bottoni. L'ultimo è sempre quello che non cambia nulla. */
   const chiedi = (conferma) =>
-    chiediConferma(conferma.testo, conferma.tipo === "nessuna-chiave"
-      ? [["Aggiungi lo stesso", "aggiungi", "pieno"], ["Annulla", null, "quieto"]]
-      : [[`Evita ${conferma.negozio}`, "evita", "pieno"], ["Tienilo", "tieni", "contorno"], ["Annulla", null, "quieto"]]);
+    chiediConferma(conferma.testo, conferma.tipo === "da-verificare"
+      ? [[`Evita ${conferma.negozio}`, "evita", "pieno"], ["Tienilo", "tieni", "contorno"], ["Annulla", null, "quieto"]]
+      : [["Aggiungi lo stesso", "aggiungi", "pieno"], ["Annulla", null, "quieto"]]);
 
-  // Aggiungere alla lista: prima gli avvisi sulla regione (avvisi.js), poi il documento, che
-  // porta i prezzi appena letti e vale per chi compra in quel momento.
+  // Aggiungere alla lista, o far seguire altri tipi: prima gli avvisi (avvisi.js), poi il
+  // documento, che porta i prezzi appena letti e vale per chi compra in quel momento. The
+  // types are the block's: the other platforms in the list follow them too, with the prices
+  // read in this sheet (or, if their page did not arrive, at its next update).
   const aggiungi = async () => {
-    const { aggiungere, nota } = await percorsoAggiunta(prodotto, edizione, { contesto: () => contesto, chiedi, evita });
+    const { aggiungere, nota } = await percorsoAggiunta(prodotto, scelta, { contesto: () => contesto, chiedi, evita });
     if (!aggiungere) return;
-    const documento = documentoDesiderio(gioco, prodotto, edizione, letto, contesto);
-    await desideri.put(documento.id, documento.dati);
-    if (ancoraQui()) avvisa(nota ?? "");
+    const blocco = bloccoDel(f);
+    const gruppo = blocco.length ? groupOf(blocco[0].data) : null;
+    const prima = voce();
+    // A platform of a game already in the list takes the game's title (the site may write
+    // «Elden Ring PS5»): the row keeps its name whichever platform stays first.
+    const documento = documentoDesiderio({ ...gioco, titolo: f.titolo, gruppo }, prodotto, scelta, letto, contesto, prima?.data ?? null);
+    await salvaVoce(documento.id, documento.dati, prima?.id ?? documento.id);
+    if (prima && prima.id !== documento.id) await desideri.delete(prima.id);
+    let altre = 0;
+    for (const altra of blocco) {
+      if (altra.data.prodotto === gioco.id || sameTypes(tipiDellaVoce(altra.data), scelta.tipi)) continue;
+      const letta = f.lette.get(pageKey(altra.data.pagina));
+      const suo = giocoDaDocumento(altra.data);
+      if (letta) {
+        await salvaVoce(altra.id, documentoDesiderio(suo, letta.prodotto, sceltaDi(suo, altra.data.edizione.id, scelta.tipi), letta.letto, contesto, altra.data).dati);
+      } else {
+        await salvaVoce(altra.id, conTipi(altra.data, scelta.tipi));
+        aggiornatore.aggiornaPagina(altra.data.pagina);
+      }
+      altre++;
+    }
+    const tutte = altre ? `Tutte le piattaforme di ${f.titolo} ora seguono ${typesLabel(scelta.tipi)}.` : "";
+    if (ancoraQui()) avvisa([nota, tutte].filter(Boolean).join(" "));
   };
 
-  const idVoce = documentoDesiderio(gioco, prodotto, edizione, letto, contesto).id;
-  const perLaLista = bottone("contorno", "", async () => {
+  // The buttons for the list say what goes in: «Aggiungi chiavi e dischi alla lista», or the
+  // platform when the game is already in the list on another one; for a platform already
+  // there, «Togli dalla lista» and, with other types pressed, «Segui …».
+  const perLaLista = el("div", { className: "per-la-lista" });
+  const occupata = async (lavoro) => {
+    const premuto = document.activeElement?.dataset?.fuoco;
     // Un secondo tocco mentre il primo è in corso non deve rifare la stessa cosa.
-    perLaLista.disabled = true;
+    for (const b of perLaLista.querySelectorAll("button")) b.disabled = true;
     try {
-      if (inLista(idVoce)) await togli(idVoce);
-      else await aggiungi();
+      await lavoro();
     } catch (errore) {
       // «Evita» che non riesce ha già il suo messaggio; il resto sono scritture della lista.
       avvisa(errore.message.startsWith("Non sono riuscito a evitare") ? errore.message : `La lista non è stata salvata: ${errore.message}`, true);
     } finally {
-      perLaLista.disabled = false;
+      for (const b of perLaLista.querySelectorAll("button")) b.disabled = false;
+      // A question closed, or a button gone, leaves the focus nowhere: back on the button
+      // that was pressed, or on the one that took its place.
+      if (premuto && ancoraQui() && document.activeElement === document.body) (conFuoco(premuto) ?? conFuoco("lista"))?.focus();
     }
-  }, { fuoco: "lista" });
-  const aggiornaBottone = () => (perLaLista.textContent = inLista(idVoce) ? "Togli dalla lista" : "Aggiungi alla lista");
-  aggiornaBottone();
+  };
+  const cosa = typesLabel(scelta.tipi);
+  const disegnaPerLaLista = () => {
+    const salvata = voce();
+    const blocco = bloccoDel(f);
+    const altrePiattaforme = blocco.some((v) => v.data?.prodotto !== gioco.id);
+    if (salvata) {
+      const stessiTipi = sameTypes(tipiDellaVoce(salvata.data), scelta.tipi);
+      perLaLista.replaceChildren(
+        stessiTipi ? "" : bottone("contorno", `Segui ${cosa}`, () => occupata(aggiungi), { fuoco: "segui" }),
+        bottone("contorno", altrePiattaforme ? `Togli ${breve} dalla lista` : "Togli dalla lista", () => occupata(() => togli(salvata.id)), { fuoco: "lista" }));
+    } else {
+      perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
+    }
+  };
+  disegnaPerLaLista();
   azioni.append(perLaLista);
 
-  const elenco = el("ul", { className: "prezzi", id: "altri-prezzi", hidden: Boolean(migliore) }, ...tutte.map(rigaPrezzo));
+  const elenco = el("ul", { className: "prezzi", id: "altri-prezzi", hidden: Boolean(migliore) }, ...tutte.map((o) => rigaPrezzo(o, scelta)));
   const etichettaElenco = () => (elenco.hidden ? `Mostra gli altri prezzi (${tutte.length})` : "Nascondi gli altri prezzi");
   const mostra = bottone("quieto", etichettaElenco(), () => {
     elenco.hidden = !elenco.hidden;
@@ -643,11 +1151,21 @@ function mostraScheda(gioco, prodotto, edizione, letto, indietro, fuoco = "titol
   const fotografia = el("p", { className: "nota" },
     bottone("quieto", "Apri la pagina su Allkeyshop", () => apriNelBrowser(gioco.pagina)));
 
-  cambiaVista("scheda", aggiornaBottone);
-  vista.replaceChildren(el("article", { className: "scheda" }, torna, testata, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, mostra, elenco, fotografia));
+  cambiaVista("scheda", () => {
+    // Whoever was on a button that goes away («Segui …», once followed) moves on to the one that stays.
+    const dentro = perLaLista.contains(document.activeElement);
+    conIlFuoco(disegnaPerLaLista);
+    if (dentro && !perLaLista.contains(document.activeElement)) conFuoco("lista")?.focus();
+    // A platform that arrives, or leaves the list, moves the ladder: the focus stays on its row.
+    conIlFuoco(disegnaScala);
+  });
+  vista.replaceChildren(el("article", { className: "scheda" },
+    torna, testata, scala, prodotto.edizioni.length > 1 ? edizioni : "", gettoni.length > 1 ? tipiOfferta : "", prezzo, tutte.length ? mostra : "", elenco, fotografia));
   conFuoco(fuoco)?.focus();
 }
 
+// Il gioco e l'edizione della scheda che si sta guardando (vedi `ancoraQui` in `mostraScheda`).
+let schedaAperta = null;
 // How to leave the game sheet on screen: back where it was opened from (onBack, Esc).
 let ritornoScheda = null;
 
@@ -655,31 +1173,38 @@ let ritornoScheda = null;
  * Back from a game sheet: to where it was opened from, with the focus on that game. The
  * button is there only for apps without onBack.
  */
-function bottoneIndietro(gioco, indietro) {
+function bottoneIndietro(f) {
   ritornoScheda = () => {
-    indietro();
-    conFuoco(`apri:${gioco.pagina}`)?.focus();
+    f.indietro();
+    conFuoco(f.ritorno)?.focus();
   };
   return conOnBack ? "" : bottone("quieto", "Indietro", ritornoScheda, { fuoco: "indietro" });
 }
 
 /**
  * The sheet of a game in the list, drawn at once from its saved document while the fresh
- * page is on its way (saved.js): the price block as it was saved, no actions yet. Returns
- * `failed`, which says on the sheet that the fresh prices did not arrive.
+ * page is on its way (saved.js): the platforms on their way, the price block as it was
+ * saved, no actions yet. Returns `failed`, which says on the sheet that the fresh prices did
+ * not arrive.
  */
-function showSaved(gioco, dati, indietro) {
+function showSaved(f, gioco, dati) {
   const sheet = savedSheet(dati, contesto);
-  const header = sheetHeader(sheet.title, coverKey(dati), descrizione(gioco), `Edizione ${sheet.edition}`);
+  const header = sheetHeader(sheet.title, f.copertina, descrizione(gioco), `Edizione ${sheet.edition}`);
+  const scala = el("section", { className: "piattaforme" }, ...nodiScala(f));
 
-  // Prices computed for another country or for sites the user now avoids: price and
-  // source only, without the comparison, as the list row does.
+  // Prices computed for another country or with other marks on the shops: price and source
+  // only, without the comparison, as the list row does.
   const price = el("section", { className: "prezzo" });
-  const label = sheet.stale
-    ? el("em", { className: "etichetta", textContent: sheet.stale })
-    : sheet.activation ? etichettaAttivazione(sheet.activation, sheet.best) : "";
-  if (sheet.best) price.append(...priceLines(sheet.best, label), sheet.stale ? "" : confronto(sheet.best, sheet.official));
-  else price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale)}.` }), label ? el("p", { className: "stato-chiave" }, label) : "");
+  const labels = sheet.stale
+    ? [el("em", { className: "etichetta", textContent: sheet.stale })]
+    : sheet.best ? useLabels(sheet.best, sheet.activation, sheet.best.lingua) : [];
+  const worth = sheet.stale ? [] : worthIt(dati);
+  if (sheet.best) {
+    price.append(...priceLines(sheet.best, ...labels), sheet.stale ? "" : confronto(sheet.best, sheet.official),
+      worthLine(worth));
+  } else {
+    price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale, tipiDellaVoce(dati))}.` }), labels.length ? el("p", { className: "stato-chiave" }, ...labels) : "");
+  }
 
   const readAt = quando(sheet.readAt);
   // Empty while the fresh prices arrive (at most the 5 seconds of the queue): it says only
@@ -687,8 +1212,8 @@ function showSaved(gioco, dati, indietro) {
   const note = el("p", { className: "nota", hidden: true });
   // A late answer for a sheet opened before must not draw over this one (see `ancoraQui`).
   schedaAperta = null;
-  cambiaVista("scheda", () => {});
-  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(gioco, indietro), header, price, note));
+  cambiaVista("scheda", () => scala.replaceChildren(...nodiScala(f)));
+  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(f), header, scala, price, note));
   conFuoco("titolo")?.focus();
   return {
     /** Says on the sheet why the fresh prices are missing; «Riprova» only when trying again can help. */
@@ -710,28 +1235,55 @@ const latestSaved = (dati) =>
   lista.find((v) => v.data?.pagina === dati.pagina && v.data?.edizione?.id === dati.edizione?.id)?.data ?? dati;
 
 /**
- * Opens a game's sheet by reading its page. `salvato`: the list document, when the game
- * comes from the list; the sheet shows it at once while the page arrives.
+ * Opens a game's sheet by reading its page, then the pages of its other platforms in the
+ * list. `salvato`: the list document, when the game comes from the list; the sheet shows it
+ * at once while the page arrives. `ritorno`: the focus key of the row it was opened from.
  */
-function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null) {
+function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`) {
+  const f = nuovoFoglio(gioco, indietro, ritorno);
+  foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
-    const saved = salvato ? showSaved(gioco, salvato, indietro) : null;
+    const saved = salvato ? showSaved(f, gioco, salvato) : null;
     try {
-      const html = await pagina(gioco.pagina, { priorita: true, utile: attuale });
-      if (html === undefined) return;
-      const prodotto = leggiProdotto(html);
-      // Se il gioco è già in lista, i prezzi appena letti aggiornano anche la lista.
-      aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
-      if (!attuale()) return;
+      // From the results nothing is on screen while the turn comes: the countdown says how
+      // long. If the app's pace refuses the request, it starts again from the app's time
+      // and the request is made once more by itself.
+      const counting = (ms) => !saved && attuale() && ms >= 500 && startCountdown(gioco.titolo, ms);
+      counting(await coda.userWait());
+      const letta = await leggiPiattaforma(f, gioco, { onWait: counting, utile: () => foglio === f && attuale() });
+      if (!letta || !attuale() || foglio !== f) return;
+      const { prodotto } = letta;
+      // From the results, the game's platforms already in the list are known only now, from
+      // the «Platforms» row of the page: the sheet takes the title and the cover of their row.
+      const blocco = bloccoDel(f);
+      if (blocco.length) {
+        const primo = addedFirst(blocco).data;
+        Object.assign(f, { titolo: primo.titolo, copertina: coverKey(primo) });
+      }
+      const key = pageKey(gioco.pagina);
       const edizione = prodotto.edizioni.some((e) => e.id === edizioneVoluta) ? edizioneVoluta : edizionePredefinita(prodotto);
       if (!edizione) throw Object.assign(new Error(`Al momento «${gioco.titolo}» non ha offerte.`), { noOffers: true });
+      f.edizioni.set(key, edizione);
       // Whoever waited on the saved sheet's «Indietro» stays there.
       const fuoco = document.activeElement?.dataset?.fuoco === "indietro" ? "indietro" : "titolo";
-      mostraScheda(gioco, prodotto, edizione, new Date(), indietro, fuoco);
+      mostraScheda(f, key, fuoco);
       avvisa(edizioneVoluta && edizione !== edizioneVoluta ? "L'edizione che avevi in lista non ha offerte in questo momento: ecco un'altra edizione." : "");
+      // The other platforms of the game in the list: read too, so the ladder has fresh prices.
+      for (const voce of bloccoDel(f)) {
+        if (pageKey(voce.data.pagina) !== key) leggiPiattaforma(f, giocoDaDocumento(voce.data)).catch(() => {});
+      }
     } catch (errore) {
-      if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, indietro, edizioneVoluta, latestSaved(salvato)));
+      // The other platforms are read only after this page: without it, the ladder shows their
+      // saved prices («Prezzo salvato») instead of waiting for them.
+      for (const voce of bloccoDel(f)) {
+        const altra = pageKey(voce.data.pagina);
+        if (altra && !f.lette.has(altra) && !f.carico.has(altra)) f.falliti.set(altra, errore.message);
+      }
+      if (foglio === f) ridisegna();
+      if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, indietro, edizioneVoluta, latestSaved(salvato), ritorno));
       throw errore;
+    } finally {
+      if (attuale()) stopCountdown();
     }
   });
 }
@@ -744,62 +1296,202 @@ function aggiorna(lavoro) {
   ridisegna();
 }
 
-function rigaLista(voce) {
-  const { data } = voce;
-  const gioco = rigaGioco(
-    { titolo: data.titolo, copertina: covers.get(coverKey(data)), key: coverKey(data), dettaglio: `${data.edizione.nome}, ${data.piattaforma.nome}` },
-    () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data),
-    `apri:${data.pagina}:${voce.id}`,
-  );
 
-  const prezzo = el("div", { className: "prezzo-riga" });
-  // I prezzi valgono per chi comprava quando sono stati calcolati: finché una voce non è
-  // stata riaggiornata per questo paese e questi siti evitati (o viene dalla 1.0.0) non dice
-  // nulla sull'attivazione, e avverte che è da riaggiornare.
-  const stale = staleLabel(data, contesto);
-  const perQuestoPaese = !stale;
-  if (data.migliore) {
-    prezzo.append(el("b", { textContent: euro(data.migliore.centesimi) }), el("span", { textContent: data.migliore.negozio }));
-    const r = risparmio(data.migliore, data.ufficiale);
-    if (r && r.centesimi > 0) {
-      const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
-      barra.firstChild.style.width = `${100 - r.percento}%`;
-      prezzo.append(barra, el("span", { textContent: `${r.percento}% in meno di ${data.ufficiale.negozio}` }));
+/**
+ * The prices of a block in the list row, in a column on the right: one per platform, the
+ * lowest first and bigger, each with its own labels under it (activation, language, «da
+ * riaggiornare»). «Conviene» is left of the price it is about (Cala, 04/12/2026): on the first
+ * price it lies over the end of the title's line, and the title runs under it. With more
+ * platforms, the one that counts in the cost of the list says so (costo.js, `contato`); with
+ * one, the shop and the bar of the saving, as before.
+ */
+function prezziDelBlocco(voci, contato) {
+  const piu = voci.length > 1;
+  const colonna = el("div", { className: piu ? "prezzo-riga scala-riga" : "prezzo-riga" });
+  for (const [i, voce] of voci.entries()) {
+    const { data } = voce;
+    const stale = vecchia(data);
+    const blocco = el("div", { className: i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo" });
+    if (!piu && !data.migliore) {
+      blocco.append(el("span", { className: "nota-prezzo", textContent: noKeyText(stale, tipiDellaVoce(data)) }));
+      if (stale) blocco.append(el("div", { className: "segni" }, el("span", { className: "da-rileggere", textContent: stale })));
+      colonna.append(blocco);
+      continue;
     }
-  } else {
-    prezzo.append(el("span", { textContent: noKeyText(stale) }));
+    const conviene = convieneOra(data) ? el("em", { className: i === 0 ? "etichetta occasione sopra" : "etichetta occasione", textContent: "Conviene" }) : "";
+    blocco.append(el("div", { className: "cifra-riga" }, el("span", { className: "valore" }, conviene,
+      piu ? el("span", { className: "nome", textContent: shortName(data.piattaforma) }) : "",
+      data.migliore ? el("b", { textContent: euro(data.migliore.centesimi) }) : el("span", { className: "senza", textContent: "nessuna offerta" }))));
+    if (!piu) {
+      blocco.append(el("span", { className: "negozio", textContent: data.migliore.negozio }));
+      const r = risparmio(data.migliore, data.ufficiale);
+      if (r && r.centesimi > 0) {
+        const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
+        barra.firstChild.style.width = `${100 - r.percento}%`;
+        blocco.append(barra, el("span", { className: "negozio", textContent: `${r.percento}% in meno di ${data.ufficiale.negozio}` }));
+      }
+    }
+    if (contato?.voce.id === voce.id) {
+      const testo = contato.attesa ? `Nel totale al posto di ${shortName(contato.attesa.data.piattaforma)}` : contato.scelta ? "Nel totale, scelta tua" : "Nel totale";
+      blocco.append(el("span", { className: contato.scelta ? "nel-totale scelta" : "nel-totale", textContent: testo }));
+    } else if (contato?.attesa?.id === voce.id) {
+      // The choice stays: it counts again as soon as this platform has a price.
+      blocco.append(el("span", { className: "nel-totale scelta", textContent: "Scelta tua, ora senza prezzo" }));
+    }
+    // Until an entry is read again for this country and these marks, its prices say nothing on the activation.
+    const segni = stale ? [el("span", { className: "da-rileggere", textContent: stale })]
+      : data.migliore ? useLabels(data.migliore, data.migliore.attivabile, data.migliore.lingua) : [];
+    if (segni.length) blocco.append(el("div", { className: "segni" }, ...segni));
+    colonna.append(blocco);
   }
+  return colonna;
+}
 
+/** A row of the list: a game with its platforms (a block, ordine.js). */
+function rigaBlocco(blocco, sola = false) {
+  const { voci } = blocco;
+  const primo = lowest(blocco);
+  const { data } = addedFirst(voci);
+  const tipi = tipiDellaVoce(primo.data);
+  const piu = voci.length > 1;
+  const edizioni = [...new Set(voci.map((v) => v.data.edizione.nome))];
+  const dettaglio = (piu ? edizioni : [data.edizione.nome, data.piattaforma.nome]).concat(onlyKeys(tipi) ? [] : [typesLabel(tipi)]);
+  const fuoco = `apri:blocco:${blocco.gruppo}|`;
+  // Title, cover and cost are the whole game's, also when a filter shows only some of its platforms.
+  const tutte = sola ? [] : inGroup(lista, blocco.gruppo);
+  const intero = tutte.length ? { voci: tutte } : blocco;
+  const copertina = addedFirst(intero.voci).data;
+  const titolo = copertina.titolo ?? "";
+  const gioco = rigaGioco(
+    { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio: dettaglio.join(", "), nastro: true },
+    () => {
+      // A row held down does not open the sheet (tieniFermo).
+      if (!(presaLunga.fuoco === fuoco && Date.now() < presaLunga.fino)) apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco);
+    },
+    fuoco,
+  );
+  tieniFermo(gioco);
+  gioco.querySelector(".titolo-riga").dataset.gruppo = blocco.gruppo;
+
+  // Under the title, the long sentence of «Conviene»: who makes it worth it.
   const etichette = el("div", { className: "etichette" });
-  if (stale) etichette.append(el("span", { textContent: stale }));
-  if (perQuestoPaese && data.migliore?.attivabile) etichette.append(etichettaAttivazione(data.migliore.attivabile, data.migliore));
-  if (perQuestoPaese && data.occasione && data.migliore && data.ufficiale) {
-    etichette.append(
-      el("em", { className: "etichetta occasione", textContent: "Conviene l'ufficiale" }),
-      el("span", { textContent: testoConviene(data.migliore, data.ufficiale) }));
+  for (const voce of voci) {
+    const testo = vecchia(voce.data) ? null : testoOccasione(voce.data);
+    if (testo) etichette.append(el("span", { textContent: piu ? `${shortName(voce.data.piattaforma)}: ${testo.testo}` : testo.testo }));
   }
 
-  const errore = aggiornatore.errore(voce.id);
-  const inCorso = aggiornatore.inCorso(data.pagina);
+  const pagine = [...new Set(voci.map((v) => v.data.pagina))];
+  const errore = voci.map((v) => aggiornatore.errore(v.id)).find(Boolean);
+  const inCorso = pagine.some((p) => aggiornatore.inCorso(p));
+  const vecchio = voci.map((v) => v.data.aggiornato).sort()[0];
   const situazione = el("span", {
     className: errore && !inCorso ? "errore" : "",
-    textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(data.aggiornato)}`,
+    textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
   });
   const piede = el("div", { className: "piede" }, situazione,
-    bottone("quieto", "Aggiorna", () => aggiorna(aggiornatore.aggiornaPagina(data.pagina, { priorita: true })), {
-      fuoco: `aggiorna:${voce.id}`, etichetta: `Aggiorna i prezzi di ${data.titolo}`,
+    bottone("quieto", "Aggiorna", () => aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true })))), {
+      fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
     }),
-    bottone("quieto", "Togli", () => togli(voce.id).catch((errore) => avvisa(`La lista non è stata salvata: ${errore.message}`, true)), {
-      fuoco: `togli:${voce.id}`, etichetta: `Togli ${data.titolo} dalla lista`,
+    bottone("quieto", "Togli", () => togliTutte(voci).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), {
+      fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
     }));
-  return el("li", { className: "voce" }, gioco, prezzo, etichette.childNodes.length ? etichette : "", piede);
+  // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
+  const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
+  // With no price on any platform the game adds nothing: no platform is «Nel totale».
+  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null), etichette.childNodes.length ? etichette : "", piede);
 }
+
+// ---- Il titolo che scorre ------------------------------------------------------
+// The title of a list row runs right to left when it does not fit with «Conviene» (Cala,
+// 04/12/2026), in a loop with a short stop. It stops while the mouse is over the row (CSS) and
+// while a finger holds it; a row held down does not open the sheet, select its text or open the
+// system menu, a short tap opens it. With reduced motion it does not run and ends with «…».
+
+/** Pixels per second of a running title. */
+const PASSO = 40;
+// How long a press must last to be a hold, not a tap.
+const PRESA_MS = 450;
+// The row a finger holds now (`fuoco`), and the row just held: until `fino` its click is not a tap.
+let presa = null;
+let presaLunga = { fuoco: null, fino: 0 };
+
+function tieniFermo(riga) {
+  riga.addEventListener("pointerdown", (evento) => {
+    if (evento.pointerType === "mouse") return;
+    lasciaPresa();
+    riga.classList.add("premuto");
+    const timer = setTimeout(() => { if (presa) presa.lunga = true; }, PRESA_MS);
+    presa = { fuoco: riga.dataset.fuoco, lunga: false, timer };
+  });
+  // The long press of a touch opens no menu and selects nothing.
+  riga.addEventListener("contextmenu", (evento) => { if (presa) evento.preventDefault(); });
+  // A row drawn again while the finger holds it stays still.
+  if (presa?.fuoco === riga.dataset.fuoco) riga.classList.add("premuto");
+}
+
+function lasciaPresa() {
+  if (!presa) return;
+  clearTimeout(presa.timer);
+  // The click that follows the end of a hold is not a tap.
+  if (presa.lunga) presaLunga = { fuoco: presa.fuoco, fino: Date.now() + 600 };
+  presa = null;
+  for (const riga of document.querySelectorAll(".gioco.premuto")) riga.classList.remove("premuto");
+}
+for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tipo, lasciaPresa, true);
+
+/**
+ * Decides which titles of the list run: those that do not fit before «Conviene» (or the end of
+ * their line). A title drawn again keeps the point its loop had reached (`tempi`, by game).
+ */
+function misuraTitoli(tempi = new Map()) {
+  const spazio = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const misure = [...corpoLista.querySelectorAll(".titolo-riga")].map((box) => {
+    const b = box.getBoundingClientRect();
+    const sopra = box.closest(".voce")?.querySelector(".etichetta.occasione.sopra");
+    const limite = sopra ? Math.min(b.right, sopra.getBoundingClientRect().left - 6) : b.right;
+    // The text alone: the copy after it is there only while it runs.
+    box.classList.remove("scorre");
+    return { box, b, limite, largo: box.firstChild.getBoundingClientRect().width };
+  });
+  for (const { box, b, limite, largo } of misure) {
+    if (!b.width) continue;
+    const scorre = b.left + largo > limite + 0.5;
+    box.style.setProperty("--coperto", `${Math.max(0, b.right - limite)}px`);
+    if (!scorre) continue;
+    const distanza = largo + spazio;
+    box.style.setProperty("--distanza", `${distanza}px`);
+    box.style.setProperty("--durata", `${Math.max(distanza / PASSO / 0.85, 6).toFixed(2)}s`);
+    box.classList.add("scorre");
+    const prima = tempi.get(box.dataset.gruppo);
+    const giro = box.firstChild.getAnimations?.()[0];
+    if (giro && Number.isFinite(prima)) giro.currentTime = prima;
+  }
+}
+
+/** Where the running titles are in their loop, by game, before the list is drawn again. */
+const tempiTitoli = () =>
+  new Map([...corpoLista.querySelectorAll(".titolo-riga.scorre")].map((box) => [box.dataset.gruppo, box.firstChild.getAnimations?.()[0]?.currentTime]));
+
+let misuraInAttesa = null;
+/** Measures the titles at the next frame, once however many times the list is drawn before it. */
+function misuraPresto(tempi) {
+  if (misuraInAttesa) return;
+  misuraInAttesa = requestAnimationFrame(() => {
+    misuraInAttesa = null;
+    if (document.body.dataset.vista === "lista") misuraTitoli(tempi);
+  });
+}
+addEventListener("resize", () => misuraPresto(tempiTitoli()));
+document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
 /** Removes an entry (rows: errors said here; the sheet handles its own). */
 function togli(id) {
   const voce = lista.find((v) => v.id === id);
   return desideri.delete(id).then(() => dropCover(voce, id));
 }
+
+/** Removes every platform of a game. */
+const togliTutte = (voci) => Promise.all(voci.map((v) => togli(v.id)));
 
 /**
  * The cover of a game this device removed, when no other edition of it stays in the list.
@@ -812,50 +1504,137 @@ function dropCover(voce, id) {
   copertine.delete(key).catch(() => {});
 }
 
-// Il filtro in cima alla lista: solo i giochi che conviene comprare dal negozio ufficiale.
+// Search and filters of the list (ordine.js): they last as long as the skill is open.
+let filtriLista = { testo: "", tipo: "", negozio: "", piattaforma: "", edizione: "" };
+// Il filtro dei giochi che conviene comprare dal negozio ufficiale o da un preferito.
 let soloOccasioni = false;
 
-function disegnaLista() {
-  if (!lista.length) {
-    vista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
-    return;
-  }
-  const mostrate = soloOccasioni ? lista.filter((voce) => voce.data?.occasione && !daRileggere(voce.data, contesto)) : lista;
-  const righe = mostrate.map((voce) => {
-    try {
-      return rigaLista(voce);
-    } catch {
-      // Un documento di forma inattesa (scritto da una versione diversa) non deve nascondere gli altri.
-      return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-        bottone("quieto", "Togli", () => togli(voce.id), { fuoco: `togli:${voce.id}` }));
-    }
-  });
-  const totale = lista.reduce((somma, v) => somma + (v.data?.migliore?.centesimi ?? 0), 0);
-  const occupato = aggiornatore.occupato();
-  const tutto = bottone("quieto", "Aggiorna tutto", () => aggiorna(aggiornatore.aggiornaTutte()), { fuoco: "tutto" });
-  tutto.disabled = occupato;
-  vista.replaceChildren(
-    el("header", { className: "intestazione" },
-      el("div", {},
-        el("h1", { textContent: "La tua lista" }),
-        el("p", { textContent: `${lista.length === 1 ? "1 gioco" : `${lista.length} giochi`}, ${euro(totale)} ai prezzi migliori` }),
-        occupato ? el("p", { className: "nota", textContent: "Aggiorno i prezzi, una pagina ogni 5 secondi…" }) : ""),
-      tutto),
-    filtroOccasioni(),
-    righe.length
-      ? el("ul", { className: "giochi" }, ...righe)
-      : el("p", { className: "nota", textContent: "In questo momento nessun gioco della lista conviene comprarlo dal negozio ufficiale." }),
-  );
+/** Writes fields of the document `impostazioni/main`, keeping the others (another device may have written them). */
+async function salvaImpostazioni(campi) {
+  const prima = (await impostazioni.get("main"))?.data;
+  await impostazioni.put("main", { ...(prima && typeof prima === "object" ? prima : {}), ...campi });
 }
 
-function filtroOccasioni() {
-  const casella = el("input", { type: "checkbox", checked: soloOccasioni });
-  casella.dataset.fuoco = "filtro";
+const FILTRI_LISTA = [
+  // [key in filtriLista, key in filterOptions, label, «all»]
+  ["tipo", "tipi", "Tipo", "Tutti"],
+  ["negozio", "negozi", "Negozio", "Tutti"],
+  ["piattaforma", "piattaforme", "Piattaforma", "Tutte"],
+  ["edizione", "edizioni", "Edizione", "Tutte"],
+];
+
+/**
+ * The tools above the list, made once and kept while the list is drawn again (whoever is
+ * typing in the search does not lose the place): «Cerca nella lista» and «Ordina per» in
+ * view, the filters inside «Filtri».
+ */
+function creaStrumenti() {
+  const cercaNellaLista = el("input", { type: "search", placeholder: "Cerca nella lista", maxLength: 80 });
+  cercaNellaLista.setAttribute("aria-label", "Cerca nella lista");
+  cercaNellaLista.addEventListener("input", () => {
+    filtriLista = { ...filtriLista, testo: cercaNellaLista.value };
+    disegnaLista();
+  });
+  const ordina = el("select", {}, ...ORDERS.map((o) => el("option", { value: o.id, textContent: o.label })));
+  ordina.addEventListener("change", () => {
+    ordineLista = cleanOrder(ordina.value);
+    salvaImpostazioni({ ordine: ordineLista }).catch((e) => avvisa(`L'ordine non è stato salvato: ${e.message}`, true));
+    disegnaLista();
+  });
+  const menu = Object.fromEntries(FILTRI_LISTA.map(([chiave]) => {
+    const scelta = el("select");
+    scelta.addEventListener("change", () => {
+      filtriLista = { ...filtriLista, [chiave]: scelta.value };
+      disegnaLista();
+    });
+    return [chiave, scelta];
+  }));
+  const casella = el("input", { type: "checkbox" });
   casella.addEventListener("change", () => {
     soloOccasioni = casella.checked;
-    ridisegna();
+    disegnaLista();
   });
-  return el("label", { className: "filtro" }, casella, "Solo quelle che convengono");
+  const sommario = el("summary", { className: "quieto" });
+  const filtri = el("details", { className: "filtri-lista" }, sommario,
+    el("div", { className: "filtri" }, ...FILTRI_LISTA.map(([chiave, , etichetta]) => el("label", {}, etichetta, menu[chiave]))),
+    el("label", { className: "filtro" }, casella, "Solo quelle che convengono"));
+  const nodo = el("div", { className: "strumenti" },
+    el("div", { className: "riga-strumenti" }, cercaNellaLista, el("label", { className: "ordina" }, "Ordina per", ordina)), filtri);
+  let opzioni = "";
+  return {
+    nodo,
+    /** Brings the menus to the list as it is now: only the options present, and the order saved. */
+    aggiorna(blocchi) {
+      const presenti = filterOptions(lista);
+      const nuove = JSON.stringify(presenti);
+      if (nuove !== opzioni) {
+        opzioni = nuove;
+        for (const [chiave, elenco, , tutti] of FILTRI_LISTA) {
+          // A filter whose option has left the list (its last game, or the shop of its best price) goes back to all.
+          if (!presenti[elenco].some((o) => o.id === filtriLista[chiave])) filtriLista = { ...filtriLista, [chiave]: "" };
+          menu[chiave].replaceChildren(el("option", { value: "", textContent: tutti }),
+            ...presenti[elenco].map((o) => el("option", { value: o.id, textContent: o.nome, selected: o.id === filtriLista[chiave] })));
+        }
+      }
+      ordina.value = ordineLista;
+      casella.checked = soloOccasioni;
+      const attivi = FILTRI_LISTA.filter(([chiave]) => filtriLista[chiave]).length + Number(soloOccasioni);
+      sommario.textContent = attivi ? `Filtri (${attivi})` : "Filtri";
+      // From two games up; still there while something is filtered, so it can be undone.
+      nodo.hidden = blocchi < 2 && !attivi && !filtriLista.testo;
+    },
+  };
+}
+
+let strumenti = null;
+const testaLista = el("header", { className: "intestazione" });
+const corpoLista = el("div");
+
+function disegnaLista() {
+  const tutti = blocks(lista);
+  strumenti.aggiorna(tutti.length);
+  if (!lista.length) {
+    testaLista.replaceChildren();
+    corpoLista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
+    return;
+  }
+  const tempi = tempiTitoli();
+  const occasioni = soloOccasioni ? lista.filter((voce) => convieneOra(voce.data)) : lista;
+  const mostrati = shownBlocks(occasioni, ordineLista, filtriLista, convieneOra);
+  const righe = mostrati.flatMap((blocco) => {
+    try {
+      return [rigaBlocco(blocco)];
+    } catch {
+      // Un documento di forma inattesa (scritto da una versione diversa) non deve nascondere gli
+      // altri: the game's platforms are drawn one by one, and «Togli» removes only what is unreadable.
+      return blocco.voci.map((voce) => {
+        const sola = { gruppo: `${blocco.gruppo}:${voce.id}`, voci: [voce] };
+        try {
+          return rigaBlocco(sola, true);
+        } catch {
+          return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
+            bottone("quieto", "Togli", () => togliTutte([voce]).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), { fuoco: `togli:${sola.gruppo}|` }));
+        }
+      });
+    }
+  });
+  // One platform per game: the one Cala chose, else the cheapest (costo.js).
+  const totale = listCost(tutti.map((b) => b.voci));
+  const scelte = tutti.some((b) => b.voci.length > 1 && b.voci.some((v) => isChosen(v.data)));
+  const giro = aggiornatore.giro();
+  const tutto = bottone("quieto", "Aggiorna tutto", () => aggiorna(aggiornatore.aggiornaTutte(roundOrder(lista, ordineLista, convieneOra))), { fuoco: "tutto" });
+  tutto.disabled = aggiornatore.occupato();
+  testaLista.replaceChildren(
+    el("div", {},
+      el("h1", { textContent: "La tua lista" }),
+      el("p", { textContent: `${tutti.length === 1 ? "1 gioco" : `${tutti.length} giochi`}, ${euro(totale)} ${scelte ? "con le piattaforme che hai scelto" : "ai prezzi migliori"}` }),
+      giro ? el("p", { className: "nota", textContent: `Aggiorno ${giro.n} di ${giro.di}` }) : ""),
+    tutto);
+  const vuota = soloOccasioni && !filtriLista.testo && FILTRI_LISTA.every(([chiave]) => !filtriLista[chiave])
+    ? "In questo momento nessun gioco della lista conviene comprarlo dal negozio ufficiale o da un preferito."
+    : "Nessun gioco della lista corrisponde alla ricerca o ai filtri.";
+  corpoLista.replaceChildren(righe.length ? el("ul", { className: "giochi" }, ...righe) : el("p", { className: "nota", textContent: vuota }));
+  misuraPresto(tempi);
 }
 
 /** Va alla lista (navigazione): da qui in poi le risposte di ricerche e schede non servono più. */
@@ -863,6 +1642,8 @@ function apriLista() {
   richiesta++;
   cambiaVista("lista", () => conIlFuoco(disegnaLista));
   avvisa("");
+  strumenti ??= creaStrumenti();
+  vista.replaceChildren(testaLista, strumenti.nodo, corpoLista);
   disegnaLista();
 }
 
@@ -916,6 +1697,18 @@ desideri.onChange(async () => {
   }
 });
 
+// The order chosen on another device arrives here too (the search filters do not travel).
+impostazioni.onChange(async () => {
+  try {
+    const ordine = cleanOrder((await impostazioni.get("main"))?.data?.ordine);
+    if (ordine === ordineLista) return;
+    ordineLista = ordine;
+    ridisegna();
+  } catch {
+    // The order on screen stays: the next change reads it again.
+  }
+});
+
 // A cover saved here or arriving from another device: the rows and the sheet show it.
 let coverReads = 0;
 copertine.onChange(async () => {
@@ -962,7 +1755,7 @@ $("cerca").addEventListener("submit", (evento) => {
 disegnaFiltri();
 apriLista();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
-// chi compra (un altro paese, altri siti evitati, voci della 1.0.0). The queue keeps 5
+// chi compra (un altro paese, altri segni sui negozi). The queue keeps 5
 // seconds from this device's last request to the site (or from the opening, in older apps).
 allineaLista();
 // The covers go after the price pages just queued: the prices come first.

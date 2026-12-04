@@ -2,15 +2,15 @@
 // page is on its way from Allkeyshop. No request and no cache: only the document's fields,
 // with the same rules as the list row.
 
-import { daRileggere, evitato } from "./aks.js";
+import { daRileggere, miglioreEvitato } from "./aks.js";
 
 /**
  * The label of an entry whose prices no longer hold for whoever buys now (another country,
- * other avoided sites): `null` when they still hold.
+ * other marks on the shops): `null` when they still hold.
  */
 export function staleLabel(dati, contesto) {
   if (!daRileggere(dati, contesto)) return null;
-  return dati.migliore && evitato(dati.migliore, contesto.evitati)
+  return miglioreEvitato(dati, contesto)
     ? `Eviti ${dati.migliore.negozio}: prezzo da riaggiornare`
     : "Prezzi da riaggiornare";
 }
