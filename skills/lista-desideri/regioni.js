@@ -107,6 +107,9 @@ export function nomePaese(codice) {
   }
 }
 
+/** The two capitals at the end of a shop's name («PS Store IT» → IT), or undefined. */
+const lastWord = (nome) => /\S ([A-Z]{2})$/.exec(String(nome ?? "").trim().replace(/\s+/g, " "))?.[1];
+
 /**
  * Il paese di un negozio della piattaforma che lo porta in fondo al nome («PS Store IT»),
  * o `null`. Vale solo per i negozi della piattaforma: un rivenditore con un paese nel nome
@@ -114,7 +117,7 @@ export function nomePaese(codice) {
  */
 export function paeseDelNegozio(nome) {
   // Spazi in più non devono nascondere la sigla: «PS Store  ES» è sempre il negozio spagnolo.
-  const sigla = /\S ([A-Z]{2})$/.exec(String(nome ?? "").trim().replace(/\s+/g, " "))?.[1];
+  const sigla = lastWord(nome);
   if (!sigla || sigla === "EU") return null;
   const paese = sigla === "UK" ? "GB" : sigla;
   // Due maiuscole che non sono un paese («Xbox PC») non lo diventano.
@@ -122,20 +125,42 @@ export function paeseDelNegozio(nome) {
 }
 
 /**
+ * The countries where a store sells, when the site marks it as the platform's or the
+ * publisher's own (`firstParty`, or `ufficiale`) and its name ends with a country: that
+ * country, or for a key shop the 27 of the Union with «EU» («Ubisoft Store EU»; an official
+ * store with «EU» is read by its label, as before). `null` for any other offer. The store
+ * says where one can buy; the label, where the key activates (Cala, 04/12/2026).
+ */
+export function soldIn(offerta) {
+  if (!offerta.ufficiale && !offerta.firstParty) return null;
+  if (!offerta.ufficiale && lastWord(offerta.negozio) === "EU") return UE;
+  const paese = paeseDelNegozio(offerta.negozio);
+  return paese ? [paese] : null;
+}
+
+/** A negation inside brackets: the explanation contradicts the region before it. */
+const negatedInBrackets = (label) => (label.match(/\([^)]*\)/g) ?? []).some((part) => words(part).some((w) => NEGATIONS.has(w)));
+
+/**
  * Se un'offerta si attiva nel paese: "si", "no" o "da-verificare" (regione non chiara).
- * - The platform's own store tied to a country decides by itself: on PS Store ES only who
- *   has the Spanish account buys, whatever region the site writes.
+ * - A store tied to a country (`soldIn`) sells only there: "no" anywhere else. The official
+ *   one decides by itself: on PS Store ES only who has the Spanish account buys, whatever
+ *   region the site writes. A key shop the site marks so (Ubisoft Store DE) is then read by
+ *   its label, like the others.
  * - A disc is never "no": its label says which edition it is, not where it works.
  * - Otherwise the label, read by parts; the text in brackets explains the region before it
- *   and does not count. With no region in the label, the site's sentence is read, for the
- *   same region words. More than one region: "si" if all of them hold, "no" if all of them are
+ *   and does not count, but a negation in it makes the label not clear (Cala, 04/12/2026).
+ *   With no region in the label, the site's sentence is read, for the same region words. More than one region: "si" if all of them hold, "no" if all of them are
  *   known and none holds («USA/UK» for Italy), otherwise not clear (Cala, 04/12/2026).
  */
 export function statoOfferta(offerta, paese) {
-  const delNegozio = offerta.ufficiale ? paeseDelNegozio(offerta.negozio) : null;
-  if (delNegozio) return delNegozio === paese ? "si" : "no";
+  const sold = soldIn(offerta);
+  if (sold && !sold.includes(paese)) return "no";
+  if (sold && offerta.ufficiale) return "si";
   if (offerta.fisico) return "da-verificare";
-  const label = languages(offerta.regione).rest.replace(/\([^)]*\)/g, " ");
+  const rest = languages(offerta.regione).rest;
+  if (negatedInBrackets(rest)) return "da-verificare";
+  const label = rest.replace(/\([^)]*\)/g, " ");
   let found = areas(label, true);
   if (found && !found.length) found = areas(offerta.frase, false);
   if (!found?.length) return "da-verificare";
