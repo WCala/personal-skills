@@ -584,9 +584,11 @@ catalogo e la versione installata resta. Se una versione nuova non deve girare s
 vecchia, o sui dati delle versioni di prima, controlla all'avvio anche
 `typeof personal.settings.setOptions === "function"`.
 
-Dopo la 0.1.4 l'app rifiuta `*.` e i nomi della rete di casa in `net.allow` e `net.pace`, e
-negli indirizzi che una skill chiede (vedi sopra). Le app fino alla 0.1.4 accettano ancora l'uno e gli altri: se una versione della tua
-skill non deve girare lì, metti in `minAppVersion` una versione successiva.
+Dopo la 0.1.4 l'app rifiuta `*.` e i nomi di questa macchina o della rete di casa in
+`net.allow` e `net.pace` (vedi sopra). Le app fino alla 0.1.4 li accettano ancora nel manifest
+e li mettono nella regola della skill per immagini e media; le loro richieste con `net` vanno
+già solo a indirizzi pubblici, dalla 0.1.3. Se una versione della tua skill non deve girare lì,
+metti in `minAppVersion` una versione successiva.
 
 ## Che cosa una skill non può fare, e perché
 

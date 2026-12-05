@@ -574,9 +574,11 @@ such as one with a `marks` setting: then the skill does not appear in its catalo
 installed version stays. If a new version must not run on an older app, or on the data of the
 versions before, also check `typeof personal.settings.setOptions === "function"` at start.
 
-After 0.1.4 the app refuses `*.` and names of the home network in `net.allow` and `net.pace`,
-and in the addresses a skill asks for (see above). The apps up to 0.1.4 still accept both: if a version of your skill must not run there,
-set `minAppVersion` to a later version.
+After 0.1.4 the app refuses `*.` and names of this machine or of the home network in
+`net.allow` and `net.pace` (see above). The apps up to 0.1.4 still accept them in the manifest
+and put them in the skill's policy for images and media; their requests through `net` already
+go only to public addresses, since 0.1.3. If a version of your skill must not run there, set
+`minAppVersion` to a later version.
 
 ## What a skill cannot do, and why
 
