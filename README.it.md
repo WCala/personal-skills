@@ -81,7 +81,7 @@ skill, 20 MB per file, 60 MB in tutto.
   "entry": "index.html",
   "icon": "icon.svg",
   "permissions": ["net"],
-  "net": { "allow": ["api.example.com", "*.example.com"] },
+  "net": { "allow": ["api.example.com", "www.example.com"] },
   "platforms": ["windows", "linux", "android"],
   "settings": [
     { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 }
@@ -100,8 +100,8 @@ skill, 20 MB per file, 60 MB in tutto.
 | `entry` | no | La pagina da aprire, un file `.html` dentro la skill. Predefinito `index.html`. |
 | `icon` | no | Percorso dell'icona dentro la skill: `.svg`, `.png`, `.webp`, `.jpg` o `.jpeg`, fino a 96 KB. |
 | `permissions` | no | `net` (rete). `notifications` è accettato ma non ancora attivo. L'archivio privato non richiede permessi. |
-| `net.allow` | con `net` | Gli host raggiungibili, come nomi in minuscolo con almeno un punto (niente indirizzi IP). `*.example.com` vale per i sottodomini, non per `example.com`. Non ammesso senza il permesso `net`. |
-| `net.pace` | con `net` | Il ritmo che la skill tiene con un sito: `{ "example.com": 5 }` vuol dire almeno 5 secondi tra due sue richieste a `example.com` o a un suo sottodominio. Un dominio semplice in minuscolo (senza `*.`), secondi interi da 1 a 60, al massimo 8 domini, mai un dominio dentro un altro. Vedi «Rete» qui sotto. |
+| `net.allow` | con `net` | Gli host raggiungibili, ciascuno per intero, come nomi in minuscolo con almeno un punto: niente indirizzi IP, niente `*.` (sotto molti nomi chiunque può aprire un sito), nessun nome di questa macchina o della rete di casa (`localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, con o senza il punto finale: l'app non li raggiunge). Non ammesso senza il permesso `net`. Se la tua skill aveva `*.example.com`, elenca gli host che usa (`www.example.com`, `api.example.com`): una copia già installata perde il modello, o il nome della rete di casa, e tiene gli altri host. |
+| `net.pace` | con `net` | Il ritmo che la skill tiene con un sito: `{ "example.com": 5 }` vuol dire almeno 5 secondi tra due sue richieste a `example.com` o a un suo sottodominio. Un dominio semplice in minuscolo (senza `*.`, mai un nome della rete di casa), secondi interi da 1 a 60, al massimo 8 domini, mai un dominio dentro un altro. Vedi «Rete» qui sotto. |
 | `platforms` | no | Vuoto o assente = tutte. Valori: `windows`, `linux`, `macos`, `android`. L'app non installa una skill su una piattaforma che non elenca. |
 | `provides` | no | Dati che la skill offrirà ai connettori, in sola lettura: `[{ "id": "…", "description": "…" }]`. Non ancora usato. |
 | `requires` | no | Solo per i connettori: le skill di cui leggono i dati. |
@@ -418,8 +418,9 @@ if (r.ok) {
 // r = { status, ok, url, headers, text(), json() }
 ```
 
-- Solo https, porta standard, nessuna credenziale nell'indirizzo, solo host in `net.allow`;
-  i reindirizzamenti si seguono (al massimo 5) e devono rispettare le stesse regole.
+- Solo https, porta standard, nessuna credenziale nell'indirizzo, solo host in `net.allow`, mai
+  un nome di questa macchina o della rete di casa (`localhost`, `.local`, `.lan`, `.internal`,
+  `.home.arpa`: rifiutati con `code` `address`); i reindirizzamenti si seguono (al massimo 5) e devono rispettare le stesse regole.
   Altrimenti la promessa viene rifiutata (per esempio «l'host «…» non è tra quelli
   dichiarati dalla skill»).
 - Metodi: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` è un testo. L'app toglie
@@ -582,6 +583,12 @@ che non sa leggere, come uno con un'impostazione `marks`: allora la skill non co
 catalogo e la versione installata resta. Se una versione nuova non deve girare su un'app più
 vecchia, o sui dati delle versioni di prima, controlla all'avvio anche
 `typeof personal.settings.setOptions === "function"`.
+
+Dopo la 0.1.4 l'app rifiuta `*.` e i nomi di questa macchina o della rete di casa in
+`net.allow` e `net.pace` (vedi sopra). Le app fino alla 0.1.4 li accettano ancora nel manifest
+e li mettono nella regola della skill per immagini e media; le loro richieste con `net` vanno
+già solo a indirizzi pubblici, dalla 0.1.3. Se una versione della tua skill non deve girare lì,
+metti in `minAppVersion` una versione successiva.
 
 ## Che cosa una skill non può fare, e perché
 
