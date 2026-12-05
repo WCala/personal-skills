@@ -69,6 +69,11 @@ for (const folder of folders) {
   // Every host written in full: Personal refuses `*.`, under which anyone can open a site.
   for (const h of m.net?.allow ?? [])
     if (String(h).startsWith("*.")) fail(folder, `net.allow non ammette «${h}»: scrivi ogni host per intero, per esempio «www.${String(h).slice(2)}»`);
+  // Never a name of this machine or of the home network: Personal refuses them, as the app does.
+  const LOCAL = /(^|\.)(localhost|local|lan|internal|home\.arpa)\.?$/i;
+  for (const [field, hosts] of [["net.allow", m.net?.allow ?? []], ["net.pace", Object.keys(m.net?.pace ?? {})]])
+    for (const h of hosts)
+      if (LOCAL.test(String(h))) fail(folder, `${field} non ammette «${h}»: i nomi di questa macchina o della rete di casa non si possono raggiungere`);
 
   const files = [];
   for (const rel of listFiles(dir)) {
