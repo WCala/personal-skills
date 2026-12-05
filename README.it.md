@@ -26,8 +26,10 @@ Qualunque repository fatto come questo può essere un catalogo:
 ```
 catalog.json            nome del catalogo e di chi lo cura (facoltativo)
 index.json              l'elenco che l'app legge (generato: non modificarlo a mano)
+index.signed.json       index.json firmato da chi cura il catalogo (vedi «Firmare un catalogo»)
 skills/<id>/            una cartella per skill: manifest.json, README.md, icona, pagina
 scripts/build-index.mjs lo script che genera index.json
+scripts/sign-index.mjs  lo script che lo firma
 .gitattributes          * -text: i file arrivano all'app byte per byte
 ```
 
@@ -39,6 +41,8 @@ scripts/build-index.mjs lo script che genera index.json
   con `node scripts/build-index.mjs`; `node scripts/build-index.mjs --check` controlla
   soltanto, ed esce con un errore se va rigenerato. Lo script legge la cartella, non il
   commit, e salta i nomi di file che iniziano con un punto.
+- **`index.signed.json`**: `index.json` firmato da chi cura il catalogo. Quando c'è, l'app
+  (dalla 0.1.5, su Linux e Android) legge solo quello: vedi «Firmare un catalogo».
 - **`.gitattributes`**: `* -text` impedisce a git di cambiare i fine riga. Le impronte si
   calcolano sui byte esatti, e un file convertito non coinciderebbe più.
 - **Aggiungere il catalogo all'app**: nelle Impostazioni, campo «Repository delle skill»,
@@ -49,6 +53,103 @@ scripts/build-index.mjs lo script che genera index.json
   computer. L'app somma le skill di tutti i cataloghi in elenco; se due pubblicano una
   skill con lo stesso id, vale quella del primo in elenco, ma una skill già usata resta legata
   al catalogo da cui è arrivata. Aggiungi solo cataloghi di cui ti fidi: chi li cura decide quali skill ti vengono proposte.
+
+## Firmare un catalogo
+
+Dalla 0.1.5, su Linux e Android, l'app si fida di un catalogo fin dove arriva la sua firma.
+Chi lo cura firma `index.json` con una chiave [minisign](https://jedisct1.github.io/minisign/)
+che tiene solo sul suo computer, e pubblica il risultato accanto, in `index.signed.json`. Chi
+ottiene l'accesso in scrittura al repository (un account o un token GitHub rubati) può cambiare
+i file e `index.json`, ma non firmarli: l'app installa e aggiorna solo ciò che la chiave ha
+firmato. `index.json` resta com'è: le app fino alla 0.1.4 leggono solo quello.
+
+### Il file
+
+```json
+{
+  "schema": 1,
+  "index": "<il testo esatto di index.json>",
+  "publicKey": "RWR4BfTypiEQlIXBfJfA9xVsU57u7X/2YNY/i7xERC0/uHScSAT7lnxa",
+  "signature": "untrusted comment: …\n<base64>\ntrusted comment: …\n<base64>\n",
+  "keyChange": {
+    "publicKey": "<la chiave precedente>",
+    "signature": "<firma minisign, con la chiave precedente, del testo della chiave nuova>"
+  }
+}
+```
+
+- `schema`: 1; un altro valore rifiuta il file. I campi sconosciuti si ignorano.
+- `index`: il testo esatto di `index.json`, come stringa JSON. I suoi byte UTF-8 sono ciò che
+  si firma, e l'unica cosa che l'app legge, dopo aver verificato la firma. Dentro,
+  `generatedAt` è obbligatorio (RFC 3339).
+- `publicKey`: la chiave pubblica minisign, la riga base64 di 56 caratteri del file `.pub`.
+- `signature`: il testo intero del file `.minisig`. Si accettano solo le firme «prehashed»
+  (quelle predefinite di minisign, senza `-l`).
+- `keyChange` (facoltativo, per cambiare chiave): `publicKey` è la chiave precedente, e
+  `signature` firma, con la chiave precedente, i 56 caratteri della `publicKey` nuova, senza a
+  capo. Un cambio per file.
+- Peso: al massimo 4 MiB + 64 KiB per il file, 2 MiB per `index` dopo la lettura.
+
+### Firmare
+
+Servono `minisign` (0.12 o successivo) e Node 22 o successivo. Copia
+`scripts/sign-index.mjs` di questo repository nella `scripts/` del tuo catalogo.
+
+1. Una volta, crea una chiave con una passphrase: `minisign -G -p <nome>.pub -s <nome>.key`.
+   Tieni la chiave segreta e la sua passphrase fuori dal repository, con una copia in un posto
+   sicuro: senza non puoi pubblicare nulla che le app che si fidano di te accettino. Pubblica
+   la chiave pubblica (la seconda riga del file `.pub`) dove chi usa il catalogo può
+   confrontarla, per esempio nel README del catalogo.
+2. Dopo ogni `node scripts/build-index.mjs`:
+   `node scripts/sign-index.mjs --key <nome>.key --public-key <nome>.pub`. minisign chiede la
+   passphrase; lo script controlla la firma con la chiave pubblica, controlla che
+   `generatedAt` sia una data vera, non più vecchia di quella dell'`index.signed.json` che
+   sostituisce (né uguale con un altro testo), e scrive il file. Lo script non legge mai la
+   chiave segreta: ne passa solo il percorso a minisign. `--expect-key <base64>` controlla
+   anche che la chiave sia quella attesa.
+3. Metti `index.json` e `index.signed.json` nello stesso commit.
+   `node scripts/sign-index.mjs --check` dice se `index.signed.json` corrisponde
+   all'`index.json` attuale e non è più vecchio di quello su `origin/main` (com'è in locale:
+   prima `git fetch`), né della stessa data con un altro testo; con `--expect-key` confronta
+   anche la chiave. Non verifica la firma.
+
+Per cambiare chiave, firma con la chiave nuova e aggiungi
+`--previous-key <vecchia>.key --previous-public-key <vecchia>.pub` (minisign chiede le due
+passphrase): le app che si fidavano della chiave vecchia passano a quella nuova.
+
+**Non annullare una pubblicazione con `git revert`.** L'app rifiuta un indice più vecchio di
+uno che ha già accettato, quindi un `index.signed.json` rimesso com'era blocca il catalogo per
+chi ha visto quello più nuovo. Si torna indietro in avanti: i file di prima con una versione
+più alta, l'indice rigenerato e firmato di nuovo.
+
+### Che cosa fa l'app
+
+- **Questo catalogo** (`WCala/personal-skills`, su qualunque ramo, scritto come
+  `WCala/personal-skills[@ramo]` o come il suo indirizzo `raw.githubusercontent.com`): la
+  sua chiave è scritta nell'app, la `publicKey` qui sopra. Un `index.signed.json` mancante o
+  rotto, un'altra chiave o un indice più vecchio lo bloccano, anche alla prima apertura.
+- **Ogni altro catalogo, comprese le cartelle locali**: il primo `index.signed.json` valido
+  fissa la sua chiave (fiducia al primo uso). Se su quel dispositivo è già installata una
+  skill di quel catalogo, la chiave non si fissa da sola: le Impostazioni mostrano «firma da
+  confermare», e gli aggiornamenti aspettano l'utente finché non preme «Fidati di questa
+  chiave».
+- **Un catalogo fissato** il cui file manca, è rotto, è firmato da un'altra chiave senza un
+  `keyChange` valido, o è più vecchio dell'ultimo accettato è **bloccato**: da lì non si
+  installa e non si aggiorna nulla, le skill già installate si aprono, e l'app dice perché.
+  Quando la chiave è cambiata senza `keyChange`, le Impostazioni possono offrire «Fidati della
+  chiave nuova», con le due chiavi da confrontare: mai per questo catalogo, né per una chiave
+  che il catalogo ha già lasciato, una chiave che imita quella fissata o un indice più
+  vecchio.
+- Un `index.signed.json` presente ma non valido blocca un catalogo anche se non è mai stato
+  fissato; solo un file assente vuol dire «non firmato».
+- **Un catalogo che non ha mai firmato** funziona come prima, segnato «non firmato»; i suoi
+  aggiornamenti non sono mai automatici.
+- La scheda mostra il README di una skill, e il catalogo la sua icona, solo se il loro sha256
+  coincide con l'indice (quello firmato, quando c'è).
+- Prima di installare, l'app controlla che la voce della skill sia quella che l'utente ha
+  visto nella scheda: se nel frattempo il catalogo è cambiato, lo dice e non installa nulla.
+
+Su Windows per ora non cambia nulla: l'app legge `index.json` come prima.
 
 ## Creare una skill
 
@@ -215,6 +316,8 @@ scheda corta, chiudi la parte per chi usa la skill con questa riga:
 - **Per scrivere una skill**: solo un editor di testo. Nessuna libreria, nessuna build:
   HTML, JavaScript e CSS come li legge il browser.
 - **Per generare `index.json`**: Node 22 o successivo, per `scripts/build-index.mjs`.
+- **Per firmarlo**: [minisign](https://jedisct1.github.io/minisign/) 0.12 o successivo, per
+  `scripts/sign-index.mjs`.
 - **Per provarla nell'app**: la versione di sviluppo di
   [personal-app](https://github.com/WCala/personal-app), che vuole Node 22+, Rust e i
   [prerequisiti di Tauri](https://tauri.app/start/prerequisites/) per il tuo sistema. Poi,
@@ -590,6 +693,9 @@ e li mettono nella regola della skill per immagini e media; le loro richieste co
 già solo a indirizzi pubblici, dalla 0.1.3. Se una versione della tua skill non deve girare lì,
 metti in `minAppVersion` una versione successiva.
 
+Le app fino alla 0.1.4 leggono solo `index.json` e ignorano `index.signed.json`: per loro un
+catalogo firmato è come gli altri.
+
 ## Che cosa una skill non può fare, e perché
 
 Una skill è codice scaricato da Internet, quindi l'app non si fida:
@@ -654,11 +760,17 @@ Con un catalogo in una cartella locale:
 Dopo ogni modifica ripeti il punto 2 e aumenta `version`: l'app propone «Aggiorna» e
 controlla i file nuovi con il nuovo `index.json`.
 
+Una cartella senza `index.signed.json` è un catalogo «non firmato»: tutto funziona, ma gli
+aggiornamenti chiedono sempre. Quando la firmi, l'app fissa la chiave: da lì firma di nuovo
+dopo ogni punto 2, altrimenti l'app continua a leggere l'ultimo indice firmato, e togliere
+`index.signed.json` blocca la cartella. Una cartella di prova si firma con una chiave fatta
+solo per le prove.
+
 ## Aggiornare una skill, e le regole di questo catalogo
 
-Per aggiornare una skill: modifica i file, **aumenta `version`** nel manifest e rigenera
-`index.json`, nello stesso commit. Senza il nuovo `index.json` l'app non vede la versione
-nuova e rifiuta i file modificati.
+Per aggiornare una skill: modifica i file, **aumenta `version`** nel manifest, rigenera
+`index.json` e firmalo, nello stesso commit. Senza i nuovi `index.json` e `index.signed.json`
+l'app non vede la versione nuova e rifiuta i file modificati.
 
 Regole di questo catalogo:
 
@@ -673,13 +785,17 @@ Regole di questo catalogo:
   a mano (Node 22 o successivo) prima di ogni commit e di nuovo dopo un merge, prima di
   spingere `main`. Se due rami hanno rigenerato `index.json`, dopo il merge va rigenerato
   ancora, non scelto tra le due versioni.
+- Chi cura il catalogo firma `index.signed.json` come ultimo passo di ogni modifica a
+  `index.json`, dopo la revisione e prima del merge; `node scripts/sign-index.mjs --check` si
+  lancia insieme a `build-index.mjs --check`.
 - Dopo un merge su `main`, l'app vede la modifica entro qualche minuto.
 
 Come l'app installa una versione nuova (dalla 0.1.2, su Linux e Android): all'avvio, e quando
 si chiude una skill, rilegge il catalogo. Una versione più alta si installa da sola, senza
 chiedere, solo se arriva dallo stesso repository e non chiede nulla di più: gli stessi
 `permissions`, `net.allow` uguale o più stretto, nulla di nuovo in `requires` e `provides`,
-lo stesso `kind`. Ogni file si scarica e si controlla con `index.json` prima di toccare la
+lo stesso `kind`; dalla 0.1.5, inoltre, solo da un catalogo con una firma valida («Firmare un
+catalogo»). Ogni file si scarica e si controlla con `index.json` prima di toccare la
 versione installata; se uno non corrisponde, resta la versione di prima. Una skill aperta non
 si aggiorna mai, e i suoi dati non si toccano. Ogni altra versione nuova aspetta l'utente, che
 la vede sull'icona della skill e nella skill, e gli si chiedono i permessi. L'utente può
