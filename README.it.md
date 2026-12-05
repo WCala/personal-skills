@@ -103,12 +103,15 @@ Servono `minisign` (0.12 o successivo) e Node 22 o successivo. Copia
 2. Dopo ogni `node scripts/build-index.mjs`:
    `node scripts/sign-index.mjs --key <nome>.key --public-key <nome>.pub`. minisign chiede la
    passphrase; lo script controlla la firma con la chiave pubblica, controlla che
-   `generatedAt` non sia più vecchio di quello dell'`index.signed.json` che sostituisce, e
-   scrive il file. Lo script non legge mai la chiave segreta: ne passa solo il percorso a
-   minisign. `--expect-key <base64>` controlla anche che la chiave sia quella attesa.
+   `generatedAt` sia una data vera, non più vecchia di quella dell'`index.signed.json` che
+   sostituisce (né uguale con un altro testo), e scrive il file. Lo script non legge mai la
+   chiave segreta: ne passa solo il percorso a minisign. `--expect-key <base64>` controlla
+   anche che la chiave sia quella attesa.
 3. Metti `index.json` e `index.signed.json` nello stesso commit.
-   `node scripts/sign-index.mjs --check` dice se `index.signed.json` corrisponde a
-   `index.json` di oggi e non è più vecchio di quello su `origin/main`; non verifica la firma.
+   `node scripts/sign-index.mjs --check` dice se `index.signed.json` corrisponde
+   all'`index.json` attuale e non è più vecchio di quello su `origin/main` (com'è in locale:
+   prima `git fetch`), né della stessa data con un altro testo; con `--expect-key` confronta
+   anche la chiave. Non verifica la firma.
 
 Per cambiare chiave, firma con la chiave nuova e aggiungi
 `--previous-key <vecchia>.key --previous-public-key <vecchia>.pub` (minisign chiede le due
@@ -121,7 +124,8 @@ più alta, l'indice rigenerato e firmato di nuovo.
 
 ### Che cosa fa l'app
 
-- **Questo catalogo** (`WCala/personal-skills`, su qualunque ramo e in qualunque forma): la
+- **Questo catalogo** (`WCala/personal-skills`, su qualunque ramo, scritto come
+  `WCala/personal-skills[@ramo]` o come il suo indirizzo `raw.githubusercontent.com`): la
   sua chiave è scritta nell'app, la `publicKey` qui sopra. Un `index.signed.json` mancante o
   rotto, un'altra chiave o un indice più vecchio lo bloccano, anche alla prima apertura.
 - **Ogni altro catalogo, comprese le cartelle locali**: il primo `index.signed.json` valido
@@ -132,14 +136,16 @@ più alta, l'indice rigenerato e firmato di nuovo.
 - **Un catalogo fissato** il cui file manca, è rotto, è firmato da un'altra chiave senza un
   `keyChange` valido, o è più vecchio dell'ultimo accettato è **bloccato**: da lì non si
   installa e non si aggiorna nulla, le skill già installate si aprono, e l'app dice perché.
-  Quando la chiave è cambiata senza `keyChange`, le Impostazioni offrono «Fidati della chiave
-  nuova», con le due chiavi da confrontare; mai per questo catalogo.
+  Quando la chiave è cambiata senza `keyChange`, le Impostazioni possono offrire «Fidati della
+  chiave nuova», con le due chiavi da confrontare: mai per questo catalogo, né per una chiave
+  che il catalogo ha già lasciato, una chiave che imita quella fissata o un indice più
+  vecchio.
 - Un `index.signed.json` presente ma non valido blocca un catalogo anche se non è mai stato
   fissato; solo un file assente vuol dire «non firmato».
 - **Un catalogo che non ha mai firmato** funziona come prima, segnato «non firmato»; i suoi
   aggiornamenti non sono mai automatici.
 - La scheda mostra il README di una skill, e il catalogo la sua icona, solo se il loro sha256
-  coincide con l'indice firmato.
+  coincide con l'indice (quello firmato, quando c'è).
 - Prima di installare, l'app controlla che la voce della skill sia quella che l'utente ha
   visto nella scheda: se nel frattempo il catalogo è cambiato, lo dice e non installa nulla.
 
