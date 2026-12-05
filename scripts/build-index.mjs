@@ -66,6 +66,9 @@ for (const folder of folders) {
   for (const p of m.platforms ?? []) if (!PLATFORMS.includes(p)) fail(folder, `piattaforma sconosciuta "${p}"`);
   if ((m.net?.allow?.length ?? 0) > 0 && !(m.permissions ?? []).includes("net"))
     fail(folder, 'net.allow richiede il permesso "net"');
+  // Every host written in full: Personal refuses `*.`, under which anyone can open a site.
+  for (const h of m.net?.allow ?? [])
+    if (String(h).startsWith("*.")) fail(folder, `net.allow non ammette «${h}»: scrivi ogni host per intero, per esempio «www.${String(h).slice(2)}»`);
 
   const files = [];
   for (const rel of listFiles(dir)) {

@@ -81,7 +81,7 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
   "entry": "index.html",
   "icon": "icon.svg",
   "permissions": ["net"],
-  "net": { "allow": ["api.example.com", "*.example.com"] },
+  "net": { "allow": ["api.example.com", "www.example.com"] },
   "platforms": ["windows", "linux", "android"],
   "settings": [
     { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 }
@@ -100,7 +100,7 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 | `entry` | no | The page to open, an `.html` file inside the skill. Default `index.html`. |
 | `icon` | no | Path of the icon inside the skill: `.svg`, `.png`, `.webp`, `.jpg` or `.jpeg`, up to 96 KB. |
 | `permissions` | no | `net` (network). `notifications` is accepted but not active yet. The private storage needs no permission. |
-| `net.allow` | with `net` | The reachable hosts, as lowercase names with at least one dot (no IP addresses). `*.example.com` matches the subdomains, not `example.com`. Not allowed without the `net` permission. |
+| `net.allow` | with `net` | The reachable hosts, each written in full, as lowercase names with at least one dot: no IP addresses, no `*.` (under many names anyone can open a site). Not allowed without the `net` permission. If your skill had `*.example.com`, list the hosts it uses (`www.example.com`, `api.example.com`): a copy already installed loses the pattern and keeps its other hosts. |
 | `net.pace` | with `net` | The skill's own pace for a site: `{ "example.com": 5 }` means at least 5 seconds between two of its requests to `example.com` or any subdomain. A plain lowercase domain (no `*.`), whole seconds from 1 to 60, at most 8 domains, never one domain inside another. See «Network» below. |
 | `platforms` | no | Empty or missing = all. Values: `windows`, `linux`, `macos`, `android`. The app does not install a skill on a platform it does not list. |
 | `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
@@ -412,8 +412,9 @@ if (r.ok) {
 // r = { status, ok, url, headers, text(), json() }
 ```
 
-- Only https, standard port, no credentials in the address, only hosts in `net.allow`;
-  redirects are followed (at most 5) and must respect the same rules. Otherwise the promise
+- Only https, standard port, no credentials in the address, only hosts in `net.allow`, never
+  a name of this machine or of the home network (`localhost`, `.local`, `.lan`, `.internal`,
+  `.home.arpa`: refused with `code` `address`); redirects are followed (at most 5) and must respect the same rules. Otherwise the promise
   is rejected (for example «l'host «…» non è tra quelli dichiarati dalla skill»: the host is
   not among the declared ones).
 - Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; `body` is a string. The app
@@ -572,6 +573,10 @@ updated there all the same, and nothing is wiped. Only a manifest it cannot read
 such as one with a `marks` setting: then the skill does not appear in its catalog and the
 installed version stays. If a new version must not run on an older app, or on the data of the
 versions before, also check `typeof personal.settings.setOptions === "function"` at start.
+
+After 0.1.4 the app refuses `*.` in `net.allow` and names of the home network in `net` (see
+above). The apps up to 0.1.4 still accept both: if a version of your skill must not run there,
+set `minAppVersion` to a later version.
 
 ## What a skill cannot do, and why
 
