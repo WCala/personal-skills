@@ -779,6 +779,9 @@ const nomeDellaRiga = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?
  */
 function codaGettoni(f) {
   const qui = () => foglio === f;
+  // The last arrival: the wait of the next chip starts at once, and says it too rather than
+  // replacing it in #waiting before a screen reader reads it.
+  let arrivo = null;
   return creaGettoni({
     async leggi(key, { onWait, onStart, utile }) {
       const p = f.riga.find((r) => pageKey(r.pagina) === key);
@@ -786,7 +789,8 @@ function codaGettoni(f) {
       const aspetta = (ms) => {
         onWait(ms);
         const s = Math.ceil(ms / 1000);
-        if (qui() && s > 0) announceWait(`Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
+        const appena = arrivo && Date.now() - arrivo.quando < 1000 ? `${arrivo.testo} ` : "";
+        if (qui() && s > 0) announceWait(`${appena}Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
       };
       aspetta(await coda.userWait());
       return leggiPiattaforma(f, giocoDellaRiga(f, p), { onWait: aspetta, onStart, utile: () => qui() && utile() });
@@ -794,7 +798,8 @@ function codaGettoni(f) {
     aggiornato: () => qui() && statoGettoni(f),
     arrivato(key, primo) {
       if (!qui()) return;
-      announceWait(`Prezzi per ${nomeDellaRiga(f, key)} arrivati.`);
+      arrivo = { testo: `Prezzi per ${nomeDellaRiga(f, key)} arrivati.`, quando: Date.now() };
+      announceWait(arrivo.testo);
       // The focus stays where it is (its chip, gone, has already passed it on: disegnaGettoni).
       if (primo && f.voluta === key) mostraPiattaforma(f, key, document.activeElement?.dataset?.fuoco ?? null);
     },
