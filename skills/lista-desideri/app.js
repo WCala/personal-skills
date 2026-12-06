@@ -361,15 +361,13 @@ function etichettaAttivazione(stato, offerta) {
 const maiuscola = (testo) => testo.charAt(0).toUpperCase() + testo.slice(1);
 
 /**
- * The labels that say whether an offer can be used: for a disc «Spedizione da controllare»
- * (its label says the edition, not where it works), for an account none, otherwise the
- * activation in the country; then the language, when the key has only some. `offerta`: an
+ * The labels that say whether an offer can be used: for an account none, otherwise the
+ * activation in the country (for a disc, where it is bought: `etichettaStato`); then the language, when the key has only some. `offerta`: an
  * offer of the page or the saved `migliore` of an entry, with its `tipo`.
  */
 function useLabels(offerta, stato, lingua) {
   const labels = [];
-  if (offerta.tipo === "disco") labels.push(el("em", { className: "etichetta attivazione da-verificare", textContent: "Spedizione da controllare" }));
-  else if (offerta.tipo !== "account") labels.push(etichettaAttivazione(stato, offerta));
+  if (offerta.tipo !== "account") labels.push(etichettaAttivazione(stato, offerta));
   if (typeof lingua === "string" && lingua) labels.push(el("em", { className: "etichetta lingua", textContent: maiuscola(lingua) }));
   return labels;
 }

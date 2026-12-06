@@ -5,7 +5,8 @@
 // site explains each with a sentence but never lists the countries: which countries are
 // «Europe» is decided here. The rules cover only the words of the 64 labels seen on the site
 // (docs/lista-desideri-analisi.md in the work repository); a label with any other word is
-// never taken as usable: «regione non chiara».
+// never taken as usable: «regione non chiara». «GLOBAL» holds for every country on the PC
+// and console stores (`GLOBAL_HOLDS`); a disc is bought, not activated (`amazonCountry`).
 
 import { joinWords } from "./formato.js";
 
@@ -37,8 +38,12 @@ const NEGATIONS = new Set(["EXCEPT", "EXCLUDING", "NOT", "NON", "WITHOUT"]);
 /** The language words seen in the labels. FR, DE, POL and RUS only inside a list with slashes. */
 const LANGUAGES = { ENGLISH: "inglese", ENG: "inglese", EN: "inglese", FR: "francese", DE: "tedesco", POL: "polacco", RUS: "russo" };
 const ENGLISH = ["ENGLISH", "ENG", "EN"];
-/** Where a key activates on a PC store: only there «GLOBAL» holds for every country. */
-const PC = new Set(["steam", "gog", "epic-store", "ea-app", "battle-net", "ubisoft-connect", "microsoft-windows"]);
+/**
+ * Where a key activates (`activationPlatform`) so that «GLOBAL» holds for every country: the PC
+ * stores and the console stores. With any other value (`physical-medium` goes to the discs) it
+ * is not clear.
+ */
+const GLOBAL_HOLDS = new Set(["steam", "gog", "epic-store", "ea-app", "battle-net", "ubisoft-connect", "microsoft-windows", "xbox", "playstation-store", "nintendo-eshop", "xbox-play-anywhere"]);
 
 const upper = (text) => String(text ?? "").normalize("NFKC").toUpperCase();
 /** The words of a label or of a sentence: letters and digits, `X|S` as one word. */
@@ -90,8 +95,8 @@ function areas(text, strict) {
 }
 
 /** Whether a region holds for the country: "si", "no" or "da-verificare". */
-function inArea(area, paese, onPc) {
-  if (area.si === "tutti") return onPc ? "si" : "da-verificare";
+function inArea(area, paese, globalHolds) {
+  if (area.si === "tutti") return globalHolds ? "si" : "da-verificare";
   if (area.si.includes(paese)) return "si";
   return area.incerti === "resto" || area.incerti?.includes(paese) ? "da-verificare" : "no";
 }
@@ -138,6 +143,15 @@ export function soldIn(offerta) {
   return paese ? [paese] : null;
 }
 
+/** A disc: the site marks it as physical, or the skill reads it so from the type. */
+const isDisc = (offerta) => offerta.fisico === true || offerta.tipo === "disco";
+
+/** The country of an Amazon store (`Amazon.it` → "IT"), or `null`: the whole name must be that. */
+export function amazonCountry(nome) {
+  const code = /^amazon\.([a-z]{2})$/i.exec(String(nome ?? "").trim())?.[1]?.toUpperCase();
+  return code && nomePaese(code) !== code ? code : null;
+}
+
 /** A negation inside brackets: the explanation contradicts the region before it. */
 const negatedInBrackets = (label) => (label.match(/\([^)]*\)/g) ?? []).some((part) => words(part).some((w) => NEGATIONS.has(w)));
 
@@ -147,7 +161,11 @@ const negatedInBrackets = (label) => (label.match(/\([^)]*\)/g) ?? []).some((par
  *   one decides by itself: on PS Store ES only who has the Spanish account buys, whatever
  *   region the site writes. A key shop the site marks so (Ubisoft Store DE) is then read by
  *   its label, like the others.
- * - A disc is never "no": its label says which edition it is, not where it works.
+ * - A disc is "si" only for the country of its Amazon (`Amazon.it` → IT), otherwise
+ *   "da-verificare", never "no" (its label says the edition, not where it works): "no" comes
+ *   only from the rule above, for a store tied to another country.
+ * - «GLOBAL» holds for every country on the PC and console stores (`GLOBAL_HOLDS`), also
+ *   when it comes from the site's sentence; with any other activation it is not clear.
  * - Otherwise the label, read by parts; the text in brackets explains the region before it
  *   and does not count, but a negation in it makes the label not clear (Cala, 04/12/2026).
  *   With no region in the label, the site's sentence is read, for the same region words. More than one region: "si" if all of them hold, "no" if all of them are
@@ -157,14 +175,14 @@ export function statoOfferta(offerta, paese) {
   const sold = soldIn(offerta);
   if (sold && !sold.includes(paese)) return "no";
   if (sold && offerta.ufficiale) return "si";
-  if (offerta.fisico) return "da-verificare";
+  if (isDisc(offerta)) return amazonCountry(offerta.negozio) === paese ? "si" : "da-verificare";
   const rest = languages(offerta.regione).rest;
   if (negatedInBrackets(rest)) return "da-verificare";
   const label = rest.replace(/\([^)]*\)/g, " ");
   let found = areas(label, true);
   if (found && !found.length) found = areas(offerta.frase, false);
   if (!found?.length) return "da-verificare";
-  const states = found.map((area) => inArea(area, paese, PC.has(offerta.attivazione)));
+  const states = found.map((area) => inArea(area, paese, GLOBAL_HOLDS.has(offerta.attivazione)));
   if (states.length === 1) return states[0];
   if (states.every((s) => s === "si")) return "si";
   return states.every((s) => s === "no") ? "no" : "da-verificare";
@@ -188,9 +206,14 @@ export const STATI = ["si", "no", "da-verificare"];
 
 /**
  * L'etichetta accanto a un prezzo. `offerta` dà regione e negozio per il caso «non chiara».
- * Uno stato che non è tra i tre (un documento scritto male) vale come «da verificare».
+ * Uno stato che non è tra i tre (un documento scritto male) vale come «da verificare». Un disco
+ * si compra, non si attiva: «si» o «da verificare», anche per un «no» salvato.
  */
 export function etichettaStato(stato, offerta, paese) {
+  if (isDisc(offerta)) {
+    if (stato === "si") return `Si compra ${nelPaese(paese)}`;
+    return offerta.regione ? `Da verificare dove si compra: «${offerta.regione}» su ${offerta.negozio}` : `Da verificare dove si compra su ${offerta.negozio}`;
+  }
   if (stato === "si") return `Si attiva ${nelPaese(paese)}`;
   if (stato === "no") return `Non si attiva ${nelPaese(paese)}`;
   return offerta.regione ? `Regione non chiara: «${offerta.regione}» su ${offerta.negozio}` : `Regione non indicata su ${offerta.negozio}`;
