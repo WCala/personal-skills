@@ -14,9 +14,11 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
+import { testoSu } from "./contrasto.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
 import { euro, joinWords } from "./formato.js";
+import { creaGettoni } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
@@ -141,15 +143,20 @@ function announceWait(testo) {
 /**
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
  * al suo turno `utile()` dice che non serve più. Una ricerca senza risultati arriva come
- * 404 con la pagina completa: con `anche404` la si legge lo stesso.
+ * 404 con la pagina completa: con `anche404` la si legge lo stesso. `alVia()`: called when
+ * the request leaves, after its wait in the queue.
  */
-async function pagina(url, { priorita = false, anche404 = false, utile = null } = {}) {
+async function pagina(url, { priorita = false, anche404 = false, utile = null, alVia = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
   // sia una pagina che la skill può leggere. Un errore che riguarda solo questa pagina non
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  const risposta = await coda.accoda(() => personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); }), { priorita, utile });
+  // `alVia`: the turn has come and the request leaves now (the platform chips stop waiting).
+  const risposta = await coda.accoda(() => {
+    alVia?.();
+    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
+  }, { priorita, utile });
   if (risposta === undefined) return undefined;
   if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
   if (!risposta.ok && risposta.status !== 404) {
@@ -247,8 +254,19 @@ async function keepShops(prodotto) {
   return true;
 }
 
+/**
+ * The text on a pressed platform chip, whose background is the accent: the app's ink or the
+ * skill's, whichever stands out more (contrasto.js; SPEC 1.2.2, decision 1). Invalid colours
+ * leave the app's ink of the stylesheet.
+ */
+function inkForChips(theme) {
+  const testo = testoSu(theme?.accent, [theme?.accentInk, "#14232b"]);
+  if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
+}
+
 try {
-  await personal.ready();
+  inkForChips((await personal.ready())?.theme);
+  personal.app.onThemeChange?.(inkForChips);
   if (typeof personal.settings?.setOptions !== "function" || typeof personal.app.paese !== "function") {
     throw new Error("serve una versione più recente di Personal. Aggiorna l'app e riapri la Lista desideri.");
   }
@@ -386,8 +404,9 @@ let ridisegna = () => {};
 function cambiaVista(nomeVista, comeRidisegnare) {
   // Leaving the results: their observer (and with it the old list) goes, and so does the countdown.
   stopCountdown();
-  // Leaving a game's sheet: the pages of its other platforms still on their way are no longer wanted.
-  if (nomeVista !== "scheda") foglio = null;
+  // Leaving a game's sheet: the pages of its other platforms still on their way are no longer
+  // wanted, and the chips pressed but not read yet are not read.
+  if (nomeVista !== "scheda") lasciaFoglio();
   moreObserver?.disconnect();
   moreObserver = null;
   document.body.dataset.vista = nomeVista;
@@ -652,8 +671,12 @@ function sheetHeader(titolo, key, ...righe) {
 
 /** The best offer on a sheet: price, where it comes from and its labels. */
 function priceLines(migliore, ...etichette) {
+  // The focus comes here when what had it goes away (a chip whose prices arrived, a row of
+  // «Piattaforme» that went into the big price).
+  const cifra = el("p", { className: "cifra", textContent: euro(migliore.centesimi), tabIndex: -1 });
+  cifra.dataset.fuoco = "prezzo";
   return [
-    el("p", { className: "cifra", textContent: euro(migliore.centesimi) }),
+    cifra,
     el("p", { className: "da", textContent: offerSource(migliore) }),
     el("p", { className: "stato-chiave" }, ...etichette),
   ];
@@ -730,10 +753,56 @@ function nuovoFoglio(gioco, indietro, ritorno) {
   // platform the sheet opens on.
   const blocco = inGroup(lista, findGroup(lista, gioco.id, [gioco.pagina]));
   const primo = blocco.length ? addedFirst(blocco).data : { titolo: gioco.titolo, prodotto: gioco.id };
-  return {
+  const f = {
     titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), indietro, ritorno,
     riga: [], lette: new Map(), carico: new Map(), falliti: new Map(), edizioni: new Map(), attuale: null, tipi: null, voluta: null,
   };
+  f.gettoni = codaGettoni(f);
+  return f;
+}
+
+/** The sheet on screen is left: its chips not read yet are not read (gettoni.js). */
+function lasciaFoglio() {
+  foglio?.gettoni.svuota();
+  foglio = null;
+}
+
+/** A platform of the site's «Platforms» row, as a game of the results. */
+const giocoDellaRiga = (f, p) => ({ id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null });
+const nomeDellaRiga = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?.breve ?? "";
+
+/**
+ * The queue of the «Altre piattaforme» chips of the sheet `f` (gettoni.js): read one at a time
+ * in the order pressed, each with its turn of the queue. The first of the queue goes to the
+ * big price, unless the user chose something else meanwhile (`f.voluta`); the others join
+ * «Piattaforme».
+ */
+function codaGettoni(f) {
+  const qui = () => foglio === f;
+  return creaGettoni({
+    async leggi(key, { onWait, onStart, utile }) {
+      const p = f.riga.find((r) => pageKey(r.pagina) === key);
+      if (!p) return undefined;
+      const aspetta = (ms) => {
+        onWait(ms);
+        const s = Math.ceil(ms / 1000);
+        if (qui() && s > 0) announceWait(`Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
+      };
+      aspetta(await coda.userWait());
+      return leggiPiattaforma(f, giocoDellaRiga(f, p), { onWait: aspetta, onStart, utile: () => qui() && utile() });
+    },
+    aggiornato: () => qui() && statoGettoni(f),
+    arrivato(key, primo) {
+      if (!qui()) return;
+      announceWait(`Prezzi per ${nomeDellaRiga(f, key)} arrivati.`);
+      // The focus stays where it is (its chip, gone, has already passed it on: disegnaGettoni).
+      if (primo && f.voluta === key) mostraPiattaforma(f, key, document.activeElement?.dataset?.fuoco ?? null);
+    },
+    fallito(key, errore, primo) {
+      if (primo && f.voluta === key) f.voluta = f.gettoni.primo();
+      if (qui()) avvisa(`${nomeDellaRiga(f, key)}: ${errore.message}`, true);
+    },
+  });
 }
 
 /** The entries of the list in the open game's block: one per platform (piattaforme.js). */
@@ -748,16 +817,16 @@ const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ??
  * Reads a platform's page for the open sheet `f`: a request of the user (5 seconds). The
  * prices of the list's entry for that page are saved too. `gioco`: a game as in the results;
  * for a platform of the row its id is `null` and comes from the page. `null` if, at its turn,
- * the sheet is no longer on screen.
+ * the sheet is no longer on screen. `onStart`: the request leaves (see `pagina`, `alVia`).
  */
-async function leggiPiattaforma(f, gioco, { onWait, utile = () => foglio === f } = {}) {
+async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => foglio === f } = {}) {
   const key = pageKey(gioco.pagina);
   if (!key || f.lette.has(key) || f.carico.has(key)) return null;
   f.carico.set(key, shortName(gioco.piattaforma));
   f.falliti.delete(key);
   if (foglio === f) ridisegna();
   try {
-    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile }), { onWait, still: utile });
+    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, alVia: onStart }), { onWait, still: utile });
     if (html === undefined) return null;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
@@ -828,25 +897,26 @@ const worthLabel = (dati) => worthIt(dati)[0] ?? "";
 const worthLine = (nodi) => (nodi.length ? el("p", { className: "conviene" }, ...nodi) : "");
 
 /**
- * «Piattaforme»: the price ladder of the open game, lowest first and the first one bigger;
- * each row shows that platform below (pressed: the one shown). The platforms on their way in
- * one row, with the loading sign; the others of the site's row as buttons. Nothing with one
- * platform only.
+ * «Piattaforme»: the other platforms of the open game, lowest price first, under the big
+ * price; touching one shows it in the big price. The one in the big price (`f.attuale`) is
+ * not here. The platforms of the list on their way share one row at the end, with the loading
+ * sign; then «Nel totale della lista». Nothing when there is nothing to compare.
  */
 function nodiScala(f) {
-  const { righe, carico } = scalaDel(f);
-  const altre = f.riga.filter((p) => !righe.some((r) => r.key === pageKey(p.pagina)) && !carico.has(pageKey(p.pagina)));
-  if (righe.length + carico.size <= 1 && !altre.length) return [];
-  // The cost of the list counts one platform of the game (costo.js): which one, here.
+  const { righe: tutte, carico: tutteInCarico } = scalaDel(f);
+  const righe = tutte.filter((r) => r.key !== f.attuale);
+  // Only the platforms of the list: the chips say by themselves when their prices are on the way.
   const inLista = bloccoDel(f);
+  const delBlocco = new Set(inLista.map((v) => pageKey(v.data.pagina)));
+  const carico = [...tutteInCarico].filter(([key]) => key !== f.attuale && delBlocco.has(key));
+  // The cost of the list counts one platform of the game (costo.js): which one, here.
   const contato = inLista.length > 1 ? counted(inLista) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
   const conta = priced(contato?.voce) ? contato : null;
-  const gradini = righe.map((r, i) => {
-    const gradino = bottone(i === 0 ? "gradino primo" : "gradino", "", () => (f.lette.has(r.key) ? mostraPiattaforma(f, r.key) : apriPiattaforma(f, giocoDaDocumento(r.voce.data))), {
+  const gradini = righe.map((r) => {
+    const gradino = bottone("gradino", "", () => (f.lette.has(r.key) ? mostraPiattaforma(f, r.key) : apriPiattaforma(f, giocoDaDocumento(r.voce.data))), {
       fuoco: `piattaforma:${r.key}|`,
     });
-    gradino.setAttribute("aria-pressed", String(r.key === f.attuale));
     gradino.append(
       el("span", { className: "nome", textContent: r.nome }),
       el("b", { textContent: r.migliore ? euro(r.migliore.centesimi) : "Nessuna offerta" }),
@@ -858,16 +928,109 @@ function nodiScala(f) {
         r.vecchia ? el("em", { className: "etichetta attivazione da-verificare", textContent: "Prezzo salvato" }) : ""));
     return el("li", {}, gradino);
   });
-  if (carico.size) gradini.push(el("li", { className: "carico" }, el("span", { className: "simbolo" }), el("span", { textContent: `Carico ${joinWords([...carico.values()])}…` })));
-  const altri = altre.map((p) => bottone("gettone", p.breve, () => apriPiattaforma(f, { id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null }), {
-    fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}`,
-  }));
+  if (carico.length) gradini.push(el("li", { className: "carico" }, el("span", { className: "simbolo" }), el("span", { textContent: `Carico ${joinWords(carico.map(([, nome]) => nome))}…` })));
   return [
-    el("h2", { textContent: "Piattaforme" }),
-    el("ul", { className: "scala" }, ...gradini),
+    gradini.length ? el("h2", { textContent: "Piattaforme" }) : "",
+    gradini.length ? el("ul", { className: "scala" }, ...gradini) : "",
     contato ? sceltaTotale(f, inLista, contato) : "",
-    altri.length ? el("div", { className: "tipi altre" }, el("span", { textContent: "Altre piattaforme" }), el("div", {}, ...altri)) : "",
   ];
+}
+
+/** The platforms of the site's row not read here and not in the list: the «Altre piattaforme» chips. */
+function altrePiattaforme(f) {
+  const delBlocco = new Set(bloccoDel(f).map((v) => pageKey(v.data.pagina)));
+  return f.riga.filter((p) => {
+    const key = pageKey(p.pagina);
+    return key && !f.lette.has(key) && !delBlocco.has(key);
+  });
+}
+
+/**
+ * «Altre piattaforme», under the cover: one chip per platform not read yet. A pressed chip
+ * joins the queue of the sheet (gettoni.js); `statoGettoni` draws its state.
+ */
+function nodiGettoni(f) {
+  const altre = altrePiattaforme(f);
+  if (!altre.length) return "";
+  const gettoni = altre.map((p) => {
+    const key = pageKey(p.pagina);
+    const gettone = bottone("gettone", "", () => premiGettone(f, key, p.breve), { fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}` });
+    gettone.dataset.gettone = key;
+    // The trail turns on the border while the request waits for its turn, and the seconds
+    // left show with reduced motion: both only for the eye (the region #waiting says it once).
+    const scia = el("span", { className: "scia" });
+    const secondi = el("span", { className: "secondi" });
+    for (const nodo of [scia, secondi]) nodo.setAttribute("aria-hidden", "true");
+    gettone.append(scia, el("span", { className: "testo", textContent: p.breve }), secondi);
+    return gettone;
+  });
+  const gruppo = el("div", { className: "tipi altre", role: "group" }, el("span", { id: "altre-titolo", textContent: "Altre piattaforme" }), el("div", {}, ...gettoni));
+  gruppo.setAttribute("aria-labelledby", "altre-titolo");
+  return gruppo;
+}
+
+/** A chip pressed: in the queue, or out of it. The first of a new queue is the one wanted in the big price. */
+function premiGettone(f, key, nome) {
+  const prima = f.gettoni.primo();
+  const inCoda = f.gettoni.premi(key);
+  const dopo = f.gettoni.primo();
+  // The first changed (a new queue, or the first taken out): the big price follows it, unless
+  // the user chose another platform, edition or types meanwhile.
+  if (dopo !== prima && (prima === null || f.voluta === prima)) f.voluta = dopo;
+  announceWait(inCoda ? `${nome} in coda.` : `${nome} tolto dalla coda.`);
+}
+
+// Redraws the seconds of the waiting chips (reduced motion, forced colours) until none waits.
+let chipTimer = null;
+
+/**
+ * The state of the chips in `dove` (the sheet on screen, or a box not on screen yet), changed
+ * in place (a new element would start the trail again): pressed while queued or being read,
+ * the trail while waiting, the seconds left.
+ */
+function statoGettoni(f, dove = vista) {
+  let attende = false;
+  for (const gettone of dove.querySelectorAll("[data-gettone]")) {
+    const key = gettone.dataset.gettone;
+    const stato = f.gettoni.stato(key);
+    gettone.setAttribute("aria-pressed", String(stato !== null));
+    gettone.classList.toggle("attesa", stato === "attesa");
+    const s = f.gettoni.secondi(key);
+    gettone.querySelector(".secondi").textContent = s ? ` · ${s} s` : "";
+    attende ||= stato === "attesa";
+  }
+  if (attende && !chipTimer) {
+    chipTimer = setInterval(() => (foglio === f ? statoGettoni(f) : stopChipTimer()), 250);
+  } else if (!attende) stopChipTimer();
+}
+
+function stopChipTimer() {
+  clearInterval(chipTimer);
+  chipTimer = null;
+}
+
+/**
+ * Draws the chips in `box` again only when the platforms change (a new chip would start the
+ * trail again), then their state. If the chip with the focus goes away, the focus moves to
+ * the chip after it, else to the one before, else to the big price.
+ */
+function disegnaGettoni(box, f) {
+  const chiavi = altrePiattaforme(f).map((p) => pageKey(p.pagina));
+  if (box.dataset.chiavi !== chiavi.join(" ")) {
+    const attivo = document.activeElement;
+    let dopo = attivo?.dataset?.fuoco;
+    if (attivo?.dataset?.gettone && !chiavi.includes(attivo.dataset.gettone)) {
+      const vicini = [...box.querySelectorAll("[data-gettone]")];
+      const i = vicini.indexOf(attivo);
+      const resta = [...vicini.slice(i + 1), ...vicini.slice(0, i).reverse()].find((g) => chiavi.includes(g.dataset.gettone));
+      dopo = resta?.dataset.fuoco ?? "prezzo";
+    }
+    const dentro = box.contains(attivo);
+    box.replaceChildren(nodiGettoni(f));
+    box.dataset.chiavi = chiavi.join(" ");
+    if (dentro && dopo) conFuoco(dopo)?.focus();
+  }
+  statoGettoni(f, box);
 }
 
 /**
@@ -903,14 +1066,15 @@ function sceltaTotale(f, inLista, contato) {
 }
 
 /**
- * Shows a platform already read under the ladder, with the focus on its row; one without
- * offers stays in the ladder («Nessuna offerta»), and the sheet says so.
+ * Shows a platform already read in the big price, with the focus on the price (its row goes
+ * away) or on `fuoco` (`null`: where it is); one without offers stays in «Piattaforme»
+ * («Nessuna offerta»), and the sheet says so.
  */
-function mostraPiattaforma(f, key) {
+function mostraPiattaforma(f, key, fuoco = "prezzo") {
   f.voluta = key;
   const letta = f.lette.get(key);
   if (foglio !== f || !letta) return;
-  if (letta.prodotto.edizioni.length) mostraScheda(f, key, `piattaforma:${key}|`);
+  if (letta.prodotto.edizioni.length) mostraScheda(f, key, fuoco);
   else avvisa(`Al momento «${f.titolo}» per ${shortName(letta.gioco.piattaforma)} non ha offerte.`);
 }
 
@@ -928,9 +1092,9 @@ async function apriPiattaforma(f, gioco) {
 }
 
 /**
- * Draws the sheet of the open game, with the platform `key` (a page read) under the ladder.
+ * Draws the sheet of the open game, with the platform `key` (a page read) in the big price.
  * `fuoco`: where the focus goes after drawing («titolo» at the opening, «edizione» after
- * changing it). `tipi`: the offer types pressed before this drawing, if any.
+ * changing it; `null`: nowhere new). `tipi`: the offer types pressed before this drawing, if any.
  */
 function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   const { gioco, prodotto, letto } = f.lette.get(key);
@@ -952,6 +1116,9 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   const scelta = sceltaDi(gioco, edizione, premuti);
   const ridisegnata = (dove, altri = premuti, altraEdizione = edizione) => {
     f.edizioni.set(key, altraEdizione);
+    // Another edition or other types are a choice of the user: a chip that arrives later
+    // joins «Piattaforme» and does not change the page.
+    f.voluta = key;
     mostraScheda(f, key, dove, altri);
   };
 
@@ -962,6 +1129,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
 
   const torna = bottoneIndietro(f);
   const testata = sheetHeader(f.titolo, f.copertina, descrizione(gioco));
+  const perGettoni = el("div");
+  disegnaGettoni(perGettoni, f);
 
   const scala = el("section", { className: "piattaforme" });
   const disegnaScala = () => scala.replaceChildren(...nodiScala(f));
@@ -1031,7 +1200,9 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
         : onlyKeys(scelta.tipi)
           ? `Nessuna chiave di questa edizione si attiva ${nelPaese(contesto.paese)}.`
           : `Nessuna offerta di questa edizione si può usare ${nelPaese(contesto.paese)}.`;
-    prezzo.append(el("p", { className: "nota", textContent: tutte.length ? `${motivo} Guarda gli altri prezzi qui sotto.` : motivo }), confronto(migliore, ufficiale, nonScelto));
+    const nota = el("p", { className: "nota", textContent: tutte.length ? `${motivo} Guarda gli altri prezzi qui sotto.` : motivo, tabIndex: -1 });
+    nota.dataset.fuoco = "prezzo";
+    prezzo.append(nota, confronto(migliore, ufficiale, nonScelto));
   }
   prezzo.append(azioni);
 
@@ -1156,10 +1327,11 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     if (dentro && !perLaLista.contains(document.activeElement)) conFuoco("lista")?.focus();
     // A platform that arrives, or leaves the list, moves the ladder: the focus stays on its row.
     conIlFuoco(disegnaScala);
+    disegnaGettoni(perGettoni, f);
   });
   vista.replaceChildren(el("article", { className: "scheda" },
-    torna, testata, scala, prodotto.edizioni.length > 1 ? edizioni : "", gettoni.length > 1 ? tipiOfferta : "", prezzo, tutte.length ? mostra : "", elenco, fotografia));
-  conFuoco(fuoco)?.focus();
+    torna, testata, perGettoni, prodotto.edizioni.length > 1 ? edizioni : "", gettoni.length > 1 ? tipiOfferta : "", prezzo, scala, tutte.length ? mostra : "", elenco, fotografia));
+  if (fuoco) conFuoco(fuoco)?.focus();
 }
 
 // Il gioco e l'edizione della scheda che si sta guardando (vedi `ancoraQui` in `mostraScheda`).
@@ -1188,6 +1360,8 @@ function bottoneIndietro(f) {
 function showSaved(f, gioco, dati) {
   const sheet = savedSheet(dati, contesto);
   const header = sheetHeader(sheet.title, f.copertina, descrizione(gioco), `Edizione ${sheet.edition}`);
+  // The saved platform is the one in the big price: «Piattaforme» shows the others.
+  f.attuale = pageKey(gioco.pagina);
   const scala = el("section", { className: "piattaforme" }, ...nodiScala(f));
 
   // Prices computed for another country or with other marks on the shops: price and source
@@ -1211,7 +1385,7 @@ function showSaved(f, gioco, dati) {
   // A late answer for a sheet opened before must not draw over this one (see `ancoraQui`).
   schedaAperta = null;
   cambiaVista("scheda", () => scala.replaceChildren(...nodiScala(f)));
-  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(f), header, scala, price, note));
+  vista.replaceChildren(el("article", { className: "scheda" }, bottoneIndietro(f), header, price, scala, note));
   conFuoco("titolo")?.focus();
   return {
     /** Says on the sheet why the fresh prices are missing; «Riprova» only when trying again can help. */
@@ -1239,6 +1413,7 @@ const latestSaved = (dati) =>
  */
 function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`) {
   const f = nuovoFoglio(gioco, indietro, ritorno);
+  lasciaFoglio();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
     const saved = salvato ? showSaved(f, gioco, salvato) : null;

@@ -118,7 +118,7 @@ body[data-vista="scheda"] #cerca { display: none; }
   border-color: var(--gp-accent); background: color-mix(in srgb, var(--gp-accent) 14%, #fff);
 }
 /* The tick is for the eye: `aria-pressed` already says it (the empty text after the slash). */
-.gettone[aria-pressed="true"]::before, .gradino[aria-pressed="true"] .nome::before {
+.gettone[aria-pressed="true"]::before {
   content: "✓"; content: "✓" / ""; margin-right: 0.4rem; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
 }
 @media (forced-colors: active) {
@@ -246,9 +246,9 @@ body[data-vista="scheda"] #cerca { display: none; }
   .more.in-corso .loading { animation: none; background: var(--gp-accent); }
 }
 
-/* The platforms of a game on its sheet: a ladder of prices, the lowest first and bigger; each
-   row is a button that shows that platform below (pressed: the tint and the tick of the
-   offer types). The platforms on their way share one row, with the loading sign. */
+/* The other platforms of a game on its sheet, under the big price: a ladder of prices, the
+   lowest first, all rows alike; each row is a button that puts that platform in the big price.
+   The platforms of the list on their way share one row, with the loading sign. */
 .piattaforme h2 { font: 400 0.8125rem/1.5 var(--testo); color: var(--grigio); margin: 0 0 0.3rem; }
 .piattaforme { margin: 0 0 1rem; }
 .scala { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
@@ -260,13 +260,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .segni { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .gradino .nome { font-weight: 600; }
 .gradino b { font: 600 1.0625rem var(--titoli); font-variant-numeric: tabular-nums; }
-.gradino.primo b { font-size: 1.5rem; font-weight: 700; }
 .gradino .etichetta { margin-left: 0; white-space: nowrap; }
 .gradino:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
-.gradino[aria-pressed="true"] { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); }
-@media (forced-colors: active) {
-  .gradino[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
-}
 .carico { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.45rem 0.6rem; color: var(--grigio); }
 .simbolo {
   flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%;
@@ -276,7 +271,43 @@ body[data-vista="scheda"] #cerca { display: none; }
 @keyframes gira { to { transform: rotate(1turn); } }
 /* With reduced motion the sign stays still (SPEC 3a). */
 @media (prefers-reduced-motion: reduce) { .simbolo { animation: none; } }
-.altre { margin-top: 0.75rem; }
+/* «Altre piattaforme», under the cover. A pressed chip (queued, or being read): the accent
+   fills it inside a white gap and a 2.5px ring, with the text that stands out most on it
+   (--testo-gettone, contrasto.js). While its request waits for the turn of the site, a trail
+   of the accent with a fading tail runs round the ring, one turn a second: a conic gradient
+   turning behind the chip, clipped by its pill and covered in the middle by the fill. With
+   reduced motion or forced colours: no trail, and the seconds left in the chip. */
+.altre { margin: 0 0 1rem; }
+.altre .gettone { position: relative; isolation: isolate; overflow: hidden; }
+.altre .gettone > .testo, .altre .gettone > .secondi, .altre .gettone[aria-pressed="true"]::before { position: relative; z-index: 2; }
+.altre .gettone[aria-pressed="true"] {
+  border: 0; padding: calc(0.5rem + 1.5px) calc(1rem + 1.5px);
+  background: var(--gp-accent); color: var(--testo-gettone, var(--gp-accent-ink));
+}
+.altre .gettone[aria-pressed="true"]::before { color: inherit; }
+.altre .gettone[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 2.5px; z-index: 1;
+  border: 2px solid #fff; border-radius: inherit; background: var(--gp-accent);
+}
+.altre .gettone.attesa { background: #c9e8ec; background: color-mix(in srgb, var(--gp-accent) 22%, #fff); }
+.altre .scia { display: none; }
+.altre .gettone.attesa .scia {
+  display: block; position: absolute; z-index: 0; left: 50%; top: 50%;
+  width: 24rem; height: 24rem; margin: -12rem 0 0 -12rem;
+  background: conic-gradient(from 0deg, transparent 0 62%, var(--gp-accent));
+  animation: scia 1s linear infinite;
+}
+@keyframes scia { to { transform: rotate(1turn); } }
+.altre .secondi { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .altre .gettone.attesa { background: var(--gp-accent); }
+  .altre .gettone.attesa .scia { display: none; }
+  .altre .secondi { display: inline; }
+}
+@media (forced-colors: active) {
+  .altre .gettone.attesa .scia { display: none; }
+  .altre .secondi { display: inline; }
+}
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
    first and bigger, «Conviene» next to the price it is about. */
