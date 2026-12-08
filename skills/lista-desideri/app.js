@@ -1409,9 +1409,12 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     } else {
       // At most one button next to «Togli»: «Aggiorna la lista» puts in the list what the sheet
       // shows, edition and types (listEdition); once saved it goes, and the focus with it to «Togli».
+      // The note says what «Aggiorna la lista» replaces: the button points to it, for who hears it.
+      const put = inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: "aggiorna" }) : "";
+      if (put) put.setAttribute("aria-describedby", "nota-lista");
       perLaLista.replaceChildren(
-        inLista.note ? el("p", { className: "nota", textContent: inLista.note }) : "",
-        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: "aggiorna" }) : "",
+        inLista.note ? el("p", { className: "nota", id: "nota-lista", textContent: inLista.note }) : "",
+        put,
         bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
     }
     buttonsOff();

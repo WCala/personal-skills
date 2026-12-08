@@ -38,19 +38,15 @@ const distinct = (list) => [...new Set(list)];
 export function listEdition({ saved, shown, types, platform, others }) {
   if (!saved.length) return { label: "Edizione", note: null, put: null, done: null, remove: null };
   const remove = others ? `Togli ${platform} dalla lista` : "Togli dalla lista";
-  const single = saved.length === 1;
-  const label = single && saved[0].edizione.id === shown.id ? "Edizione in lista" : "Edizione";
-  if (single && label === "Edizione in lista" && sameTypes(saved[0].tipi, types)) {
-    return { label, note: null, put: null, done: null, remove };
-  }
+  const same = saved.length === 1 && saved[0].edizione.id === shown.id;
+  const label = same ? "Edizione in lista" : "Edizione";
+  if (same && sameTypes(saved[0].tipi, types)) return { label, note: null, put: null, done: null, remove };
+  // «Standard», or «Standard con chiavi e account» when the types are not the keys alone.
+  const withTypes = (name, tipi) => (onlyType(tipi, "chiavi") ? name : `${name} con ${typesLabel(tipi)}`);
   const names = distinct(saved.map((v) => v.edizione.nome));
-  const first = saved[0];
-  let note;
-  if (names.length >= 2) note = `In lista per ${platform} hai le edizioni ${joinWords(names)}.`;
-  else if (onlyType(first.tipi, "chiavi")) note = `In lista per ${platform} hai ${first.edizione.nome}.`;
-  else note = `In lista per ${platform} hai ${first.edizione.nome} con ${typesLabel(first.tipi)}.`;
-  const done = onlyType(types, "chiavi")
-    ? `In lista ora c'è ${shown.nome} per ${platform}.`
-    : `In lista ora c'è ${shown.nome} con ${typesLabel(types)} per ${platform}.`;
+  const note = names.length >= 2
+    ? `In lista per ${platform} hai le edizioni ${joinWords(names)}.`
+    : `In lista per ${platform} hai ${withTypes(saved[0].edizione.nome, saved[0].tipi)}.`;
+  const done = `In lista ora c'è ${withTypes(shown.nome, types)} per ${platform}.`;
   return { label, note, put: "Aggiorna la lista", done, remove };
 }
