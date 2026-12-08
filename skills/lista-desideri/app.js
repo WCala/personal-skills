@@ -423,11 +423,52 @@ function cambiaVista(nomeVista, comeRidisegnare) {
 
 const conFuoco = (chiave) => [...vista.querySelectorAll("[data-fuoco]")].find((nodo) => nodo.dataset.fuoco.startsWith(chiave));
 
-/** Ridisegna senza far perdere il posto a chi usa la tastiera: il fuoco torna sull'elemento con lo stesso nome. */
+/**
+ * Ridisegna senza far perdere il posto a chi usa la tastiera: il fuoco torna sull'elemento con lo stesso nome.
+ * The page does not move either: the focus comes back without scrolling, and the first row that
+ * started on screen and is still there goes back to the same distance from the top (rows above
+ * it may have changed height, or gone).
+ */
 function conIlFuoco(disegna) {
   const chiave = document.activeElement?.dataset?.fuoco;
+  const onScreen = screenAnchors();
   disegna();
-  if (chiave) conFuoco(chiave)?.focus();
+  if (chiave) conFuoco(chiave)?.focus({ preventScroll: true });
+  holdAnchors(onScreen);
+}
+
+// An element with a focus key is held by its row: the buttons at the foot of a row move when
+// the line above them changes («Aggiorno…», «Prezzi di …»).
+const anchorTop = (node) => (node.closest("li") ?? node).getBoundingClientRect().top;
+
+// The row the last redraw held, where it was meant to be and the scroll it left. Rows are not
+// whole pixels high and the scroll is: while the page has not moved since, the next redraw aims
+// at the same place, so the part of a pixel lost at every redraw does not add up.
+let held = null;
+
+/**
+ * The elements with a focus key whose row starts on screen, top to bottom, with the distance
+ * of that row from the top; none at the top of the page.
+ */
+function screenAnchors() {
+  const scroll = document.scrollingElement.scrollTop;
+  if (!scroll) return [];
+  const anchors = [...vista.querySelectorAll("[data-fuoco]")]
+    .map((node) => ({ key: node.dataset.fuoco, top: anchorTop(node) }))
+    .filter(({ top }) => top >= 0 && top < innerHeight);
+  const same = held?.scroll === scroll && anchors.find(({ key }) => key === held.key);
+  if (same) same.top = held.top;
+  return anchors;
+}
+
+/** Scrolls so that the row of the first of `anchors` still on the page is where it was. */
+function holdAnchors(anchors) {
+  if (!anchors.length) return;
+  const nodes = new Map([...vista.querySelectorAll("[data-fuoco]")].map((node) => [node.dataset.fuoco, node]));
+  const anchor = anchors.find(({ key }) => nodes.has(key));
+  if (!anchor) return;
+  scrollBy(0, anchorTop(nodes.get(anchor.key)) - anchor.top);
+  held = { ...anchor, scroll: document.scrollingElement.scrollTop };
 }
 
 /**
