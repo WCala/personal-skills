@@ -16,6 +16,12 @@
   verificare («Da verificare dove si compra: «BOX» su Amazon.fr»).
 - Per chi compra dal Regno Unito «EU», «EUROPE» ed «EMEA» tornano «Regione non chiara»: sono
   certe solo nei 27 paesi dell'Unione.
+- Cambiare edizione nella scheda non tocca più la lista: la skill ti dice quale edizione hai in
+  lista e la sostituisce solo se tocchi «Metti … in lista al posto di …».
+- Nella lista, un gioco con edizioni diverse sulle sue piattaforme le mostra tutte, una riga
+  per edizione: «Standard: PC» e, sotto, «Deluxe Edition: PS5».
+- Mentre i prezzi si aggiornano la lista resta dove l'hai portata: prima a ogni gioco tornava
+  in cima.
 
 ## 1.2.1
 

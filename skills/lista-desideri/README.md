@@ -85,13 +85,18 @@ scheda la fila si svuota. La skill conosce PC, PS4, PS5, Xbox One, Xbox Series X
 Switch 2.
 
 - Un gioco su più piattaforme è **un gioco solo**: una riga nella lista, con il prezzo di
-  ogni piattaforma e il più basso in cima. Lo aggiungi una piattaforma alla volta («Aggiungi
+  ogni piattaforma e il più basso in cima. Se le piattaforme hanno edizioni diverse, sotto il
+  titolo c'è una riga per edizione, nell'ordine dei prezzi: «Standard: PC, PS5» e, sotto,
+  «Deluxe Edition: Switch». Lo aggiungi una piattaforma alla volta («Aggiungi
   PS5 alla lista»); nella scheda togli una piattaforma («Togli PS5 dalla lista»), nella lista
   «Togli» toglie il gioco intero.
 - I tipi di offerta valgono per tutto il gioco: «Segui chiavi e account» da una piattaforma
   li fa seguire anche alle altre in lista.
-- Per ogni piattaforma in lista c'è un'edizione sola: sceglierne un'altra da «Edizione in
-  lista» la sostituisce subito, con gli stessi tipi.
+- Per ogni piattaforma in lista c'è un'edizione sola. Scegliere un'altra edizione dal menu
+  cambia solo ciò che la scheda mostra: sotto il prezzo la skill ricorda quella in lista («In
+  lista per PC hai l'edizione Standard.») e la sostituisce solo se tocchi «Metti … in lista al
+  posto di …», con gli stessi tipi e la stessa data di aggiunta. Uscendo senza toccarlo la lista
+  resta com'era.
 - Nel totale della lista un gioco conta una volta, con una piattaforma: quella che scegli
   nella scheda, in «Nel totale della lista», o senza una scelta la più economica. Se quella
   scelta non ha un prezzo, intanto conta la più economica tra quelle che ce l'hanno.
