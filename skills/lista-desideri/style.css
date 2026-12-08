@@ -89,6 +89,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 .gioco strong { display: block; font: 600 1.0625rem/1.25 var(--titoli); }
 .gioco span { color: var(--grigio); font-size: 0.9375rem; }
+/* A row with different editions: one line each («Standard: PC, PS5»), wrapping at 360 px. */
+.gioco .righe > span { display: block; overflow-wrap: anywhere; }
 
 /* Scheda di un gioco */
 .quieto {
@@ -138,6 +140,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .confronto p { margin: 0.5rem 0 0; }
 .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
 .per-la-lista { display: contents; }
+/* «In lista per PS5 hai l'edizione Standard.»: a line of its own, its two buttons after it. */
+.per-la-lista .nota { flex-basis: 100%; }
 
 .prezzi { list-style: none; margin: 0.5rem 0 1.25rem; padding: 0; }
 .prezzi li {
