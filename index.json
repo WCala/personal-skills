@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-08T21:28:25.389Z",
+  "generatedAt": "2026-12-08T22:01:57.611Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -143,8 +143,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "ebe3511b818128f90bf0ad4a477bdd7fa66cecb399a5fe95cef0b8874eff9d89",
-          "size": 108933
+          "sha256": "9a3560fc9f246e49c2aae81ec1f6a7c780ec595328c8885dab273fdc07ffaf64",
+          "size": 109118
         },
         {
           "path": "avvisi.js",
@@ -178,8 +178,8 @@
         },
         {
           "path": "edizioni.js",
-          "sha256": "289a339e98ff7658b3e1aec81466305a54c0eb55cbcad23ef565f3d0e348f043",
-          "size": 2959
+          "sha256": "e0d0d08507ae7e0a8f7e0333d6309cad1fd3d88f14e2bf41ffbbd29a78bf99be",
+          "size": 2981
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -253,8 +253,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "b0be81200661b56b082b0c83fa8024b71384ef3b5f5a77ff494f9c858af5abe6",
-          "size": 20850
+          "sha256": "bcfa8e554f7bc2f533840ab5e5c6062abeacbbd99f53ac8a7317e3dcd44dfbcb",
+          "size": 21594
         },
         {
           "path": "tipi.js",

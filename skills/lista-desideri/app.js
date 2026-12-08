@@ -937,7 +937,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
 /**
  * The edition shown for a page read in the sheet: the one chosen here, else the one in the list,
  * else as on the page shown. `listFirst`: the one in the list comes first, for «Piattaforme»
- * (not the big price): an edition picked in the menu is only for the big price, until «Metti …»
+ * (not the big price): an edition picked in the menu is only for the big price, until «Aggiorna la lista»
  * (Cala, 08/12/2026).
  */
 function edizioneDi(f, key, letta, listFirst = false) {
@@ -1251,7 +1251,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   disegnaScala();
 
   // The menu only changes what the sheet shows (Cala, 08/12/2026): with another edition than
-  // the one in the list, «Metti …» under the price puts it there (one edition per platform).
+  // the one in the list, «Aggiorna la lista» under the price puts it there (one edition per platform).
   const shown = prodotto.edizioni.find((e) => e.id === edizione);
   const selezione = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   selezione.dataset.fuoco = "edizione";
@@ -1341,7 +1341,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       : [["Aggiungi lo stesso", "aggiungi", "pieno"], ["Annulla", null, "quieto"]]);
 
   // Adds to the list, or puts in it what the sheet shows (the edition and the types pressed:
-  // «Segui …» and «Metti …»): first the warnings (avvisi.js), then the entry, which carries the
+  // «Aggiorna la lista»): first the warnings (avvisi.js), then the entry, which carries the
   // prices just read and holds for who buys at that moment. Only this platform: the others
   // keep their types (Cala, 08/12/2026). Its other entries go, `conta` stays if one had it, and
   // the date of adding is kept. `done`: what the announcement says after it.
@@ -1367,7 +1367,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
 
   // The buttons for the list say what goes in: «Aggiungi chiavi e dischi alla lista», or the
   // platform when the game is already in the list on another one; for a platform already
-  // there, «Togli dalla lista» and, with other types pressed, «Segui …».
+  // there, «Togli dalla lista» and, when the edition shown or the types pressed differ from
+  // the saved ones, a note with what the list has and «Aggiorna la lista».
   const perLaLista = el("div", { className: "per-la-lista" });
   // A write of the list in progress (`f.busy`, kept by the sheet drawn again): the list changes
   // before it ends (a new id is written before the old one goes), and the buttons drawn
@@ -1406,10 +1407,11 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     if (!presenti.length) {
       perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
     } else {
-      // At most one button next to «Togli»: it puts in the list what the sheet shows (listEdition).
+      // At most one button next to «Togli»: «Aggiorna la lista» puts in the list what the sheet
+      // shows, edition and types (listEdition); once saved it goes, and the focus with it to «Togli».
       perLaLista.replaceChildren(
         inLista.note ? el("p", { className: "nota", textContent: inLista.note }) : "",
-        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: inLista.note ? "metti" : "segui" }) : "",
+        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: "aggiorna" }) : "",
         bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
     }
     buttonsOff();
@@ -1433,7 +1435,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     bottone("quieto", "Apri la pagina su Allkeyshop", () => apriNelBrowser(gioco.pagina)));
 
   cambiaVista("scheda", () => {
-    // Whoever was on a button that goes away («Segui …», once followed) moves on to the one that stays.
+    // Whoever was on a button that goes away («Aggiorna la lista», once saved) moves on to the one that stays.
     const dentro = perLaLista.contains(document.activeElement);
     conIlFuoco(disegnaPerLaLista);
     if (dentro && !perLaLista.contains(document.activeElement)) conFuoco("lista")?.focus();
