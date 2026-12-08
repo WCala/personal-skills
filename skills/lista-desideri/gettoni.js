@@ -29,6 +29,16 @@ export function creaGettoni({
   let svuotata = false;
   let attivo = false;
 
+  // A callback that throws (drawing the sheet, say) is logged and does not stop the queue.
+  const safely = (fn, ...args) => {
+    try {
+      fn(...args);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+  const updated = () => safely(aggiornato);
+
   const correnteAttiva = () => corrente !== null && !corrente.tolto;
   const prossimaAttiva = () => (correnteAttiva() ? corrente.key : (ordine[0] ?? null));
 
@@ -39,7 +49,7 @@ export function creaGettoni({
       while (!svuotata && ordine.length) {
         const c = (corrente = { key: ordine.shift(), fase: "attesa", fine: null, inizio: null, tolto: false });
         const vivo = () => corrente === c && !svuotata;
-        aggiornato();
+        updated();
         let risultato;
         let errore;
         let rifiutata = false;
@@ -50,13 +60,13 @@ export function creaGettoni({
               c.fase = "attesa";
               c.inizio = null;
               c.fine = adesso() + ms;
-              aggiornato();
+              updated();
             },
             onStart() {
               if (!vivo()) return;
               c.fase = "lettura";
               c.inizio = adesso();
-              aggiornato();
+              updated();
             },
             utile: () => vivo() && !c.tolto,
           });
@@ -70,11 +80,11 @@ export function creaGettoni({
         if (primo) primoKey = rifiutata || risultato == null ? prossimaAttiva() : null;
         // Una chiave tolta dall'utente non mostra più il suo errore: arriva solo un risultato.
         if (rifiutata) {
-          if (!c.tolto) fallito(c.key, errore, primo);
+          if (!c.tolto) safely(fallito, c.key, errore, primo);
         } else if (risultato !== undefined && risultato !== null) {
-          arrivato(c.key, primo);
+          safely(arrivato, c.key, primo);
         }
-        aggiornato();
+        updated();
       }
     } finally {
       corrente = null;
@@ -105,9 +115,9 @@ export function creaGettoni({
         if (!correnteAttiva() && !ordine.length) primoKey = key;
         ordine.push(key);
         inCoda = true;
-        ciclo();
+        ciclo().catch((e) => console.error(e));
       }
-      aggiornato();
+      updated();
       return inCoda;
     },
 
@@ -124,7 +134,9 @@ export function creaGettoni({
         if (!corrente.tolto && corrente.fase === "attesa") fine = corrente.fine;
       } else if (ordine.includes(key) && corrente) {
         const base = corrente.fase === "attesa" ? corrente.fine : corrente.inizio;
-        if (base !== null) fine = base + intervallo * (ordine.indexOf(key) + 1);
+        // A removed key still waiting is dropped at its turn: the next one takes that turn.
+        const salto = corrente.tolto && corrente.fase === "attesa" ? 0 : 1;
+        if (base !== null) fine = base + intervallo * (ordine.indexOf(key) + salto);
       }
       if (fine === null) return null;
       const secondi = Math.ceil((fine - adesso()) / 1000);
@@ -140,7 +152,7 @@ export function creaGettoni({
       ordine.length = 0;
       primoKey = null;
       if (corrente) corrente.tolto = true;
-      aggiornato();
+      updated();
     },
   };
 }

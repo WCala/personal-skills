@@ -261,7 +261,9 @@ async function keepShops(prodotto) {
  */
 function inkForChips(theme) {
   const testo = testoSu(theme?.accent, [theme?.accentInk, "#14232b"]);
+  // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
   if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
+  else document.documentElement.style.removeProperty("--testo-gettone");
 }
 
 try {
@@ -765,6 +767,8 @@ function nuovoFoglio(gioco, indietro, ritorno) {
 function lasciaFoglio() {
   foglio?.gettoni.svuota();
   foglio = null;
+  // The seconds of the old sheet stop here, so that a chip of the next one starts its own timer.
+  stopChipTimer();
 }
 
 /** A platform of the site's «Platforms» row, as a game of the results. */
