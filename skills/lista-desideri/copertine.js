@@ -90,15 +90,19 @@ export async function shrink(dataUrl, { load, draw }) {
 }
 
 /**
- * Asks once per product, in the queue as an automatic request, for the cover of a saved
- * game, and saves it. `image(url)`: personal.net.image; `trusted(url)`: the address if it
- * is an image of the site the skill trusts, otherwise `null`; `shrink(dataUrl)`;
- * `save(key, doc)`; `wanted(key)`: whether the cover is still wanted when its turn comes
- * (the game still in the list, the background updates not stopped). After an error no
- * other cover is asked for until the skill opens again: the site may be saying to slow down.
+ * Asks once per product, in the queue as an automatic request, for a game's cover (the image
+ * its page indicates), and gives it to `save(key, doc)` with `fonte`, that address (1.2.2); `save`
+ * says whether it kept it (one not kept may be asked again). `image(url)`:
+ * personal.net.image; `trusted(url)`: the address if it is an image of the site the skill
+ * trusts, otherwise `null`; `shrink(dataUrl)`; `wanted(key)`: whether the cover is still
+ * wanted when its turn comes. One left out at its turn was not asked to the site: it may be
+ * asked again. After an error no other cover is asked for until the skill opens again: the
+ * site may be saying to slow down.
  */
 export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
+  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
   const asked = new Set();
+  const pending = new Set();
   let stopped = false;
   return {
     request(data) {
@@ -106,21 +110,42 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
       const url = trusted(data?.immagine);
       if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
       asked.add(key);
+      pending.add(key);
       return queue
         .accoda(() => image(url), { utile: () => !stopped && wanted(key) })
         .then(async (img) => {
+          // Skipped at its turn, or arrived and not kept (`save` says so): it may be asked again.
+          if (img === undefined) return asked.delete(key);
           const doc = img && (await redraw(img.dataUrl));
-          if (doc) await save(key, doc);
+          if (doc && !(await save(key, { ...doc, fonte: url }))) asked.delete(key);
         })
         .catch(() => {
           stopped = true;
-        });
+        })
+        .finally(() => pending.delete(key));
     },
-    /** The cover of `key` was dropped (its game removed): it may be asked for again. */
+    /** The cover of `key` was dropped (its game removed): it may be asked for again, once the
+     * request in the queue, if any, is over (at most one per game). */
     forget(key) {
-      asked.delete(key);
+      if (!pending.has(key)) asked.delete(key);
     },
   };
+}
+
+/**
+ * What a sheet does for its game's cover once the prices arrived (1.2.2): "ask" for it, use
+ * the one in `memory` ("memory"), give the saved one its reference ("mark"), or nothing
+ * (`null`). The reference is always the address of the image the game's page indicates
+ * (`page`, trusted), wherever the saved pixels came from (Cala, 08/12/2026): the search's
+ * come from the CDN, the page's from www. `saved`: the valid saved cover; `source`: its
+ * reference, absent in a cover saved before 1.2.2 (kept, and marked with the page's: an image
+ * changed on the site before then shows at the next change); `memory`: a cover the sheet
+ * already has (the search's, or one asked before).
+ */
+export function sheetCoverStep({ page, saved, source, memory }) {
+  if (!page) return null;
+  if (saved) return typeof source !== "string" ? "mark" : source !== page ? "ask" : null;
+  return memory ? "memory" : "ask";
 }
 
 /**

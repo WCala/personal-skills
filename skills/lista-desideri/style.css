@@ -89,6 +89,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 .gioco strong { display: block; font: 600 1.0625rem/1.25 var(--titoli); }
 .gioco span { color: var(--grigio); font-size: 0.9375rem; }
+/* A row with different editions: one line each («Standard: PC, PS5»), wrapping at 360 px. */
+.gioco .lines > span { display: block; overflow-wrap: anywhere; }
 
 /* Scheda di un gioco */
 .quieto {
@@ -118,11 +120,13 @@ body[data-vista="scheda"] #cerca { display: none; }
   border-color: var(--gp-accent); background: color-mix(in srgb, var(--gp-accent) 14%, #fff);
 }
 /* The tick is for the eye: `aria-pressed` already says it (the empty text after the slash). */
-.gettone[aria-pressed="true"]::before, .gradino[aria-pressed="true"] .nome::before {
+.gettone[aria-pressed="true"]::before {
   content: "✓"; content: "✓" / ""; margin-right: 0.4rem; color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
 }
 @media (forced-colors: active) {
   .gettone[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; }
+  /* The focus of a pressed chip outside it: inside, the fill of «Altre piattaforme» covers it. */
+  .gettone[aria-pressed="true"]:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 }
 
 /* Il prezzo è la cosa da vedere per prima: la cifra grande e la barra del confronto. */
@@ -136,6 +140,9 @@ body[data-vista="scheda"] #cerca { display: none; }
 .confronto p { margin: 0.5rem 0 0; }
 .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
 .per-la-lista { display: contents; }
+/* «In lista per PS5 hai Standard.»: a line of its own under the big price, before «Apri
+   l'offerta» and the buttons for the list. */
+.per-la-lista .nota { flex-basis: 100%; order: -1; }
 
 .prezzi { list-style: none; margin: 0.5rem 0 1.25rem; padding: 0; }
 .prezzi li {
@@ -186,9 +193,20 @@ body[data-vista="scheda"] #cerca { display: none; }
 .intestazione .nota { margin-top: 0.25rem; }
 /* A row: the game on the left (cover, title on one line, details), the prices in a column on
    the right, the first one on the title's line. */
-.voce { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: start; padding-bottom: 0.4rem; }
+/* The price column at most 45% of the row: a long line under it («18% in meno di Nintendo eShop
+   IT») wraps instead of squeezing the title's column under the bar. */
+.voce { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); column-gap: 1rem; align-items: start; padding-bottom: 0.4rem; }
 .voce .gioco { grid-template-columns: 3.25rem minmax(0, 1fr); align-items: start; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .voce .gioco > div { min-width: 0; }
+/* The hover tint and the focus ring of a row go round the whole entry: a box the row's button
+   draws under the entry's content (::before, which clicks pass through), so a long title that
+   goes past the button stays inside them. */
+.voce { position: relative; isolation: isolate; }
+.voce .gioco:hover { background: none; }
+.voce .gioco:focus-visible { outline: none; }
+.voce .gioco::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; pointer-events: none; }
+.voce .gioco:hover::before { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
+.voce .gioco:focus-visible::before { outline: 3px solid var(--gp-accent); outline-offset: 2px; }
 .prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; }
 /* The small lines under a price wrap, so the column is as wide as its prices only. */
 .prezzo-riga .nel-totale, .piattaforma-prezzo .segni { max-width: 9rem; margin-left: auto; }
@@ -205,22 +223,26 @@ body[data-vista="scheda"] #cerca { display: none; }
 .nel-totale-scelta { margin-top: 0.6rem; }
 .nel-totale-nota { margin-top: 0.3rem; font-size: 0.8125rem; max-width: 22rem; }
 
-/* The title of a row: one line. When it does not fit with «Conviene» it runs right to left
-   under the label, in a loop with a short stop (misuraTitoli); still while the mouse is over
-   the row or a finger holds it. With reduced motion it does not run and ends with «…». */
-.titolo-riga { overflow: hidden; white-space: nowrap; }
-.titolo-riga .nastro { display: inline-block; color: inherit; font-size: inherit; }
-.titolo-riga.scorre .nastro { animation: scorre var(--durata, 8s) linear infinite; }
-.titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
-.voce .gioco.premuto .nastro { animation-play-state: paused; }
-/* Only where a pointer hovers: after a touch, Android keeps :hover on what was touched. */
-@media (hover: hover) { .voce .gioco:hover .nastro { animation-play-state: paused; } }
+/* The title of a row: one line, as wide as its line allows (--largo: up to the first price or
+   «Conviene», misuraTitoli), past the column of the game. When it does not fit it ends with «…»
+   and runs right to left only while it is looked at: the pointer over the row (only where a
+   pointer hovers: after a touch, Android keeps :hover on what was touched), a finger holding
+   the row (`held`), the keyboard focus on it. Left, it is still at its start. With reduced
+   motion it never runs. */
+.titolo-riga { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: var(--largo, auto); }
+.titolo-riga .nastro { color: inherit; font-size: inherit; }
+/* While misuraTitoli measures it: the whole text, «…» or not. */
+.titolo-riga.measuring .nastro { display: inline-block; }
 @keyframes scorre { 0%, 15% { transform: none; } to { transform: translateX(calc(-1 * var(--distanza, 0px))); } }
-@media (prefers-reduced-motion: reduce) {
-  .titolo-riga { text-overflow: ellipsis; padding-right: var(--coperto, 0px); }
-  .titolo-riga .nastro { display: inline; }
-  .titolo-riga.scorre .nastro { animation: none; }
-  .titolo-riga.scorre .nastro::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre { text-overflow: clip; }
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .voce .gioco:hover .titolo-riga.scorre { text-overflow: clip; }
+  .voce .gioco:hover .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
+  .voce .gioco:hover .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
 }
 .piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .piede span { margin-right: auto; }
@@ -246,9 +268,9 @@ body[data-vista="scheda"] #cerca { display: none; }
   .more.in-corso .loading { animation: none; background: var(--gp-accent); }
 }
 
-/* The platforms of a game on its sheet: a ladder of prices, the lowest first and bigger; each
-   row is a button that shows that platform below (pressed: the tint and the tick of the
-   offer types). The platforms on their way share one row, with the loading sign. */
+/* The other platforms of a game on its sheet, under the big price: a ladder of prices, the
+   lowest first, all rows alike; each row is a button that puts that platform in the big price.
+   The platforms of the list on their way share one row, with the loading sign. */
 .piattaforme h2 { font: 400 0.8125rem/1.5 var(--testo); color: var(--grigio); margin: 0 0 0.3rem; }
 .piattaforme { margin: 0 0 1rem; }
 .scala { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
@@ -260,13 +282,10 @@ body[data-vista="scheda"] #cerca { display: none; }
 .segni { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .gradino .nome { font-weight: 600; }
 .gradino b { font: 600 1.0625rem var(--titoli); font-variant-numeric: tabular-nums; }
-.gradino.primo b { font-size: 1.5rem; font-weight: 700; }
 .gradino .etichetta { margin-left: 0; white-space: nowrap; }
+.cifra-gradino { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; }
+.tipi-riga { color: var(--grigio); font-size: 0.8125rem; }
 .gradino:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
-.gradino[aria-pressed="true"] { background: color-mix(in srgb, var(--gp-accent) 14%, #fff); }
-@media (forced-colors: active) {
-  .gradino[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
-}
 .carico { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.45rem 0.6rem; color: var(--grigio); }
 .simbolo {
   flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%;
@@ -276,7 +295,41 @@ body[data-vista="scheda"] #cerca { display: none; }
 @keyframes gira { to { transform: rotate(1turn); } }
 /* With reduced motion the sign stays still (SPEC 3a). */
 @media (prefers-reduced-motion: reduce) { .simbolo { animation: none; } }
-.altre { margin-top: 0.75rem; }
+/* «Altre piattaforme», under the cover. A pressed chip (queued, or being read): the accent
+   fills it inside a white gap and a 2.5px ring, with the text that stands out most on it
+   (--testo-gettone, contrasto.js). While its request waits for the turn of the site, a trail
+   of the accent with a fading tail runs round the ring, one turn a second: a conic gradient
+   turning behind the chip, clipped by its pill and covered in the middle by the fill. With
+   reduced motion or forced colours: no trail, and the seconds left in the chip. */
+.altre { margin: 0 0 1rem; }
+.altre .gettone { position: relative; isolation: isolate; overflow: hidden; }
+.altre .gettone > .testo, .altre .gettone > .secondi, .altre .gettone[aria-pressed="true"]::before { position: relative; z-index: 2; }
+.altre .gettone[aria-pressed="true"] {
+  border: 0; padding: calc(0.5rem + 1.5px) calc(1rem + 1.5px);
+  background: var(--gp-accent); color: var(--testo-gettone, var(--gp-accent-ink));
+}
+.altre .gettone[aria-pressed="true"]::before { color: inherit; }
+.altre .gettone[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 2.5px; z-index: 1;
+  border: 2px solid #fff; border-radius: inherit; background: var(--gp-accent);
+}
+.altre .gettone.attesa { background: #c9e8ec; background: color-mix(in srgb, var(--gp-accent) 22%, #fff); }
+.altre .scia { display: none; }
+.altre .gettone.attesa .scia {
+  display: block; position: absolute; z-index: 0; left: 50%; top: 50%;
+  width: 24rem; height: 24rem; margin: -12rem 0 0 -12rem;
+  background: conic-gradient(from 0deg, transparent 0 62%, var(--gp-accent));
+  animation: scia 1s linear infinite;
+}
+@keyframes scia { to { transform: rotate(1turn); } }
+.altre .secondi { display: none; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .altre .gettone.attesa .scia { display: none; }
+  .altre .secondi { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .altre .gettone.attesa { background: var(--gp-accent); }
+}
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
    first and bigger, «Conviene» next to the price it is about. */
@@ -292,6 +345,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .scala-riga .primo .valore b { font-size: 1.375rem; }
 @media (forced-colors: active) {
   .etichetta.occasione { border: 1px solid CanvasText; }
+  /* Without its fill the button would have no outline («Apri l'offerta»). */
+  .pieno { border: 2px solid ButtonText; }
 }
 
 /* Search, order and filters of the list: the first two in view, the rest under «Filtri». */
