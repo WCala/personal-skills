@@ -301,14 +301,12 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 @keyframes scia { to { transform: rotate(1turn); } }
 .altre .secondi { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  .altre .gettone.attesa { background: var(--gp-accent); }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .altre .gettone.attesa .scia { display: none; }
   .altre .secondi { display: inline; }
 }
-@media (forced-colors: active) {
-  .altre .gettone.attesa .scia { display: none; }
-  .altre .secondi { display: inline; }
+@media (prefers-reduced-motion: reduce) {
+  .altre .gettone.attesa { background: var(--gp-accent); }
 }
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest

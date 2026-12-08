@@ -81,7 +81,7 @@ export function createChipQueue({
         // A key removed by the user no longer shows its error: only a result gets through.
         if (rejected) {
           if (!c.removed) safely(failed, c.key, error, wasFirst);
-        } else if (result !== undefined && result !== null) {
+        } else if (result != null) {
           safely(arrived, c.key, wasFirst);
         }
         notify();

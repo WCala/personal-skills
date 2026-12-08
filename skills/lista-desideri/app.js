@@ -23,7 +23,7 @@ import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, offic
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
 import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
-import { etichettaStato, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
+import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
 
@@ -96,7 +96,10 @@ const waitingNote = $("waiting");
 const vista = $("vista");
 // The app says how long ago this device last asked the site (personal.net.sinceLastFetch):
 // the first request then waits only what is left of the 5 seconds. Older apps: 5 seconds.
+// The chips count their seconds with the same pace (chipQueue).
+const PACE_MS = 5000;
 const coda = creaCoda({
+  intervallo: PACE_MS,
   ultimaFa: () => (typeof personal.net.sinceLastFetch === "function" ? personal.net.sinceLastFetch(SITO) : null),
 });
 // With onBack the app's arrow and Back key go back inside the skill: no back buttons of its
@@ -260,6 +263,7 @@ async function keepShops(prodotto) {
  * leave the app's ink of the stylesheet.
  */
 function inkForChips(theme) {
+  // "#14232b" is the skill's --inchiostro (style.css): the two change together.
   const testo = textOn(theme?.accent, [theme?.accentInk, "#14232b"]);
   // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
   if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
@@ -376,7 +380,7 @@ function etichettaAttivazione(stato, offerta) {
   // Lo stato arriva anche dall'archivio: ciò che non è uno dei tre vale «da verificare».
   const noto = STATI.includes(stato) ? stato : "da-verificare";
   // A disc always reads «Da verificare dove si compra» (etichettaStato): its colour says the same.
-  const classe = noto === "no" && (offerta?.fisico === true || offerta?.tipo === "disco") ? "da-verificare" : noto;
+  const classe = noto === "no" && isDisc(offerta) ? "da-verificare" : noto;
   return el("em", { className: `etichetta attivazione ${classe}`, textContent: etichettaStato(noto, offerta, contesto.paese) });
 }
 
@@ -775,14 +779,11 @@ function leaveSheet() {
 
 /** A platform of the site's «Platforms» row, as a game of the results. */
 const gameOfRow = (f, p) => ({ id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null });
-const nameOfRow = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?.breve ?? "";
+const rowOf = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key);
+const nameOfRow = (f, key) => rowOf(f, key)?.breve ?? "";
+/** The page keys of the list's entries in the open game's block. */
+const blockKeys = (f, block = bloccoDel(f)) => new Set(block.map((v) => pageKey(v.data.pagina)));
 
-/**
- * The queue of the «Altre piattaforme» chips of the sheet `f` (gettoni.js): read one at a time
- * in the order pressed, each with its turn of the queue. The first of the queue goes to the
- * big price, unless the user chose something else meanwhile (`f.voluta`); the others join
- * «Piattaforme».
- */
 /**
  * Says a change of the chips in #waiting. A wait that starts within a second of the last news
  * («X in coda.», «Prezzi per X arrivati.») says it too, rather than replacing it before a
@@ -794,11 +795,18 @@ function announceChip(f, text, news = false) {
   announceWait(news ? text : `${last}${text}`);
 }
 
+/**
+ * The queue of the «Altre piattaforme» chips of the sheet `f` (gettoni.js): read one at a time
+ * in the order pressed, each with its turn of the queue. The first of the queue goes to the
+ * big price, unless the user chose something else meanwhile (`f.voluta`); the others join
+ * «Piattaforme».
+ */
 function chipQueue(f) {
   const here = () => foglio === f;
   return createChipQueue({
+    interval: PACE_MS,
     async read(key, { onWait, onStart, useful }) {
-      const p = f.riga.find((r) => pageKey(r.pagina) === key);
+      const p = rowOf(f, key);
       if (!p) return undefined;
       const wait = (ms) => {
         onWait(ms);
@@ -925,7 +933,7 @@ function nodiScala(f) {
   const righe = tutte.filter((r) => r.key !== f.attuale);
   // Only the platforms of the list: the chips say by themselves when their prices are on the way.
   const inLista = bloccoDel(f);
-  const delBlocco = new Set(inLista.map((v) => pageKey(v.data.pagina)));
+  const delBlocco = blockKeys(f, inLista);
   const carico = [...tutteInCarico].filter(([key]) => key !== f.attuale && delBlocco.has(key));
   // The cost of the list counts one platform of the game (costo.js): which one, here.
   const contato = inLista.length > 1 ? counted(inLista) : null;
@@ -956,7 +964,7 @@ function nodiScala(f) {
 
 /** The platforms of the site's row not read here and not in the list: the «Altre piattaforme» chips. */
 function altrePiattaforme(f) {
-  const delBlocco = new Set(bloccoDel(f).map((v) => pageKey(v.data.pagina)));
+  const delBlocco = blockKeys(f);
   return f.riga.filter((p) => {
     const key = pageKey(p.pagina);
     return key && !f.lette.has(key) && !delBlocco.has(key);
@@ -1014,7 +1022,10 @@ function drawChipState(f, root = vista) {
     chip.setAttribute("aria-pressed", String(state !== null));
     chip.classList.toggle("attesa", state === "waiting");
     const s = f.chips.seconds(key);
-    chip.querySelector(".secondi").textContent = s ? ` · ${s} s` : "";
+    // Every 250 ms, but the seconds change once a second: write only a new text.
+    const text = s ? ` · ${s} s` : "";
+    const secs = chip.querySelector(".secondi");
+    if (secs.textContent !== text) secs.textContent = text;
     waiting ||= state === "waiting";
   }
   if (waiting && !chipTimer) {

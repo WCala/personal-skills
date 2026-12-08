@@ -145,7 +145,7 @@ export function soldIn(offerta) {
 }
 
 /** A disc: the site marks it as physical, or the skill reads it so from the type. */
-const isDisc = (offerta) => offerta.fisico === true || offerta.tipo === "disco";
+export const isDisc = (offerta) => offerta.fisico === true || offerta.tipo === "disco";
 
 /** The country of an Amazon store (`Amazon.it` → "IT"), or `null`: the whole name must be that. */
 export function amazonCountry(nome) {
