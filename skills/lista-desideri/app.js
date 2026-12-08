@@ -375,7 +375,9 @@ function chiediConferma(testo, bottoni) {
 function etichettaAttivazione(stato, offerta) {
   // Lo stato arriva anche dall'archivio: ciò che non è uno dei tre vale «da verificare».
   const noto = STATI.includes(stato) ? stato : "da-verificare";
-  return el("em", { className: `etichetta attivazione ${noto}`, textContent: etichettaStato(noto, offerta, contesto.paese) });
+  // A disc always reads «Da verificare dove si compra» (etichettaStato): its colour says the same.
+  const classe = noto === "no" && (offerta?.fisico === true || offerta?.tipo === "disco") ? "da-verificare" : noto;
+  return el("em", { className: `etichetta attivazione ${classe}`, textContent: etichettaStato(noto, offerta, contesto.paese) });
 }
 
 const maiuscola = (testo) => testo.charAt(0).toUpperCase() + testo.slice(1);
@@ -781,11 +783,19 @@ const nomeDellaRiga = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?
  * big price, unless the user chose something else meanwhile (`f.voluta`); the others join
  * «Piattaforme».
  */
+/**
+ * Says a change of the chips in #waiting. A wait that starts within a second of the last news
+ * («X in coda.», «Prezzi per X arrivati.») says it too, rather than replacing it before a
+ * screen reader reads it. `news`: this text is such news.
+ */
+function announceChip(f, text, news = false) {
+  const last = f.lastNews && Date.now() - f.lastNews.at < 1000 ? `${f.lastNews.text} ` : "";
+  f.lastNews = news ? { text, at: Date.now() } : null;
+  announceWait(news ? text : `${last}${text}`);
+}
+
 function codaGettoni(f) {
   const qui = () => foglio === f;
-  // The last arrival: the wait of the next chip starts at once, and says it too rather than
-  // replacing it in #waiting before a screen reader reads it.
-  let arrivo = null;
   return creaGettoni({
     async leggi(key, { onWait, onStart, utile }) {
       const p = f.riga.find((r) => pageKey(r.pagina) === key);
@@ -793,8 +803,8 @@ function codaGettoni(f) {
       const aspetta = (ms) => {
         onWait(ms);
         const s = Math.ceil(ms / 1000);
-        const appena = arrivo && Date.now() - arrivo.quando < 1000 ? `${arrivo.testo} ` : "";
-        if (qui() && s > 0) announceWait(`${appena}Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
+        // A chip removed meanwhile, or a sheet left, says nothing more.
+        if (qui() && utile() && s > 0) announceChip(f, `Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
       };
       aspetta(await coda.userWait());
       return leggiPiattaforma(f, giocoDellaRiga(f, p), { onWait: aspetta, onStart, utile: () => qui() && utile() });
@@ -802,8 +812,7 @@ function codaGettoni(f) {
     aggiornato: () => qui() && statoGettoni(f),
     arrivato(key, primo) {
       if (!qui()) return;
-      arrivo = { testo: `Prezzi per ${nomeDellaRiga(f, key)} arrivati.`, quando: Date.now() };
-      announceWait(arrivo.testo);
+      announceChip(f, `Prezzi per ${nomeDellaRiga(f, key)} arrivati.`, true);
       // The focus stays where it is (its chip, gone, has already passed it on: disegnaGettoni).
       if (primo && f.voluta === key) mostraPiattaforma(f, key, document.activeElement?.dataset?.fuoco ?? null);
     },
@@ -986,7 +995,7 @@ function premiGettone(f, key, nome) {
   // The first changed (a new queue, or the first taken out): the big price follows it, unless
   // the user chose another platform, edition or types meanwhile.
   if (dopo !== prima && (prima === null || f.voluta === prima)) f.voluta = dopo;
-  announceWait(inCoda ? `${nome} in coda.` : `${nome} tolto dalla coda.`);
+  announceChip(f, inCoda ? `${nome} in coda.` : `${nome} tolto dalla coda.`, true);
 }
 
 // Redraws the seconds of the waiting chips (reduced motion, forced colours) until none waits.
@@ -1346,7 +1355,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   });
   vista.replaceChildren(el("article", { className: "scheda" },
     torna, testata, perGettoni, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, gettoni.length > 1 ? tipiOfferta : "", totale, tutte.length ? mostra : "", elenco, fotografia));
-  if (fuoco) conFuoco(fuoco)?.focus();
+  // A key no longer in the new sheet («Mostra gli altri prezzi» has none): the big price.
+  if (fuoco) (conFuoco(fuoco) ?? conFuoco("prezzo"))?.focus();
 }
 
 // Il gioco e l'edizione della scheda che si sta guardando (vedi `ancoraQui` in `mostraScheda`).

@@ -123,6 +123,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 @media (forced-colors: active) {
   .gettone[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; }
+  /* The focus of a pressed chip outside it: inside, the fill of «Altre piattaforme» covers it. */
+  .gettone[aria-pressed="true"]:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 }
 
 /* Il prezzo è la cosa da vedere per prima: la cifra grande e la barra del confronto. */
