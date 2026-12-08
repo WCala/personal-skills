@@ -928,11 +928,17 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
   }
 }
 
-/** The edition shown for a page read in the sheet: the one chosen here, else the one in the list, else as on the page shown. */
-function edizioneDi(f, key, letta) {
+/**
+ * The edition shown for a page read in the sheet: the one chosen here, else the one in the list,
+ * else as on the page shown. `listFirst`: the one in the list comes first, for «Piattaforme»
+ * (not the big price): an edition picked in the menu is only for the big price, until «Metti …»
+ * (Cala, 08/12/2026).
+ */
+function edizioneDi(f, key, letta, listFirst = false) {
   const scelta = f.edizioni.get(key);
   const salvata = salvataDi(letta.gioco)?.data?.edizione?.id;
   const noti = [...letta.prodotto.edizioni, ...letta.prodotto.edizioniNote];
+  if (listFirst && salvata && noti.some((e) => e.id === salvata)) return salvata;
   if (scelta && noti.some((e) => e.id === scelta)) return scelta;
   if (salvata && noti.some((e) => e.id === salvata)) return salvata;
   const attuale = f.lette.get(f.attuale);
@@ -956,11 +962,7 @@ function scalaDel(f) {
     else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, vecchia: true });
   }
   for (const [key, letta] of f.lette) {
-    // A platform in the list has the price of its edition there: an edition picked in the menu
-    // is only for the big price, until «Metti …» (Cala, 08/12/2026).
-    const inLista = key === f.attuale ? null : salvataDi(letta.gioco)?.data?.edizione?.id;
-    const edizione = inLista && [...letta.prodotto.edizioni, ...letta.prodotto.edizioniNote].some((e) => e.id === inLista) ? inLista : edizioneDi(f, key, letta);
-    const scelta = sceltaDi(letta.gioco, edizione, f.tipi ?? ["chiavi"]);
+    const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta, key !== f.attuale), f.tipi ?? ["chiavi"]);
     const migliore = migliorOfferta(letta.prodotto, scelta, contesto);
     const ufficiale = prezzoUfficiale(letta.prodotto, scelta, contesto);
     const preferiti = prezziPreferiti(letta.prodotto, scelta, contesto);
@@ -1353,23 +1355,26 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   // platform when the game is already in the list on another one; for a platform already
   // there, «Togli dalla lista» and, with other types pressed, «Segui …».
   const perLaLista = el("div", { className: "per-la-lista" });
-  // A write of the list in progress: the list changes before it ends (a new id is written before
-  // the old one goes), and the buttons drawn again meanwhile must stay off too.
-  let busy = false;
+  // A write of the list in progress (`f.busy`, kept by the sheet drawn again): the list changes
+  // before it ends (a new id is written before the old one goes), and the buttons drawn
+  // meanwhile, here or in a sheet drawn again, must stay off too.
+  const buttonsOff = () => {
+    for (const b of vista.querySelectorAll(".per-la-lista button")) b.disabled = Boolean(f.busy);
+  };
   const occupata = async (lavoro) => {
-    if (busy) return;
-    busy = true;
+    if (f.busy) return;
     const premuto = document.activeElement?.dataset?.fuoco;
     // Un secondo tocco mentre il primo è in corso non deve rifare la stessa cosa.
-    for (const b of perLaLista.querySelectorAll("button")) b.disabled = true;
+    f.busy = true;
+    buttonsOff();
     try {
       await lavoro();
     } catch (errore) {
       // «Evita» che non riesce ha già il suo messaggio; il resto sono scritture della lista.
       avvisa(errore.message.startsWith("Non sono riuscito a evitare") ? errore.message : `La lista non è stata salvata: ${errore.message}`, true);
     } finally {
-      busy = false;
-      for (const b of perLaLista.querySelectorAll("button")) b.disabled = false;
+      f.busy = false;
+      buttonsOff();
       // A question closed, or a button gone, leaves the focus nowhere: back on the button
       // that was pressed, or on the one that took its place.
       if (premuto && ancoraQui() && document.activeElement === document.body) (conFuoco(premuto) ?? conFuoco("lista"))?.focus();
@@ -1405,7 +1410,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     } else {
       perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
     }
-    for (const b of perLaLista.querySelectorAll("button")) b.disabled = busy;
+    buttonsOff();
   };
   disegnaPerLaLista();
   azioni.append(perLaLista);
