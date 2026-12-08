@@ -90,7 +90,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .gioco strong { display: block; font: 600 1.0625rem/1.25 var(--titoli); }
 .gioco span { color: var(--grigio); font-size: 0.9375rem; }
 /* A row with different editions: one line each («Standard: PC, PS5»), wrapping at 360 px. */
-.gioco .righe > span { display: block; overflow-wrap: anywhere; }
+.gioco .lines > span { display: block; overflow-wrap: anywhere; }
 
 /* Scheda di un gioco */
 .quieto {

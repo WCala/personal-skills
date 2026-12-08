@@ -426,16 +426,16 @@ const conFuoco = (chiave) => [...vista.querySelectorAll("[data-fuoco]")].find((n
 
 /**
  * Ridisegna senza far perdere il posto a chi usa la tastiera: il fuoco torna sull'elemento con lo stesso nome.
- * The page does not move either: the focus comes back without scrolling, and the first row that
- * started on screen and is still there goes back to the same distance from the top (rows above
- * it may have changed height, or gone).
+ * The page does not move either: the focus comes back without scrolling, and a row that started
+ * on screen and is still there goes back to the same distance from the top (rows above it may
+ * have changed height, or gone): the row with the focus, else the first one.
  */
 function conIlFuoco(disegna) {
   const chiave = document.activeElement?.dataset?.fuoco;
   const onScreen = screenAnchors();
   disegna();
   if (chiave) conFuoco(chiave)?.focus({ preventScroll: true });
-  holdAnchors(onScreen);
+  holdAnchors(onScreen, chiave);
 }
 
 // An element with a focus key is held by its row: the buttons at the foot of a row move when
@@ -457,16 +457,20 @@ function screenAnchors() {
   const anchors = [...vista.querySelectorAll("[data-fuoco]")]
     .map((node) => ({ key: node.dataset.fuoco, top: anchorTop(node) }))
     .filter(({ top }) => top >= 0 && top < innerHeight);
+  // Only the part of a pixel: a row that moved more (a line of state above the list) stays where it is now.
   const same = held?.scroll === scroll && anchors.find(({ key }) => key === held.key);
-  if (same) same.top = held.top;
+  if (same && Math.abs(same.top - held.top) < 1) same.top = held.top;
   return anchors;
 }
 
-/** Scrolls so that the row of the first of `anchors` still on the page is where it was. */
-function holdAnchors(anchors) {
+/**
+ * Scrolls so that a row of `anchors` still on the page is where it was: the row with the focus
+ * (`focused`), so that it does not leave the screen, else the first one.
+ */
+function holdAnchors(anchors, focused) {
   if (!anchors.length) return;
   const nodes = new Map([...vista.querySelectorAll("[data-fuoco]")].map((node) => [node.dataset.fuoco, node]));
-  const anchor = anchors.find(({ key }) => nodes.has(key));
+  const anchor = anchors.find(({ key }) => key === focused && nodes.has(key)) ?? anchors.find(({ key }) => nodes.has(key));
   if (!anchor) return;
   scrollBy(0, anchorTop(nodes.get(anchor.key)) - anchor.top);
   held = { ...anchor, scroll: document.scrollingElement.scrollTop };
@@ -538,7 +542,7 @@ function rigaGioco({ titolo, copertina: cover, key, dettaglio, nastro = false },
   if (nastro) nome.firstChild.dataset.copia = titolo;
   // Lines on their own: a reader hears them in the same order, apart («Standard: PC, PS5; Deluxe: Switch 2»).
   const righe = Array.isArray(dettaglio)
-    ? el("span", { className: "righe" }, ...dettaglio.map((riga, i) =>
+    ? el("span", { className: "lines" }, ...dettaglio.map((riga, i) =>
         el("span", {}, riga, i < dettaglio.length - 1 ? el("span", { className: "solo-lettori", textContent: "; " }) : "")))
     : el("span", { textContent: dettaglio });
   const testo = el("div", {}, nome, righe);
@@ -952,7 +956,11 @@ function scalaDel(f) {
     else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, vecchia: true });
   }
   for (const [key, letta] of f.lette) {
-    const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta), f.tipi ?? ["chiavi"]);
+    // A platform in the list has the price of its edition there: an edition picked in the menu
+    // is only for the big price, until «Metti …» (Cala, 08/12/2026).
+    const inLista = key === f.attuale ? null : salvataDi(letta.gioco)?.data?.edizione?.id;
+    const edizione = inLista && [...letta.prodotto.edizioni, ...letta.prodotto.edizioniNote].some((e) => e.id === inLista) ? inLista : edizioneDi(f, key, letta);
+    const scelta = sceltaDi(letta.gioco, edizione, f.tipi ?? ["chiavi"]);
     const migliore = migliorOfferta(letta.prodotto, scelta, contesto);
     const ufficiale = prezzoUfficiale(letta.prodotto, scelta, contesto);
     const preferiti = prezziPreferiti(letta.prodotto, scelta, contesto);
@@ -1221,7 +1229,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
 
   // The menu only changes what the sheet shows (Cala, 08/12/2026): with another edition than
   // the one in the list, «Metti …» under the price puts it there (one edition per platform).
-  const mostrata = prodotto.edizioni.find((e) => e.id === edizione);
+  const shown = prodotto.edizioni.find((e) => e.id === edizione);
   const selezione = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
   selezione.dataset.fuoco = "edizione";
   selezione.addEventListener("change", () => {
@@ -1232,8 +1240,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     ridisegnata("edizione", premuti.filter((id) => vende.includes(id)), altra);
   });
   // «Edizione in lista» or «Edizione»: written with the buttons for the list (disegnaPerLaLista).
-  const etichettaEdizione = document.createTextNode("");
-  const edizioni = el("label", { className: "edizione" }, etichettaEdizione, selezione);
+  const editionLabel = document.createTextNode("");
+  const edizioni = el("label", { className: "edizione" }, editionLabel, selezione);
 
   // The offer types: one button for each type on sale in this edition (and for those
   // pressed), more than one at a time. They are the filter of the price and of the other
@@ -1345,7 +1353,12 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   // platform when the game is already in the list on another one; for a platform already
   // there, «Togli dalla lista» and, with other types pressed, «Segui …».
   const perLaLista = el("div", { className: "per-la-lista" });
+  // A write of the list in progress: the list changes before it ends (a new id is written before
+  // the old one goes), and the buttons drawn again meanwhile must stay off too.
+  let busy = false;
   const occupata = async (lavoro) => {
+    if (busy) return;
+    busy = true;
     const premuto = document.activeElement?.dataset?.fuoco;
     // Un secondo tocco mentre il primo è in corso non deve rifare la stessa cosa.
     for (const b of perLaLista.querySelectorAll("button")) b.disabled = true;
@@ -1355,6 +1368,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
       // «Evita» che non riesce ha già il suo messaggio; il resto sono scritture della lista.
       avvisa(errore.message.startsWith("Non sono riuscito a evitare") ? errore.message : `La lista non è stata salvata: ${errore.message}`, true);
     } finally {
+      busy = false;
       for (const b of perLaLista.querySelectorAll("button")) b.disabled = false;
       // A question closed, or a button gone, leaves the focus nowhere: back on the button
       // that was pressed, or on the one that took its place.
@@ -1363,7 +1377,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   };
   // The edition shown in the list in place of the one there: same types, same date of adding,
   // the old entry gone if its id changes.
-  const metti = async (salvata, fatto) => {
+  const putShown = async (salvata, fatto) => {
     const { id, dati } = documentoDesiderio({ ...gioco, titolo: salvata.data.titolo, gruppo: groupOf(salvata.data) }, prodotto, sceltaDi(gioco, edizione, tipiDellaVoce(salvata.data)), letto, contesto, salvata.data);
     await salvaVoce(id, dati, salvata.id);
     if (id !== salvata.id) await desideri.delete(salvata.id);
@@ -1374,14 +1388,14 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     const salvata = voce();
     const blocco = bloccoDel(f);
     const altrePiattaforme = blocco.some((v) => v.data?.prodotto !== gioco.id);
-    const inLista = listEdition({ saved: salvata?.data?.edizione ?? null, shown: mostrata, platform: breve });
-    etichettaEdizione.data = `${inLista.label} `;
+    const inLista = listEdition({ saved: salvata?.data?.edizione ?? null, shown, platform: breve });
+    editionLabel.data = `${inLista.label} `;
     if (inLista.swap) {
       // Another edition is in the list: say which, in place of the usual buttons.
       const { note, put, remove, done } = inLista.swap;
       perLaLista.replaceChildren(
         el("p", { className: "nota", textContent: note }),
-        bottone("contorno", put, () => occupata(() => metti(salvata, done)), { fuoco: "metti" }),
+        bottone("contorno", put, () => occupata(() => putShown(salvata, done)), { fuoco: "metti" }),
         bottone("contorno", remove, () => occupata(() => togli(salvata.id)), { fuoco: "lista" }));
     } else if (salvata) {
       const stessiTipi = sameTypes(tipiDellaVoce(salvata.data), scelta.tipi);
@@ -1391,6 +1405,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     } else {
       perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
     }
+    for (const b of perLaLista.querySelectorAll("button")) b.disabled = busy;
   };
   disegnaPerLaLista();
   azioni.append(perLaLista);
@@ -1618,13 +1633,13 @@ function rigaBlocco(blocco, sola = false) {
   const { data } = addedFirst(voci);
   const tipi = tipiDellaVoce(primo.data);
   const piu = voci.length > 1;
-  const tipiTesto = onlyKeys(tipi) ? [] : [typesLabel(tipi)];
+  const typesText = onlyKeys(tipi) ? [] : [typesLabel(tipi)];
   // Platforms with different editions: one line per edition, in the order of the prices (Cala,
   // 08/12/2026), then the types; one edition for all keeps the single line.
-  const perEdizione = editionLines(voci);
-  const dettaglio = perEdizione
-    ? [...perEdizione, ...tipiTesto]
-    : (piu ? [data.edizione.nome] : [data.edizione.nome, data.piattaforma.nome]).concat(tipiTesto).join(", ");
+  const byEdition = editionLines(voci);
+  const dettaglio = byEdition
+    ? [...byEdition, ...typesText]
+    : (piu ? [data.edizione.nome] : [data.edizione.nome, data.piattaforma.nome]).concat(typesText).join(", ");
   const fuoco = `apri:blocco:${blocco.gruppo}|`;
   // Title, cover and cost are the whole game's, also when a filter shows only some of its platforms.
   const tutte = sola ? [] : inGroup(lista, blocco.gruppo);
