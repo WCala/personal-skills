@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-08T14:50:48.476Z",
+  "generatedAt": "2026-12-08T15:07:12.801Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -143,8 +143,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "a97bebe80d80a4985232d1f43a391737acea50144551fdc1d98e04115c0ab154",
-          "size": 97877
+          "sha256": "579e1c1960c9037e1c03f0f7eabe1d26b7ed72d462774220c1204dd5472a8a53",
+          "size": 99134
         },
         {
           "path": "avvisi.js",
@@ -163,8 +163,8 @@
         },
         {
           "path": "contrasto.js",
-          "sha256": "c9fa8a8ea96dc1e49eff933c7dcf1f125193eeb2b8ffbd381417825fe52a0711",
-          "size": 1518
+          "sha256": "bc77afdb53185cca358edcd000e5d026f8ec27a461ef452e1a9ee76654cf1bf4",
+          "size": 1505
         },
         {
           "path": "copertine.js",
@@ -198,8 +198,8 @@
         },
         {
           "path": "gettoni.js",
-          "sha256": "d6fa28deaccf5e2d68904a5e5281f69faf179789a5b77c67ee63e23ae8e23fbe",
-          "size": 5273
+          "sha256": "06f564f9e2568931d9576896b82eafb80cc7f24d3a948a1a263d854a56cd62ad",
+          "size": 5569
         },
         {
           "path": "icon.svg",
@@ -238,8 +238,8 @@
         },
         {
           "path": "regioni.js",
-          "sha256": "dc30db99ac7595843f7cd5082cc3b6d587bed5333dc6e3b4aeb4e428bf94c77e",
-          "size": 11931
+          "sha256": "6bc9ae1266f6792ea4b94b91f1d22e55f0790b24e7ad6bb7d489c325f7c8d9e3",
+          "size": 11938
         },
         {
           "path": "saved.js",
@@ -248,8 +248,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "528f0193a4b2749cee70a15ed2aee46d78891f388e2e9265483641519c274db2",
-          "size": 19430
+          "sha256": "a15d83fbda9923c90d105df45f80bc307d013df933e8e27db3e49f70a9f2d459",
+          "size": 19577
         },
         {
           "path": "tipi.js",
