@@ -1137,8 +1137,14 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   const perGettoni = el("div");
   disegnaGettoni(perGettoni, f);
 
+  // «Piattaforme», then the offer types, then «Nel totale della lista» (Cala, 08/12/2026).
   const scala = el("section", { className: "piattaforme" });
-  const disegnaScala = () => scala.replaceChildren(...nodiScala(f));
+  const totale = el("div");
+  const disegnaScala = () => {
+    const [titolo, righe, scelta] = nodiScala(f);
+    scala.replaceChildren(titolo, righe);
+    totale.replaceChildren(scelta);
+  };
   disegnaScala();
 
   // One edition per platform in the list (Cala, 03/12/2026): for a platform in the list,
@@ -1335,7 +1341,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     disegnaGettoni(perGettoni, f);
   });
   vista.replaceChildren(el("article", { className: "scheda" },
-    torna, testata, perGettoni, prodotto.edizioni.length > 1 ? edizioni : "", gettoni.length > 1 ? tipiOfferta : "", prezzo, scala, tutte.length ? mostra : "", elenco, fotografia));
+    torna, testata, perGettoni, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, gettoni.length > 1 ? tipiOfferta : "", totale, tutte.length ? mostra : "", elenco, fotografia));
   if (fuoco) conFuoco(fuoco)?.focus();
 }
 
