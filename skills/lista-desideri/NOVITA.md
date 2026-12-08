@@ -35,6 +35,9 @@
   chiederla di nuovo.
 - Nella lista la barra del risparmio non passa più sul nome della piattaforma; con i colori
   forzati del sistema «Apri l'offerta» ha il suo bordo.
+- Nella lista il nome di un gioco sta fermo e arriva fino al prezzo. Se non ci sta finisce con
+  «…» e scorre solo mentre ci tieni sopra il mouse o il dito, o quando ci arrivi con la
+  tastiera.
 
 ## 1.2.1
 

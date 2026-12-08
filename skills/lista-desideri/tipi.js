@@ -59,5 +59,5 @@ export function typesLabel(tipi) {
 
 /** True if a list entry tracks only that type («chiavi», «dischi»). */
 export const onlyType = (tipi, id) => tipi.length === 1 && tipi[0] === id;
-/** True if two lists of tracked types are the same, in the same order (cleanTypes keeps it). */
-export const sameTypes = (a, b) => a.join() === b.join();
+/** True if two lists of tracked types hold the same types, in any order. */
+export const sameTypes = (a, b) => a.every((id) => b.includes(id)) && b.every((id) => a.includes(id));

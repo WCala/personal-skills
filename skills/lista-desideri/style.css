@@ -213,22 +213,26 @@ body[data-vista="scheda"] #cerca { display: none; }
 .nel-totale-scelta { margin-top: 0.6rem; }
 .nel-totale-nota { margin-top: 0.3rem; font-size: 0.8125rem; max-width: 22rem; }
 
-/* The title of a row: one line. When it does not fit with «Conviene» it runs right to left
-   under the label, in a loop with a short stop (misuraTitoli); still while the mouse is over
-   the row or a finger holds it. With reduced motion it does not run and ends with «…». */
-.titolo-riga { overflow: hidden; white-space: nowrap; }
-.titolo-riga .nastro { display: inline-block; color: inherit; font-size: inherit; }
-.titolo-riga.scorre .nastro { animation: scorre var(--durata, 8s) linear infinite; }
-.titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
-.voce .gioco.premuto .nastro { animation-play-state: paused; }
-/* Only where a pointer hovers: after a touch, Android keeps :hover on what was touched. */
-@media (hover: hover) { .voce .gioco:hover .nastro { animation-play-state: paused; } }
+/* The title of a row: one line, as wide as its line allows (--largo: up to the first price or
+   «Conviene», misuraTitoli), past the column of the game. When it does not fit it ends with «…»
+   and runs right to left only while it is looked at: the pointer over the row (only where a
+   pointer hovers: after a touch, Android keeps :hover on what was touched), a finger holding
+   the row (`held`), the keyboard focus on it. Left, it is still at its start. With reduced
+   motion it never runs. */
+.titolo-riga { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: var(--largo, auto); }
+.titolo-riga .nastro { color: inherit; font-size: inherit; }
+/* While misuraTitoli measures it: the whole text, «…» or not. */
+.titolo-riga.measuring .nastro { display: inline-block; }
 @keyframes scorre { 0%, 15% { transform: none; } to { transform: translateX(calc(-1 * var(--distanza, 0px))); } }
-@media (prefers-reduced-motion: reduce) {
-  .titolo-riga { text-overflow: ellipsis; padding-right: var(--coperto, 0px); }
-  .titolo-riga .nastro { display: inline; }
-  .titolo-riga.scorre .nastro { animation: none; }
-  .titolo-riga.scorre .nastro::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre { text-overflow: clip; }
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
+  .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .voce .gioco:hover .titolo-riga.scorre { text-overflow: clip; }
+  .voce .gioco:hover .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
+  .voce .gioco:hover .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
 }
 .piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .piede span { margin-right: auto; }

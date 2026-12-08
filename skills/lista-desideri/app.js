@@ -534,8 +534,9 @@ function rigaGioco({ titolo, copertina: cover, key, dettaglio, nastro = false },
   const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
   // A cover that arrives later fills this frame (fillCover).
   if (key) copertina.dataset.cover = key;
-  // In the list the title stays on one line and runs when it does not fit (misuraTitoli); the
-  // copy that follows it is drawn by the CSS, so the text is there once, for every reader.
+  // In the list the title stays on one line and, when it does not fit, runs while it is looked
+  // at (misuraTitoli); the copy that follows it is drawn by the CSS, so the text is there once,
+  // for every reader.
   const nome = nastro
     ? el("strong", { className: "titolo-riga" }, el("span", { className: "nastro", textContent: titolo }))
     : el("strong", { textContent: titolo });
@@ -1655,12 +1656,12 @@ function rigaBlocco(blocco, sola = false) {
   const gioco = rigaGioco(
     { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio, nastro: true },
     () => {
-      // A row held down does not open the sheet (tieniFermo).
+      // A row held down does not open the sheet (holdRow).
       if (!(presaLunga.fuoco === fuoco && Date.now() < presaLunga.fino)) apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco);
     },
     fuoco,
   );
-  tieniFermo(gioco);
+  holdRow(gioco);
   gioco.querySelector(".titolo-riga").dataset.gruppo = blocco.gruppo;
 
   // Under the title, the long sentence of «Conviene»: who makes it worth it.
@@ -1692,10 +1693,14 @@ function rigaBlocco(blocco, sola = false) {
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
-// The title of a list row runs right to left when it does not fit with «Conviene» (Cala,
-// 04/12/2026), in a loop with a short stop. It stops while the mouse is over the row (CSS) and
-// while a finger holds it; a row held down does not open the sheet, select its text or open the
-// system menu, a short tap opens it. With reduced motion it does not run and ends with «…».
+// The title of a list row stays on one line, as wide as its line allows: up to what stands at
+// its right on that line (the first price, «Conviene»), past the column of the game. When it
+// does not fit it ends with «…» and runs right to left, in a loop with a short stop, only while
+// it is looked at: the pointer over the row (where there is one), a finger holding the row, the
+// keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the
+// pointer). Left, it is still at its start again. A row held down does not open the sheet,
+// select its text or open the system menu; a short tap opens it. With reduced motion it never
+// runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
@@ -1705,18 +1710,23 @@ const PRESA_MS = 450;
 let presa = null;
 let presaLunga = { fuoco: null, fino: 0 };
 
-function tieniFermo(riga) {
+/** The row held by a finger: `held` once the press is a hold (its title runs, CSS). */
+function holdRow(riga) {
   riga.addEventListener("pointerdown", (evento) => {
     if (evento.pointerType === "mouse") return;
     lasciaPresa();
-    riga.classList.add("premuto");
-    const timer = setTimeout(() => { if (presa) presa.lunga = true; }, PRESA_MS);
+    const timer = setTimeout(() => {
+      if (!presa) return;
+      presa.lunga = true;
+      // The row as it is now: the list may have been drawn again meanwhile.
+      corpoLista.querySelector(`.gioco[data-fuoco="${CSS.escape(presa.fuoco)}"]`)?.classList.add("held");
+    }, PRESA_MS);
     presa = { fuoco: riga.dataset.fuoco, lunga: false, timer };
   });
   // The long press of a touch opens no menu and selects nothing.
   riga.addEventListener("contextmenu", (evento) => { if (presa) evento.preventDefault(); });
-  // A row drawn again while the finger holds it stays still.
-  if (presa?.fuoco === riga.dataset.fuoco) riga.classList.add("premuto");
+  // A row drawn again while the finger holds it keeps running.
+  if (presa?.lunga && presa.fuoco === riga.dataset.fuoco) riga.classList.add("held");
 }
 
 function lasciaPresa() {
@@ -1725,30 +1735,57 @@ function lasciaPresa() {
   // The click that follows the end of a hold is not a tap.
   if (presa.lunga) presaLunga = { fuoco: presa.fuoco, fino: Date.now() + 600 };
   presa = null;
-  for (const riga of document.querySelectorAll(".gioco.premuto")) riga.classList.remove("premuto");
+  for (const riga of document.querySelectorAll(".gioco.held")) riga.classList.remove("held");
 }
 for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tipo, lasciaPresa, true);
 
 /**
- * Decides which titles of the list run: those that do not fit before «Conviene» (or the end of
- * their line). A title drawn again keeps the point its loop had reached (`tempi`, by game).
+ * Where the line of a row's title ends: a little before what stands at its right on that line
+ * (the first price with its platform and «Conviene», or the note of a row with no price); the
+ * end of the game's column (`cell`) when nothing does.
+ */
+function titleEnd(box, cell, gap) {
+  const first = box.closest(".voce")?.querySelector(".prezzo-riga .primo");
+  if (!first) return cell.right;
+  const edges = [...first.querySelectorAll(".valore, .etichetta.occasione.sopra")].map((e) => e.getBoundingClientRect().left);
+  const note = first.querySelector(".nota-prezzo");
+  if (!edges.length && note) {
+    // A note aligned right: where its text starts on the lines next to the title.
+    const range = document.createRange();
+    range.selectNodeContents(note);
+    for (const r of range.getClientRects()) if (r.top < cell.bottom) edges.push(r.left);
+  }
+  return edges.length ? Math.min(...edges) - gap : cell.right;
+}
+
+/**
+ * Measures the titles of the list: how wide each line is (`--largo`) and which do not fit
+ * (`scorre`, with the distance and the time of their loop). A title drawn again while it runs
+ * keeps the point its loop had reached (`tempi`, by game).
  */
 function misuraTitoli(tempi = new Map()) {
-  const spazio = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const misure = [...corpoLista.querySelectorAll(".titolo-riga")].map((box) => {
-    const b = box.getBoundingClientRect();
-    const sopra = box.closest(".voce")?.querySelector(".etichetta.occasione.sopra");
-    const limite = sopra ? Math.min(b.right, sopra.getBoundingClientRect().left - 6) : b.right;
-    // The text alone: the copy after it is there only while it runs.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const titles = [...corpoLista.querySelectorAll(".titolo-riga")];
+  // First every write, then every read: one layout for the whole list.
+  for (const box of titles) {
+    // The text alone, as wide as it is (`measuring`), in the width of its column: the copy after
+    // it is there only while it runs.
     box.classList.remove("scorre");
-    return { box, b, limite, largo: box.firstChild.getBoundingClientRect().width };
+    box.classList.add("measuring");
+    box.style.removeProperty("--largo");
+  }
+  const misure = titles.map((box) => {
+    const cell = box.getBoundingClientRect();
+    return { box, cell, end: cell.width ? titleEnd(box, cell, 0.75 * rem) : 0, largo: box.firstChild.getBoundingClientRect().width };
   });
-  for (const { box, b, limite, largo } of misure) {
-    if (!b.width) continue;
-    const scorre = b.left + largo > limite + 0.5;
-    box.style.setProperty("--coperto", `${Math.max(0, b.right - limite)}px`);
-    if (!scorre) continue;
-    const distanza = largo + spazio;
+  for (const { box, cell, end, largo } of misure) {
+    box.classList.remove("measuring");
+    if (!cell.width) continue;
+    // Never less than nothing: «Conviene» hangs left of its price and may start before the title.
+    const room = Math.max(0, end - cell.left);
+    box.style.setProperty("--largo", `${room}px`);
+    if (largo <= room + 0.5) continue;
+    const distanza = largo + 2.5 * rem;
     box.style.setProperty("--distanza", `${distanza}px`);
     box.style.setProperty("--durata", `${Math.max(distanza / PASSO / 0.85, 6).toFixed(2)}s`);
     box.classList.add("scorre");
