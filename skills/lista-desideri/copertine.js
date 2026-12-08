@@ -91,7 +91,8 @@ export async function shrink(dataUrl, { load, draw }) {
 
 /**
  * Asks once per product, in the queue as an automatic request, for a game's cover (the image
- * its page indicates), and gives it to `save(key, doc)` with `fonte`, that address (1.2.2). `image(url)`:
+ * its page indicates), and gives it to `save(key, doc)` with `fonte`, that address (1.2.2); `save`
+ * says whether it kept it (one not kept may be asked again). `image(url)`:
  * personal.net.image; `trusted(url)`: the address if it is an image of the site the skill
  * trusts, otherwise `null`; `shrink(dataUrl)`; `wanted(key)`: whether the cover is still
  * wanted when its turn comes. One left out at its turn was not asked to the site: it may be
@@ -99,7 +100,9 @@ export async function shrink(dataUrl, { load, draw }) {
  * site may be saying to slow down.
  */
 export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
+  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
   const asked = new Set();
+  const pending = new Set();
   let stopped = false;
   return {
     request(data) {
@@ -107,20 +110,24 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
       const url = trusted(data?.immagine);
       if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
       asked.add(key);
+      pending.add(key);
       return queue
         .accoda(() => image(url), { utile: () => !stopped && wanted(key) })
         .then(async (img) => {
+          // Skipped at its turn, or arrived and not kept (`save` says so): it may be asked again.
           if (img === undefined) return asked.delete(key);
           const doc = img && (await redraw(img.dataUrl));
-          if (doc) await save(key, { ...doc, fonte: url });
+          if (doc && !(await save(key, { ...doc, fonte: url }))) asked.delete(key);
         })
         .catch(() => {
           stopped = true;
-        });
+        })
+        .finally(() => pending.delete(key));
     },
-    /** The cover of `key` was dropped (its game removed): it may be asked for again. */
+    /** The cover of `key` was dropped (its game removed): it may be asked for again, once the
+     * request in the queue, if any, is over (at most one per game). */
     forget(key) {
-      asked.delete(key);
+      if (!pending.has(key)) asked.delete(key);
     },
   };
 }

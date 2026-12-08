@@ -888,9 +888,9 @@ function chipQueue(f) {
 const bloccoDel = (f) =>
   inGroup(lista, findGroup(lista, f.prodotto, [...f.riga.map((p) => p.pagina), ...[...f.lette.values()].map((l) => l.gioco.pagina)]));
 /** The entry of the list for a platform's product, whatever its edition. */
-const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ?? null;
+const salvataDi = (gioco) => savedOf(gioco)[0] ?? null;
 /** Every entry of the list for this platform: two editions, when two devices added one each offline. */
-const salvateDi = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
+const savedOf = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
 
 /** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
 
@@ -921,7 +921,8 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     await keepShops(prodotto);
     aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
-    if (foglio === f) askSheetCover(f).catch(() => {});
+    // The cover, once the page of its product arrived (the others say nothing about it).
+    if (foglio === f && coverKey({ prodotto: id }) === f.copertina) askSheetCover(f);
     return letta;
   } catch (errore) {
     f.falliti.set(key, errore.message);
@@ -1203,8 +1204,11 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   f.edizioni.set(key, edizione);
   // The entries of this platform in the list (two editions only after offline devices) and
   // the one the sheet follows: that of the edition shown, else the first.
-  const salvate = () => salvateDi(gioco);
-  const voce = () => salvate().find((v) => v.data.edizione?.id === edizione) ?? salvate()[0] ?? null;
+  const salvate = () => savedOf(gioco);
+  const voce = () => {
+    const these = salvate();
+    return these.find((v) => v.data.edizione?.id === edizione) ?? these[0] ?? null;
+  };
   const breve = shortName(gioco.piattaforma);
   // The types pressed hold for this platform (Cala, 08/12/2026): those given (a chip, the
   // edition menu), else its saved ones if it is in the list, else those pressed before that
@@ -1212,9 +1216,11 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   const dellEdizione = altriPrezzi(prodotto, edizione);
   const inVendita = typesWithOffers(dellEdizione);
   const prima = (f.tipi ?? []).filter((id) => inVendita.includes(id));
-  const premuti = tipi?.length ? tipi : voce() ? tipiDellaVoce(voce().data) : prima.length ? prima : defaultTypes(dellEdizione);
-  f.tipi = premuti;
+  const followed = voce();
+  const premuti = tipi?.length ? tipi : followed ? tipiDellaVoce(followed.data) : prima.length ? prima : defaultTypes(dellEdizione);
   const scelta = sceltaDi(gioco, edizione, premuti);
+  // Cleaned (sceltaDi): the rows of «Piattaforme» compare them with their own types.
+  f.tipi = scelta.tipi;
   const ridisegnata = (dove, altri = premuti, altraEdizione = edizione) => {
     f.edizioni.set(key, altraEdizione);
     // Another edition or other types are a choice of the user: a chip that arrives later
@@ -1333,12 +1339,12 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       ? [[`Evita ${conferma.negozio}`, "evita", "pieno"], ["Tienilo", "tieni", "contorno"], ["Annulla", null, "quieto"]]
       : [["Aggiungi lo stesso", "aggiungi", "pieno"], ["Annulla", null, "quieto"]]);
 
-  // Aggiungere alla lista, o mettere in lista ciò che la scheda mostra (l'edizione e i tipi
-  // premuti, «Segui …» e «Metti …»): prima gli avvisi (avvisi.js), poi il documento, che porta
-  // i prezzi appena letti e vale per chi compra in quel momento. Only this platform: the others
+  // Adds to the list, or puts in it what the sheet shows (the edition and the types pressed:
+  // «Segui …» and «Metti …»): first the warnings (avvisi.js), then the entry, which carries the
+  // prices just read and holds for who buys at that moment. Only this platform: the others
   // keep their types (Cala, 08/12/2026). Its other entries go, `conta` stays if one had it, and
-  // the date of adding is kept. `fatto`: what the announcement says after it.
-  const aggiungi = async (fatto = "") => {
+  // the date of adding is kept. `done`: what the announcement says after it.
+  const aggiungi = async (done) => {
     const { aggiungere, nota } = await percorsoAggiunta(prodotto, scelta, { contesto: () => contesto, chiedi, evita });
     if (!aggiungere) return;
     const blocco = bloccoDel(f);
@@ -1349,10 +1355,13 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     // «Elden Ring PS5»): the row keeps its name whichever platform stays first.
     const documento = documentoDesiderio({ ...gioco, titolo: f.titolo, gruppo }, prodotto, scelta, letto, contesto, prima?.data ?? null);
     await salvaVoce(documento.id, documento.dati, prima?.id ?? documento.id);
-    for (const altra of presenti) if (altra.id !== documento.id) await desideri.delete(altra.id);
-    // The cover the sheet has (the search's, or one it asked for) goes with the game.
-    keepSheetCover(f).catch(() => {});
-    if (ancoraQui()) avvisa([nota, fatto].filter(Boolean).join(" "));
+    await Promise.all(presenti.filter((v) => v.id !== documento.id).map((v) => desideri.delete(v.id)));
+    // A game new to the list has the cover of this platform, whichever the sheet opened on.
+    if (!blocco.length) setSheetCover(f, coverKey(documento.dati));
+    // The cover the sheet has (the search's, or one it asked for) goes with the game, before
+    // the buttons come back; without one, it is asked for.
+    if (!(await keepSheetCover(f).catch(() => true))) askSheetCover(f);
+    if (ancoraQui()) avvisa([nota, done].filter(Boolean).join(" "));
   };
 
   // The buttons for the list say what goes in: «Aggiungi chiavi e dischi alla lista», or the
@@ -1399,7 +1408,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       // At most one button next to «Togli»: it puts in the list what the sheet shows (listEdition).
       perLaLista.replaceChildren(
         inLista.note ? el("p", { className: "nota", textContent: inLista.note }) : "",
-        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done ?? "")), { fuoco: inLista.note ? "metti" : "segui" }) : "",
+        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: inLista.note ? "metti" : "segui" }) : "",
         bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
     }
     buttonsOff();
@@ -1534,7 +1543,8 @@ function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, rito
       const blocco = bloccoDel(f);
       if (blocco.length) {
         const primo = addedFirst(blocco).data;
-        Object.assign(f, { titolo: primo.titolo, copertina: coverKey(primo) });
+        f.titolo = primo.titolo;
+        if (setSheetCover(f, coverKey(primo))) askSheetCover(f);
       }
       const key = pageKey(gioco.pagina);
       const edizione = prodotto.edizioni.some((e) => e.id === edizioneVoluta) ? edizioneVoluta : edizionePredefinita(prodotto);
@@ -1764,25 +1774,20 @@ function misuraPresto(tempi) {
 addEventListener("resize", () => misuraPresto(tempiTitoli()));
 document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
-/** Removes an entry (rows: errors said here; the sheet handles its own). */
-function togli(id) {
-  return togliTutte(lista.filter((v) => v.id === id));
-}
-
 /** Removes some entries: every platform of a game, or the two editions of one platform. */
 async function togliTutte(voci) {
-  const via = new Set(voci.map((v) => v.id));
+  const gone = new Set(voci.map((v) => v.id));
   await Promise.all(voci.map((v) => desideri.delete(v.id)));
-  for (const voce of voci) dropCover(voce, via);
+  for (const voce of voci) dropCover(voce, gone);
 }
 
 /**
  * The cover of a game this device removed, when no other edition of it stays in the list.
  * Only here: a cover is never deleted because a list from another device has not arrived yet.
  */
-function dropCover(voce, via) {
+function dropCover(voce, gone) {
   const key = coverKey(voce?.data);
-  if (!key || lista.some((v) => !via.has(v.id) && coverKey(v.data) === key)) return;
+  if (!key || lista.some((v) => !gone.has(v.id) && coverKey(v.data) === key)) return;
   coverRequests?.forget(key);
   copertine.delete(key).catch(() => {});
 }
@@ -1953,12 +1958,13 @@ const coverRequests =
         trusted: immagineFidata,
         shrink: redrawCover,
         // A game in the list: saved, in place of the old cover. Otherwise the open sheet keeps
-        // it in memory, and saves it if the game goes into the list.
+        // it in memory, and saves it if the game goes into the list. `false`: not kept.
         save: async (key, doc) => {
-          if (inList(key)) return copertine.put(key, doc);
-          if (foglio?.copertina !== key) return;
+          if (inList(key)) return copertine.put(key, doc).then(() => true);
+          if (foglio?.copertina !== key) return false;
           foglio.coverDoc = doc;
           fillCover(key, doc.dataUrl);
+          return true;
         },
         // In the list, or the sheet still open, and the background updates not stopped by the site.
         wanted: (key) => !aggiornatore.stopped() && (inList(key) || foglio?.copertina === key),
@@ -1981,27 +1987,43 @@ async function askSheetCover(f) {
   const key = f.copertina;
   const page = sheetCoverPage(f);
   if (!coverRequests || !key || !page) return;
-  const saved = (await copertine.get(key))?.data;
-  const memory = f.coverDoc?.dataUrl ?? searchCovers?.get(key);
-  const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
-  if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
-  else if (step === "memory" && inList(key)) await keepSheetCover(f);
-  // A cover saved before 1.2.2 gets the page's image as its reference, without a request.
-  else if (step === "mark") await copertine.put(key, { ...saved, fonte: page });
+  try {
+    const saved = (await copertine.get(key))?.data;
+    const memory = f.coverDoc?.dataUrl ?? searchCovers?.get(key);
+    const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
+    if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
+    else if (step === "memory" && inList(key)) await keepSheetCover(f, saved);
+    // A cover saved before 1.2.2 gets the page's image as its reference, without a request; only
+    // the known fields are written again (a synced document may carry others).
+    else if (step === "mark") await copertine.put(key, { dataUrl: saved.dataUrl, larghezza: saved.larghezza, altezza: saved.altezza, fonte: page });
+  } catch {
+    // A cover that cannot be read or written stays as it is: the sheet works without it.
+  }
+}
+
+/** The sheet's cover becomes that of `key` (the row's): the one in memory was of the other. Whether it changed. */
+function setSheetCover(f, key) {
+  if (f.copertina === key) return false;
+  f.copertina = key;
+  f.coverDoc = null;
+  return true;
 }
 
 /**
  * A game of the sheet put in the list: the cover the sheet has in memory is saved, without
  * another request (the one it asked for, or the search's from the CDN redrawn small), with the
- * page's image as its reference, unless one is saved.
+ * page's image as its reference, unless one is saved. Whether the game has a cover now.
  */
-async function keepSheetCover(f) {
+async function keepSheetCover(f, saved) {
   const key = f.copertina;
   const page = sheetCoverPage(f);
-  if (!key || !page || validCover((await copertine.get(key))?.data)) return;
+  if (!key || !page) return false;
+  // `saved`: the document just read by the caller, when there is one.
+  if (validCover(saved !== undefined ? saved : (await copertine.get(key))?.data)) return true;
   const search = searchCovers?.get(key);
-  const doc = f.coverDoc ?? (search && page ? await redrawCover(search) : null);
+  const doc = f.coverDoc ?? (search ? await redrawCover(search) : null);
   if (doc) await copertine.put(key, { ...doc, fonte: page });
+  return Boolean(doc);
 }
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.

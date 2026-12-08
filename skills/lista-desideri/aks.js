@@ -390,12 +390,6 @@ export function giocoDaDocumento(dati) {
 /** I tipi che una voce segue; una voce scritta prima che esistessero segue le chiavi. */
 export const tipiDellaVoce = (dati) => cleanTypes(dati?.tipi);
 
-/**
- * A list entry that now tracks other types, before its page is read again: its prices were
- * computed for the old ones, so it forgets the marks it was computed with (`negozi`) and
- * daRileggere says it must be read again («Prezzi da riaggiornare»).
- */
-export const conTipi = (dati, tipi) => ({ ...dati, tipi, negozi: null });
 
 const VALIDITA_MS = 12 * 60 * 60 * 1000;
 const normaNegozio = (nome) => (typeof nome === "string" ? plain(nome) : "");
