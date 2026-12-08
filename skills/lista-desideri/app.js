@@ -8,7 +8,7 @@
 import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
-  altriPrezzi, conTipi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
+  altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
   cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
   riallineata, mergeResults, readMoreResults, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
@@ -804,7 +804,8 @@ const parsePage = (html) => new DOMParser().parseFromString(html, "text/html");
  * pageKey, `{ gioco, prodotto, letto }`; `carico`: those of «Altre piattaforme» being read,
  * with their short name; `falliti`: the pages that did not arrive; `edizioni`: the edition
  * shown for each page; `attuale`: the page shown under the platforms; `tipi`: the offer types
- * pressed, which hold for every platform; `ritorno`: where the focus goes back.
+ * pressed, which hold for the platform in the big price (a platform in the list has its own);
+ * `ritorno`: where the focus goes back.
  */
 let foglio = null;
 
@@ -888,6 +889,8 @@ const bloccoDel = (f) =>
   inGroup(lista, findGroup(lista, f.prodotto, [...f.riga.map((p) => p.pagina), ...[...f.lette.values()].map((l) => l.gioco.pagina)]));
 /** The entry of the list for a platform's product, whatever its edition. */
 const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ?? null;
+/** Every entry of the list for this platform: two editions, when two devices added one each offline. */
+const salvateDi = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
 
 /** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
 
@@ -960,15 +963,18 @@ function scalaDel(f) {
     const key = pageKey(voce.data.pagina);
     if (!key || f.lette.has(key)) continue;
     if (!f.falliti.has(key)) carico.set(key, shortName(voce.data.piattaforma));
-    else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, vecchia: true });
+    else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, tipi: tipiDellaVoce(voce.data), vecchia: true });
   }
   for (const [key, letta] of f.lette) {
-    const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta, key !== f.attuale), f.tipi ?? ["chiavi"]);
+    // A platform in the list has the price of its own edition and types; the others, of the types pressed.
+    const salvata = salvataDi(letta.gioco);
+    const tipi = salvata ? tipiDellaVoce(salvata.data) : f.tipi ?? ["chiavi"];
+    const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta, key !== f.attuale), tipi);
     const migliore = migliorOfferta(letta.prodotto, scelta, contesto);
     const ufficiale = prezzoUfficiale(letta.prodotto, scelta, contesto);
     const preferiti = prezziPreferiti(letta.prodotto, scelta, contesto);
     righe.set(key, {
-      key, voce: salvataDi(letta.gioco), nome: shortName(letta.gioco.piattaforma), migliore,
+      key, voce: salvata, nome: shortName(letta.gioco.piattaforma), migliore, tipi,
       dati: { migliore, ufficiale, occasione: occasione(null, migliore, ufficiale, preferiti, contesto.soglia, letta.letto) }, vecchia: false,
     });
   }
@@ -1004,7 +1010,10 @@ function nodiScala(f) {
     });
     gradino.append(
       el("span", { className: "nome", textContent: r.nome }),
-      el("b", { textContent: r.migliore ? euro(r.migliore.centesimi) : "Nessuna offerta" }),
+      // Types other than those pressed, in small next to the price.
+      el("span", { className: "cifra-gradino" },
+        el("b", { textContent: r.migliore ? euro(r.migliore.centesimi) : "Nessuna offerta" }),
+        sameTypes(r.tipi, f.tipi ?? ["chiavi"]) ? "" : el("small", { className: "tipi-riga", textContent: typesLabel(r.tipi) })),
       el("span", { className: "segni" },
         r.vecchia ? "" : worthLabel(r.dati),
         r.voce ? el("em", { className: "etichetta", textContent: "In lista" }) : "",
@@ -1184,7 +1193,7 @@ async function apriPiattaforma(f, gioco) {
  * `fuoco`: where the focus goes after drawing («titolo» at the opening, «edizione» after
  * changing it; `null`: nowhere new). `tipi`: the offer types pressed before this drawing, if any.
  */
-function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
+function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   const { gioco, prodotto, letto } = f.lette.get(key);
   // The edition before `attuale` changes: another platform takes the name of the one shown.
   let edizione = edizioneDi(f, key, f.lette.get(key));
@@ -1192,14 +1201,18 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
   if (!prodotto.edizioni.some((e) => e.id === edizione)) edizione = edizionePredefinita(prodotto);
   f.attuale = key;
   f.edizioni.set(key, edizione);
-  const voce = () => salvataDi(gioco);
+  // The entries of this platform in the list (two editions only after offline devices) and
+  // the one the sheet follows: that of the edition shown, else the first.
+  const salvate = () => salvateDi(gioco);
+  const voce = () => salvate().find((v) => v.data.edizione?.id === edizione) ?? salvate()[0] ?? null;
   const breve = shortName(gioco.piattaforma);
-  // The types pressed: those given, else those the block in the list follows, else the keys
-  // (or the first type on sale).
+  // The types pressed hold for this platform (Cala, 08/12/2026): those given (a chip, the
+  // edition menu), else its saved ones if it is in the list, else those pressed before that
+  // this edition sells, else the keys (or the first type on sale).
   const dellEdizione = altriPrezzi(prodotto, edizione);
   const inVendita = typesWithOffers(dellEdizione);
-  const bloccoOra = bloccoDel(f);
-  const premuti = tipi?.length ? tipi : bloccoOra.length ? tipiDellaVoce((voce() ?? bloccoOra[0]).data) : defaultTypes(dellEdizione);
+  const prima = (f.tipi ?? []).filter((id) => inVendita.includes(id));
+  const premuti = tipi?.length ? tipi : voce() ? tipiDellaVoce(voce().data) : prima.length ? prima : defaultTypes(dellEdizione);
   f.tipi = premuti;
   const scelta = sceltaDi(gioco, edizione, premuti);
   const ridisegnata = (dove, altri = premuti, altraEdizione = edizione) => {
@@ -1320,38 +1333,26 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
       ? [[`Evita ${conferma.negozio}`, "evita", "pieno"], ["Tienilo", "tieni", "contorno"], ["Annulla", null, "quieto"]]
       : [["Aggiungi lo stesso", "aggiungi", "pieno"], ["Annulla", null, "quieto"]]);
 
-  // Aggiungere alla lista, o far seguire altri tipi: prima gli avvisi (avvisi.js), poi il
-  // documento, che porta i prezzi appena letti e vale per chi compra in quel momento. The
-  // types are the block's: the other platforms in the list follow them too, with the prices
-  // read in this sheet (or, if their page did not arrive, at its next update).
-  const aggiungi = async () => {
+  // Aggiungere alla lista, o mettere in lista ciò che la scheda mostra (l'edizione e i tipi
+  // premuti, «Segui …» e «Metti …»): prima gli avvisi (avvisi.js), poi il documento, che porta
+  // i prezzi appena letti e vale per chi compra in quel momento. Only this platform: the others
+  // keep their types (Cala, 08/12/2026). Its other entries go, `conta` stays if one had it, and
+  // the date of adding is kept. `fatto`: what the announcement says after it.
+  const aggiungi = async (fatto = "") => {
     const { aggiungere, nota } = await percorsoAggiunta(prodotto, scelta, { contesto: () => contesto, chiedi, evita });
     if (!aggiungere) return;
     const blocco = bloccoDel(f);
     const gruppo = blocco.length ? groupOf(blocco[0].data) : null;
-    const prima = voce();
+    const presenti = salvate();
+    const prima = presenti.find((v) => isChosen(v.data)) ?? voce();
     // A platform of a game already in the list takes the game's title (the site may write
     // «Elden Ring PS5»): the row keeps its name whichever platform stays first.
     const documento = documentoDesiderio({ ...gioco, titolo: f.titolo, gruppo }, prodotto, scelta, letto, contesto, prima?.data ?? null);
     await salvaVoce(documento.id, documento.dati, prima?.id ?? documento.id);
-    if (prima && prima.id !== documento.id) await desideri.delete(prima.id);
+    for (const altra of presenti) if (altra.id !== documento.id) await desideri.delete(altra.id);
     // The cover the sheet has (the search's, or one it asked for) goes with the game.
     keepSheetCover(f).catch(() => {});
-    let altre = 0;
-    for (const altra of blocco) {
-      if (altra.data.prodotto === gioco.id || sameTypes(tipiDellaVoce(altra.data), scelta.tipi)) continue;
-      const letta = f.lette.get(pageKey(altra.data.pagina));
-      const suo = giocoDaDocumento(altra.data);
-      if (letta) {
-        await salvaVoce(altra.id, documentoDesiderio(suo, letta.prodotto, sceltaDi(suo, altra.data.edizione.id, scelta.tipi), letta.letto, contesto, altra.data).dati);
-      } else {
-        await salvaVoce(altra.id, conTipi(altra.data, scelta.tipi));
-        aggiornatore.aggiornaPagina(altra.data.pagina);
-      }
-      altre++;
-    }
-    const tutte = altre ? `Tutte le piattaforme di ${f.titolo} ora seguono ${typesLabel(scelta.tipi)}.` : "";
-    if (ancoraQui()) avvisa([nota, tutte].filter(Boolean).join(" "));
+    if (ancoraQui()) avvisa([nota, fatto].filter(Boolean).join(" "));
   };
 
   // The buttons for the list say what goes in: «Aggiungi chiavi e dischi alla lista», or the
@@ -1383,35 +1384,23 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
       if (premuto && ancoraQui() && document.activeElement === document.body) (conFuoco(premuto) ?? conFuoco("lista"))?.focus();
     }
   };
-  // The edition shown in the list in place of the one there: same types, same date of adding,
-  // the old entry gone if its id changes.
-  const putShown = async (salvata, fatto) => {
-    const { id, dati } = documentoDesiderio({ ...gioco, titolo: salvata.data.titolo, gruppo: groupOf(salvata.data) }, prodotto, sceltaDi(gioco, edizione, tipiDellaVoce(salvata.data)), letto, contesto, salvata.data);
-    await salvaVoce(id, dati, salvata.id);
-    if (id !== salvata.id) await desideri.delete(salvata.id);
-    if (ancoraQui()) avvisa(fatto);
-  };
   const cosa = typesLabel(scelta.tipi);
   const disegnaPerLaLista = () => {
-    const salvata = voce();
-    const blocco = bloccoDel(f);
-    const altrePiattaforme = blocco.some((v) => v.data?.prodotto !== gioco.id);
-    const inLista = listEdition({ saved: salvata?.data?.edizione ?? null, shown, platform: breve });
+    const presenti = salvate();
+    const altrePiattaforme = bloccoDel(f).some((v) => v.data?.prodotto !== gioco.id);
+    const inLista = listEdition({
+      saved: presenti.map((v) => ({ edizione: v.data.edizione, tipi: tipiDellaVoce(v.data) })),
+      shown, types: scelta.tipi, platform: breve, others: altrePiattaforme,
+    });
     editionLabel.data = `${inLista.label} `;
-    if (inLista.swap) {
-      // Another edition is in the list: say which, in place of the usual buttons.
-      const { note, put, remove, done } = inLista.swap;
-      perLaLista.replaceChildren(
-        el("p", { className: "nota", textContent: note }),
-        bottone("contorno", put, () => occupata(() => putShown(salvata, done)), { fuoco: "metti" }),
-        bottone("contorno", remove, () => occupata(() => togli(salvata.id)), { fuoco: "lista" }));
-    } else if (salvata) {
-      const stessiTipi = sameTypes(tipiDellaVoce(salvata.data), scelta.tipi);
-      perLaLista.replaceChildren(
-        stessiTipi ? "" : bottone("contorno", `Segui ${cosa}`, () => occupata(aggiungi), { fuoco: "segui" }),
-        bottone("contorno", altrePiattaforme ? `Togli ${breve} dalla lista` : "Togli dalla lista", () => occupata(() => togli(salvata.id)), { fuoco: "lista" }));
-    } else {
+    if (!presenti.length) {
       perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
+    } else {
+      // At most one button next to «Togli»: it puts in the list what the sheet shows (listEdition).
+      perLaLista.replaceChildren(
+        inLista.note ? el("p", { className: "nota", textContent: inLista.note }) : "",
+        inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done ?? "")), { fuoco: inLista.note ? "metti" : "segui" }) : "",
+        bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
     }
     buttonsOff();
   };
@@ -1642,12 +1631,11 @@ function rigaBlocco(blocco, sola = false) {
   const tipi = tipiDellaVoce(primo.data);
   const piu = voci.length > 1;
   const typesText = onlyKeys(tipi) ? [] : [typesLabel(tipi)];
-  // Platforms with different editions: one line per edition, in the order of the prices (Cala,
-  // 08/12/2026), then the types; one edition for all keeps the single line.
+  // Platforms with different editions or types: one line for each, in the order of the prices
+  // (Cala, 08/12/2026), with the types unless only keys; the same for all keeps the single line.
   const byEdition = editionLines(voci);
   const dettaglio = byEdition
-    ? [...byEdition, ...typesText]
-    : (piu ? [data.edizione.nome] : [data.edizione.nome, data.piattaforma.nome]).concat(typesText).join(", ");
+    ?? (piu ? [data.edizione.nome] : [data.edizione.nome, data.piattaforma.nome]).concat(typesText).join(", ");
   const fuoco = `apri:blocco:${blocco.gruppo}|`;
   // Title, cover and cost are the whole game's, also when a filter shows only some of its platforms.
   const tutte = sola ? [] : inGroup(lista, blocco.gruppo);
@@ -1778,20 +1766,23 @@ document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
 /** Removes an entry (rows: errors said here; the sheet handles its own). */
 function togli(id) {
-  const voce = lista.find((v) => v.id === id);
-  return desideri.delete(id).then(() => dropCover(voce, id));
+  return togliTutte(lista.filter((v) => v.id === id));
 }
 
-/** Removes every platform of a game. */
-const togliTutte = (voci) => Promise.all(voci.map((v) => togli(v.id)));
+/** Removes some entries: every platform of a game, or the two editions of one platform. */
+async function togliTutte(voci) {
+  const via = new Set(voci.map((v) => v.id));
+  await Promise.all(voci.map((v) => desideri.delete(v.id)));
+  for (const voce of voci) dropCover(voce, via);
+}
 
 /**
  * The cover of a game this device removed, when no other edition of it stays in the list.
  * Only here: a cover is never deleted because a list from another device has not arrived yet.
  */
-function dropCover(voce, id) {
+function dropCover(voce, via) {
   const key = coverKey(voce?.data);
-  if (!key || lista.some((v) => v.id !== id && coverKey(v.data) === key)) return;
+  if (!key || lista.some((v) => !via.has(v.id) && coverKey(v.data) === key)) return;
   coverRequests?.forget(key);
   copertine.delete(key).catch(() => {});
 }

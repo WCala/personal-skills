@@ -1,35 +1,56 @@
 // Editions of a game: the lines of a row in the list and the menu of a sheet. Only pure functions.
+import { tipiDellaVoce } from "./aks.js";
+import { joinWords } from "./formato.js";
 import { shortName } from "./piattaforme.js";
+import { onlyType, sameTypes, typesLabel } from "./tipi.js";
 
 /**
- * Lines «<edition>: <platforms>» for a row, one per edition in order of appearance.
- * `voci` come lowest price first. Returns null when there is a single edition.
+ * Lines «<edition>: <platforms>» for a row, one per (edition, types) pair in order of
+ * appearance; the types are named unless they are only the keys («<edition>, <types>: …»).
+ * `voci` come lowest price first. Returns null when there is a single pair.
  */
 export function editionLines(voci) {
-  const byEdition = new Map();
+  const groups = new Map();
   for (const { data } of voci) {
-    const name = data.edizione.nome;
-    if (!byEdition.has(name)) byEdition.set(name, []);
-    byEdition.get(name).push(shortName(data.piattaforma));
+    const types = tipiDellaVoce(data);
+    const key = `${data.edizione.nome}\u0000${types.join()}`;
+    if (!groups.has(key)) groups.set(key, { name: data.edizione.nome, types, platforms: [] });
+    groups.get(key).platforms.push(shortName(data.piattaforma));
   }
-  if (byEdition.size <= 1) return null;
-  return [...byEdition].map(([name, platforms]) => `${name}: ${platforms.join(", ")}`);
+  if (groups.size <= 1) return null;
+  return [...groups.values()].map(({ name, types, platforms }) => {
+    const head = onlyType(types, "chiavi") ? name : `${name}, ${typesLabel(types)}`;
+    return `${head}: ${platforms.join(", ")}`;
+  });
 }
 
+const distinct = (list) => [...new Set(list)];
+
 /**
- * The edition menu of a sheet: its label and, when the edition shown is not the one in
- * the list, the texts for swapping it. `saved` is null if the platform is not in the list.
+ * The edition menu of a sheet. `saved` are the entries in the list for this platform
+ * (`{ edizione, tipi }`, maybe none), `shown` the edition on the sheet, `types` the types
+ * pressed, `others` whether the game is in the list on other platforms too. Fields that do
+ * not apply are null: `note` (what the list has), `put` (button that saves the edition shown
+ * and the types), `done` (announcement after it), `remove` («Togli»).
  */
-export function listEdition({ saved, shown, platform }) {
-  if (!saved) return { label: "Edizione", swap: null };
-  if (saved.id === shown.id) return { label: "Edizione in lista", swap: null };
+export function listEdition({ saved, shown, types, platform, others }) {
+  if (!saved.length) return { label: "Edizione", note: null, put: null, done: null, remove: null };
+  const remove = others ? `Togli ${platform} dalla lista` : "Togli dalla lista";
+  if (saved.length === 1 && saved[0].edizione.id === shown.id) {
+    const put = sameTypes(saved[0].tipi, types) ? null : `Segui ${typesLabel(types)}`;
+    return { label: "Edizione in lista", note: null, put, done: null, remove };
+  }
+  const names = distinct(saved.map((v) => v.edizione.nome));
+  const note = names.length === 1 ? `In lista per ${platform} hai l'edizione ${names[0]}.` : `In lista per ${platform} hai le edizioni ${joinWords(names)}.`;
+  const replaced = distinct(saved.filter((v) => v.edizione.id !== shown.id).map((v) => v.edizione.nome));
+  const current = saved.find((v) => v.edizione.id === shown.id);
+  const typesDiffer = current ? !sameTypes(current.tipi, types) : saved.some((v) => !sameTypes(v.tipi, types));
+  const withTypes = typesDiffer ? ` con ${typesLabel(types)}` : "";
   return {
     label: "Edizione",
-    swap: {
-      note: `In lista per ${platform} hai l'edizione ${saved.nome}.`,
-      put: `Metti ${shown.nome} in lista al posto di ${saved.nome}`,
-      remove: `Togli ${platform} dalla lista`,
-      done: `In lista ora c'è l'edizione ${shown.nome} per ${platform}.`,
-    },
+    note,
+    put: `Metti ${shown.nome}${withTypes} in lista al posto di ${joinWords(replaced)}`,
+    done: `In lista ora c'è l'edizione ${shown.nome}${withTypes} per ${platform}.`,
+    remove,
   };
 }
