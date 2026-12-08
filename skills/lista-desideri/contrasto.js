@@ -1,36 +1,36 @@
-// Il testo sul fondo pieno dei gettoni «Altre piattaforme»: il fondo è il colore d'accento
-// esatto, il testo è quello tra `--gp-accent-ink` e l'inchiostro della skill che contrasta di
-// più (rapporto WCAG 2.x). Solo funzioni pure, senza DOM (SPEC 1.2.2, decisione 1).
+// The text on the solid background of the «Altre piattaforme» chips: the background is the
+// exact accent colour, the text is whichever of `--gp-accent-ink` and the skill's ink
+// contrasts more (WCAG 2.x ratio). Pure functions only, no DOM (SPEC 1.2.2, decision 1).
 
-const COLORE = /^#[0-9a-f]{6}$/i;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-/** La luminanza relativa WCAG 2.x di un colore `#rrggbb` già controllato. */
-function luminanza(colore) {
+/** The WCAG 2.x relative luminance of an already checked `#rrggbb` colour. */
+function luminance(color) {
   const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(colore.slice(i, i + 2), 16) / 255;
+    const c = parseInt(color.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Il rapporto di contrasto WCAG 2.x tra due colori `#rrggbb` (da 1 a 21), o `null` se uno dei due non è in quella forma. */
-export function contrasto(a, b) {
+/** The WCAG 2.x contrast ratio between two `#rrggbb` colours (1 to 21), or `null` if either is not in that form. */
+export function contrastRatio(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return null;
-  if (!COLORE.test(a) || !COLORE.test(b)) return null;
-  const [la, lb] = [luminanza(a), luminanza(b)];
+  if (!HEX_COLOR.test(a) || !HEX_COLOR.test(b)) return null;
+  const [la, lb] = [luminance(a), luminance(b)];
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Tra i colori `testi`, quello che contrasta di più con `fondo`; a parità il primo. `null` se `fondo` non è valido; i testi non validi si saltano (`null` se nessuno è valido). */
-export function testoSu(fondo, testi) {
-  let scelto = null;
-  let migliore = 0;
-  for (const testo of testi) {
-    const rapporto = contrasto(fondo, testo);
-    if (rapporto !== null && rapporto > migliore) {
-      scelto = testo;
-      migliore = rapporto;
+/** Among the colours `texts`, the one that contrasts most with `background`; the first on a tie. `null` if `background` is not valid; invalid texts are skipped (`null` if none is valid). */
+export function textOn(background, texts) {
+  let chosen = null;
+  let best = 0;
+  for (const text of texts) {
+    const ratio = contrastRatio(background, text);
+    if (ratio !== null && ratio > best) {
+      chosen = text;
+      best = ratio;
     }
   }
-  return scelto;
+  return chosen;
 }

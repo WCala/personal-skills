@@ -14,11 +14,11 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
-import { testoSu } from "./contrasto.js";
+import { textOn } from "./contrasto.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
 import { euro, joinWords } from "./formato.js";
-import { creaGettoni } from "./gettoni.js";
+import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
@@ -143,18 +143,18 @@ function announceWait(testo) {
 /**
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
  * al suo turno `utile()` dice che non serve più. Una ricerca senza risultati arriva come
- * 404 con la pagina completa: con `anche404` la si legge lo stesso. `alVia()`: called when
+ * 404 con la pagina completa: con `anche404` la si legge lo stesso. `onDepart()`: called when
  * the request leaves, after its wait in the queue.
  */
-async function pagina(url, { priorita = false, anche404 = false, utile = null, alVia = null } = {}) {
+async function pagina(url, { priorita = false, anche404 = false, utile = null, onDepart = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
   // sia una pagina che la skill può leggere. Un errore che riguarda solo questa pagina non
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  // `alVia`: the turn has come and the request leaves now (the platform chips stop waiting).
+  // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
   const risposta = await coda.accoda(() => {
-    alVia?.();
+    onDepart?.();
     return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
   }, { priorita, utile });
   if (risposta === undefined) return undefined;
@@ -260,7 +260,7 @@ async function keepShops(prodotto) {
  * leave the app's ink of the stylesheet.
  */
 function inkForChips(theme) {
-  const testo = testoSu(theme?.accent, [theme?.accentInk, "#14232b"]);
+  const testo = textOn(theme?.accent, [theme?.accentInk, "#14232b"]);
   // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
   if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
   else document.documentElement.style.removeProperty("--testo-gettone");
@@ -410,7 +410,7 @@ function cambiaVista(nomeVista, comeRidisegnare) {
   stopCountdown();
   // Leaving a game's sheet: the pages of its other platforms still on their way are no longer
   // wanted, and the chips pressed but not read yet are not read.
-  if (nomeVista !== "scheda") lasciaFoglio();
+  if (nomeVista !== "scheda") leaveSheet();
   moreObserver?.disconnect();
   moreObserver = null;
   document.body.dataset.vista = nomeVista;
@@ -761,21 +761,21 @@ function nuovoFoglio(gioco, indietro, ritorno) {
     titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), indietro, ritorno,
     riga: [], lette: new Map(), carico: new Map(), falliti: new Map(), edizioni: new Map(), attuale: null, tipi: null, voluta: null,
   };
-  f.gettoni = codaGettoni(f);
+  f.chips = chipQueue(f);
   return f;
 }
 
 /** The sheet on screen is left: its chips not read yet are not read (gettoni.js). */
-function lasciaFoglio() {
-  foglio?.gettoni.svuota();
+function leaveSheet() {
+  foglio?.chips.clear();
   foglio = null;
   // The seconds of the old sheet stop here, so that a chip of the next one starts its own timer.
   stopChipTimer();
 }
 
 /** A platform of the site's «Platforms» row, as a game of the results. */
-const giocoDellaRiga = (f, p) => ({ id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null });
-const nomeDellaRiga = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?.breve ?? "";
+const gameOfRow = (f, p) => ({ id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null });
+const nameOfRow = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key)?.breve ?? "";
 
 /**
  * The queue of the «Altre piattaforme» chips of the sheet `f` (gettoni.js): read one at a time
@@ -794,31 +794,31 @@ function announceChip(f, text, news = false) {
   announceWait(news ? text : `${last}${text}`);
 }
 
-function codaGettoni(f) {
-  const qui = () => foglio === f;
-  return creaGettoni({
-    async leggi(key, { onWait, onStart, utile }) {
+function chipQueue(f) {
+  const here = () => foglio === f;
+  return createChipQueue({
+    async read(key, { onWait, onStart, useful }) {
       const p = f.riga.find((r) => pageKey(r.pagina) === key);
       if (!p) return undefined;
-      const aspetta = (ms) => {
+      const wait = (ms) => {
         onWait(ms);
         const s = Math.ceil(ms / 1000);
         // A chip removed meanwhile, or a sheet left, says nothing more.
-        if (qui() && utile() && s > 0) announceChip(f, `Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
+        if (here() && useful() && s > 0) announceChip(f, `Leggo i prezzi per ${p.breve} tra ${s} ${s === 1 ? "secondo" : "secondi"}…`);
       };
-      aspetta(await coda.userWait());
-      return leggiPiattaforma(f, giocoDellaRiga(f, p), { onWait: aspetta, onStart, utile: () => qui() && utile() });
+      wait(await coda.userWait());
+      return leggiPiattaforma(f, gameOfRow(f, p), { onWait: wait, onStart, utile: () => here() && useful() });
     },
-    aggiornato: () => qui() && statoGettoni(f),
-    arrivato(key, primo) {
-      if (!qui()) return;
-      announceChip(f, `Prezzi per ${nomeDellaRiga(f, key)} arrivati.`, true);
-      // The focus stays where it is (its chip, gone, has already passed it on: disegnaGettoni).
-      if (primo && f.voluta === key) mostraPiattaforma(f, key, document.activeElement?.dataset?.fuoco ?? null);
+    updated: () => here() && drawChipState(f),
+    arrived(key, first) {
+      if (!here()) return;
+      announceChip(f, `Prezzi per ${nameOfRow(f, key)} arrivati.`, true);
+      // The focus stays where it is (its chip, gone, has already passed it on: drawChips).
+      if (first && f.voluta === key) mostraPiattaforma(f, key, document.activeElement?.dataset?.fuoco ?? null);
     },
-    fallito(key, errore, primo) {
-      if (primo && f.voluta === key) f.voluta = f.gettoni.primo();
-      if (qui()) avvisa(`${nomeDellaRiga(f, key)}: ${errore.message}`, true);
+    failed(key, error, first) {
+      if (first && f.voluta === key) f.voluta = f.chips.first();
+      if (here()) avvisa(`${nameOfRow(f, key)}: ${error.message}`, true);
     },
   });
 }
@@ -835,7 +835,7 @@ const salvataDi = (gioco) => lista.find((v) => v.data?.prodotto === gioco.id) ??
  * Reads a platform's page for the open sheet `f`: a request of the user (5 seconds). The
  * prices of the list's entry for that page are saved too. `gioco`: a game as in the results;
  * for a platform of the row its id is `null` and comes from the page. `null` if, at its turn,
- * the sheet is no longer on screen. `onStart`: the request leaves (see `pagina`, `alVia`).
+ * the sheet is no longer on screen. `onStart`: the request leaves (see `pagina`, `onDepart`).
  */
 async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => foglio === f } = {}) {
   const key = pageKey(gioco.pagina);
@@ -844,7 +844,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
   f.falliti.delete(key);
   if (foglio === f) ridisegna();
   try {
-    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, alVia: onStart }), { onWait, still: utile });
+    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
     if (html === undefined) return null;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
@@ -965,61 +965,61 @@ function altrePiattaforme(f) {
 
 /**
  * «Altre piattaforme», under the cover: one chip per platform not read yet. A pressed chip
- * joins the queue of the sheet (gettoni.js); `statoGettoni` draws its state.
+ * joins the queue of the sheet (gettoni.js); `drawChipState` draws its state.
  */
-function nodiGettoni(f) {
+function chipNodes(f) {
   const altre = altrePiattaforme(f);
   if (!altre.length) return "";
-  const gettoni = altre.map((p) => {
+  const chips = altre.map((p) => {
     const key = pageKey(p.pagina);
-    const gettone = bottone("gettone", "", () => premiGettone(f, key, p.breve), { fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}` });
-    gettone.dataset.gettone = key;
+    const chip = bottone("gettone", "", () => pressChip(f, key, p.breve), { fuoco: `altra:${p.id}|`, etichetta: `Mostra i prezzi per ${p.breve}` });
+    chip.dataset.gettone = key;
     // The trail turns on the border while the request waits for its turn, and the seconds
     // left show with reduced motion: both only for the eye (the region #waiting says it once).
-    const scia = el("span", { className: "scia" });
-    const secondi = el("span", { className: "secondi" });
-    for (const nodo of [scia, secondi]) nodo.setAttribute("aria-hidden", "true");
-    gettone.append(scia, el("span", { className: "testo", textContent: p.breve }), secondi);
-    return gettone;
+    const trail = el("span", { className: "scia" });
+    const seconds = el("span", { className: "secondi" });
+    for (const node of [trail, seconds]) node.setAttribute("aria-hidden", "true");
+    chip.append(trail, el("span", { className: "testo", textContent: p.breve }), seconds);
+    return chip;
   });
-  const gruppo = el("div", { className: "tipi altre", role: "group" }, el("span", { id: "altre-titolo", textContent: "Altre piattaforme" }), el("div", {}, ...gettoni));
-  gruppo.setAttribute("aria-labelledby", "altre-titolo");
-  return gruppo;
+  const group = el("div", { className: "tipi altre", role: "group" }, el("span", { id: "altre-titolo", textContent: "Altre piattaforme" }), el("div", {}, ...chips));
+  group.setAttribute("aria-labelledby", "altre-titolo");
+  return group;
 }
 
 /** A chip pressed: in the queue, or out of it. The first of a new queue is the one wanted in the big price. */
-function premiGettone(f, key, nome) {
-  const prima = f.gettoni.primo();
-  const inCoda = f.gettoni.premi(key);
-  const dopo = f.gettoni.primo();
+function pressChip(f, key, name) {
+  const before = f.chips.first();
+  const queued = f.chips.press(key);
+  const after = f.chips.first();
   // The first changed (a new queue, or the first taken out): the big price follows it, unless
   // the user chose another platform, edition or types meanwhile.
-  if (dopo !== prima && (prima === null || f.voluta === prima)) f.voluta = dopo;
-  announceChip(f, inCoda ? `${nome} in coda.` : `${nome} tolto dalla coda.`, true);
+  if (after !== before && (before === null || f.voluta === before)) f.voluta = after;
+  announceChip(f, queued ? `${name} in coda.` : `${name} tolto dalla coda.`, true);
 }
 
 // Redraws the seconds of the waiting chips (reduced motion, forced colours) until none waits.
 let chipTimer = null;
 
 /**
- * The state of the chips in `dove` (the sheet on screen, or a box not on screen yet), changed
+ * The state of the chips in `root` (the sheet on screen, or a box not on screen yet), changed
  * in place (a new element would start the trail again): pressed while queued or being read,
  * the trail while waiting, the seconds left.
  */
-function statoGettoni(f, dove = vista) {
-  let attende = false;
-  for (const gettone of dove.querySelectorAll("[data-gettone]")) {
-    const key = gettone.dataset.gettone;
-    const stato = f.gettoni.stato(key);
-    gettone.setAttribute("aria-pressed", String(stato !== null));
-    gettone.classList.toggle("attesa", stato === "attesa");
-    const s = f.gettoni.secondi(key);
-    gettone.querySelector(".secondi").textContent = s ? ` · ${s} s` : "";
-    attende ||= stato === "attesa";
+function drawChipState(f, root = vista) {
+  let waiting = false;
+  for (const chip of root.querySelectorAll("[data-gettone]")) {
+    const key = chip.dataset.gettone;
+    const state = f.chips.state(key);
+    chip.setAttribute("aria-pressed", String(state !== null));
+    chip.classList.toggle("attesa", state === "waiting");
+    const s = f.chips.seconds(key);
+    chip.querySelector(".secondi").textContent = s ? ` · ${s} s` : "";
+    waiting ||= state === "waiting";
   }
-  if (attende && !chipTimer) {
-    chipTimer = setInterval(() => (foglio === f ? statoGettoni(f) : stopChipTimer()), 250);
-  } else if (!attende) stopChipTimer();
+  if (waiting && !chipTimer) {
+    chipTimer = setInterval(() => (foglio === f ? drawChipState(f) : stopChipTimer()), 250);
+  } else if (!waiting) stopChipTimer();
 }
 
 function stopChipTimer() {
@@ -1032,23 +1032,23 @@ function stopChipTimer() {
  * trail again), then their state. If the chip with the focus goes away, the focus moves to
  * the chip after it, else to the one before, else to the big price.
  */
-function disegnaGettoni(box, f) {
-  const chiavi = altrePiattaforme(f).map((p) => pageKey(p.pagina));
-  if (box.dataset.chiavi !== chiavi.join(" ")) {
-    const attivo = document.activeElement;
-    let dopo = attivo?.dataset?.fuoco;
-    if (attivo?.dataset?.gettone && !chiavi.includes(attivo.dataset.gettone)) {
-      const vicini = [...box.querySelectorAll("[data-gettone]")];
-      const i = vicini.indexOf(attivo);
-      const resta = [...vicini.slice(i + 1), ...vicini.slice(0, i).reverse()].find((g) => chiavi.includes(g.dataset.gettone));
-      dopo = resta?.dataset.fuoco ?? "prezzo";
+function drawChips(box, f) {
+  const keys = altrePiattaforme(f).map((p) => pageKey(p.pagina));
+  if (box.dataset.chiavi !== keys.join(" ")) {
+    const active = document.activeElement;
+    let next = active?.dataset?.fuoco;
+    if (active?.dataset?.gettone && !keys.includes(active.dataset.gettone)) {
+      const neighbours = [...box.querySelectorAll("[data-gettone]")];
+      const i = neighbours.indexOf(active);
+      const remaining = [...neighbours.slice(i + 1), ...neighbours.slice(0, i).reverse()].find((g) => keys.includes(g.dataset.gettone));
+      next = remaining?.dataset.fuoco ?? "prezzo";
     }
-    const dentro = box.contains(attivo);
-    box.replaceChildren(nodiGettoni(f));
-    box.dataset.chiavi = chiavi.join(" ");
-    if (dentro && dopo) conFuoco(dopo)?.focus();
+    const inside = box.contains(active);
+    box.replaceChildren(chipNodes(f));
+    box.dataset.chiavi = keys.join(" ");
+    if (inside && next) conFuoco(next)?.focus();
   }
-  statoGettoni(f, box);
+  drawChipState(f, box);
 }
 
 /**
@@ -1147,16 +1147,16 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
 
   const torna = bottoneIndietro(f);
   const testata = sheetHeader(f.titolo, f.copertina, descrizione(gioco));
-  const perGettoni = el("div");
-  disegnaGettoni(perGettoni, f);
+  const chipBox = el("div");
+  drawChips(chipBox, f);
 
   // «Piattaforme», then the offer types, then «Nel totale della lista» (Cala, 08/12/2026).
   const scala = el("section", { className: "piattaforme" });
-  const totale = el("div");
+  const totalBox = el("div");
   const disegnaScala = () => {
-    const [titolo, righe, scelta] = nodiScala(f);
-    scala.replaceChildren(titolo, righe);
-    totale.replaceChildren(scelta);
+    const [title, rows, choice] = nodiScala(f);
+    scala.replaceChildren(title, rows);
+    totalBox.replaceChildren(choice);
   };
   disegnaScala();
 
@@ -1351,10 +1351,10 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     if (dentro && !perLaLista.contains(document.activeElement)) conFuoco("lista")?.focus();
     // A platform that arrives, or leaves the list, moves the ladder: the focus stays on its row.
     conIlFuoco(disegnaScala);
-    disegnaGettoni(perGettoni, f);
+    drawChips(chipBox, f);
   });
   vista.replaceChildren(el("article", { className: "scheda" },
-    torna, testata, perGettoni, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, gettoni.length > 1 ? tipiOfferta : "", totale, tutte.length ? mostra : "", elenco, fotografia));
+    torna, testata, chipBox, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, gettoni.length > 1 ? tipiOfferta : "", totalBox, tutte.length ? mostra : "", elenco, fotografia));
   // A key no longer in the new sheet («Mostra gli altri prezzi» has none): the big price.
   if (fuoco) (conFuoco(fuoco) ?? conFuoco("prezzo"))?.focus();
 }
@@ -1438,7 +1438,7 @@ const latestSaved = (dati) =>
  */
 function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`) {
   const f = nuovoFoglio(gioco, indietro, ritorno);
-  lasciaFoglio();
+  leaveSheet();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
     const saved = salvato ? showSaved(f, gioco, salvato) : null;

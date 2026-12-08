@@ -1,33 +1,33 @@
-// Coda dei gettoni «Altre piattaforme» della scheda di un gioco. La coda delle richieste
-// (`coda.js`) fa passare per prima l'ultima richiesta con priorità: qui invece i gettoni si
-// leggono uno alla volta, ciascuno dopo che il precedente è finito, così l'ordine è quello in
-// cui sono stati premuti. Una richiesta per gettone, al ritmo del freno di oggi.
-// Il modulo non sa nulla di pagine, DOM o SDK: lavora su chiavi stringa, e il tempo è solo
-// `adesso()` (nessun timer).
+// The queue of the «Altre piattaforme» chips on a game's sheet. The request queue
+// (`coda.js`) lets the latest request with priority go first: here the chips are instead
+// read one at a time, each after the previous one has finished, so the order is the one in
+// which they were pressed. One request per chip, at today's pace limit.
+// The module knows nothing about pages, the DOM or the SDK: it works on string keys, and
+// time is only `now()` (no timers).
 
 /**
- * `leggi(key, { onWait, onStart, utile })`: legge la pagina della chiave. `onWait(ms)`: la
- * richiesta aspetta il suo turno per `ms`; `onStart()`: è partita davvero; `utile()`: `false`
- * se la chiave non serve più (la lettura non deve partire e si risolve con `undefined`).
- * Un risultato `undefined` o `null` vuol dire «non letta».
- * `aggiornato()` a ogni cambiamento; `arrivato(key, primo)` e `fallito(key, errore, primo)`
- * a lettura finita (`primo`: era il primo della coda, quello del prezzo grande).
+ * `read(key, { onWait, onStart, useful })`: reads the page of the key. `onWait(ms)`: the
+ * request waits for its turn for `ms`; `onStart()`: it has really started; `useful()`: `false`
+ * if the key is no longer needed (the read must not start and resolves with `undefined`).
+ * A result of `undefined` or `null` means «not read».
+ * `updated()` on every change; `arrived(key, first)` and `failed(key, error, first)`
+ * when a read is over (`first`: it was the first of the queue, the one of the big price).
  */
-export function creaGettoni({
-  leggi,
-  aggiornato = () => {},
-  arrivato = () => {},
-  fallito = () => {},
-  adesso = () => performance.now(),
-  intervallo = 5000,
+export function createChipQueue({
+  read,
+  updated = () => {},
+  arrived = () => {},
+  failed = () => {},
+  now = () => performance.now(),
+  interval = 5000,
 }) {
-  /** Chiavi in attesa del loro turno (non ancora partite), nell'ordine in cui sono state premute. */
-  const ordine = [];
-  /** La chiave in corso: `{ key, fase: "attesa" | "lettura", fine, inizio, tolto }`, o `null`. */
-  let corrente = null;
-  let primoKey = null;
-  let svuotata = false;
-  let attivo = false;
+  /** Keys waiting for their turn (not started yet), in the order they were pressed. */
+  const order = [];
+  /** The key in progress: `{ key, phase: "waiting" | "reading", end, start, removed }`, or `null`. */
+  let current = null;
+  let firstKey = null;
+  let cleared = false;
+  let running = false;
 
   // A callback that throws (drawing the sheet, say) is logged and does not stop the queue.
   const safely = (fn, ...args) => {
@@ -37,122 +37,122 @@ export function creaGettoni({
       console.error(e);
     }
   };
-  const updated = () => safely(aggiornato);
+  const notify = () => safely(updated);
 
-  const correnteAttiva = () => corrente !== null && !corrente.tolto;
-  const prossimaAttiva = () => (correnteAttiva() ? corrente.key : (ordine[0] ?? null));
+  const currentActive = () => current !== null && !current.removed;
+  const nextActive = () => (currentActive() ? current.key : (order[0] ?? null));
 
-  async function ciclo() {
-    if (attivo) return;
-    attivo = true;
+  async function loop() {
+    if (running) return;
+    running = true;
     try {
-      while (!svuotata && ordine.length) {
-        const c = (corrente = { key: ordine.shift(), fase: "attesa", fine: null, inizio: null, tolto: false });
-        const vivo = () => corrente === c && !svuotata;
-        updated();
-        let risultato;
-        let errore;
-        let rifiutata = false;
+      while (!cleared && order.length) {
+        const c = (current = { key: order.shift(), phase: "waiting", end: null, start: null, removed: false });
+        const alive = () => current === c && !cleared;
+        notify();
+        let result;
+        let error;
+        let rejected = false;
         try {
-          risultato = await leggi(c.key, {
+          result = await read(c.key, {
             onWait(ms) {
-              if (!vivo()) return;
-              c.fase = "attesa";
-              c.inizio = null;
-              c.fine = adesso() + ms;
-              updated();
+              if (!alive()) return;
+              c.phase = "waiting";
+              c.start = null;
+              c.end = now() + ms;
+              notify();
             },
             onStart() {
-              if (!vivo()) return;
-              c.fase = "lettura";
-              c.inizio = adesso();
-              updated();
+              if (!alive()) return;
+              c.phase = "reading";
+              c.start = now();
+              notify();
             },
-            utile: () => vivo() && !c.tolto,
+            useful: () => alive() && !c.removed,
           });
         } catch (e) {
-          rifiutata = true;
-          errore = e;
+          rejected = true;
+          error = e;
         }
-        if (svuotata) break;
-        const primo = primoKey === c.key;
-        corrente = null;
-        if (primo) primoKey = rifiutata || risultato == null ? prossimaAttiva() : null;
-        // Una chiave tolta dall'utente non mostra più il suo errore: arriva solo un risultato.
-        if (rifiutata) {
-          if (!c.tolto) safely(fallito, c.key, errore, primo);
-        } else if (risultato !== undefined && risultato !== null) {
-          safely(arrivato, c.key, primo);
+        if (cleared) break;
+        const wasFirst = firstKey === c.key;
+        current = null;
+        if (wasFirst) firstKey = rejected || result == null ? nextActive() : null;
+        // A key removed by the user no longer shows its error: only a result gets through.
+        if (rejected) {
+          if (!c.removed) safely(failed, c.key, error, wasFirst);
+        } else if (result !== undefined && result !== null) {
+          safely(arrived, c.key, wasFirst);
         }
-        updated();
+        notify();
       }
     } finally {
-      corrente = null;
-      attivo = false;
+      current = null;
+      running = false;
     }
   }
 
   return {
-    /** Preme il gettone: `true` se ora è in coda, `false` se l'ha tolta. */
-    premi(key) {
-      if (svuotata) return false;
-      let inCoda;
-      if (corrente?.key === key) {
-        if (corrente.tolto) {
-          corrente.tolto = false;
-          if (!ordine.length) primoKey = key;
-          inCoda = true;
+    /** Presses the chip: `true` if it is now in the queue, `false` if it was removed. */
+    press(key) {
+      if (cleared) return false;
+      let queued;
+      if (current?.key === key) {
+        if (current.removed) {
+          current.removed = false;
+          if (!order.length) firstKey = key;
+          queued = true;
         } else {
-          corrente.tolto = true;
-          if (primoKey === key) primoKey = prossimaAttiva();
-          inCoda = false;
+          current.removed = true;
+          if (firstKey === key) firstKey = nextActive();
+          queued = false;
         }
-      } else if (ordine.includes(key)) {
-        ordine.splice(ordine.indexOf(key), 1);
-        if (primoKey === key) primoKey = prossimaAttiva();
-        inCoda = false;
+      } else if (order.includes(key)) {
+        order.splice(order.indexOf(key), 1);
+        if (firstKey === key) firstKey = nextActive();
+        queued = false;
       } else {
-        if (!correnteAttiva() && !ordine.length) primoKey = key;
-        ordine.push(key);
-        inCoda = true;
-        ciclo().catch((e) => console.error(e));
+        if (!currentActive() && !order.length) firstKey = key;
+        order.push(key);
+        queued = true;
+        loop().catch((e) => console.error(e));
       }
-      updated();
-      return inCoda;
+      notify();
+      return queued;
     },
 
-    /** `"attesa"`, `"lettura"` o `null` (non premuta, tolta, arrivata, fallita). */
-    stato(key) {
-      if (corrente?.key === key) return corrente.tolto ? null : corrente.fase;
-      return ordine.includes(key) ? "attesa" : null;
+    /** `"waiting"`, `"reading"` or `null` (not pressed, removed, arrived, failed). */
+    state(key) {
+      if (current?.key === key) return current.removed ? null : current.phase;
+      return order.includes(key) ? "waiting" : null;
     },
 
-    /** Secondi che mancano (intero per eccesso), o `null` se non si sa o è già l'ora. */
-    secondi(key) {
-      let fine = null;
-      if (corrente?.key === key) {
-        if (!corrente.tolto && corrente.fase === "attesa") fine = corrente.fine;
-      } else if (ordine.includes(key) && corrente) {
-        const base = corrente.fase === "attesa" ? corrente.fine : corrente.inizio;
+    /** Seconds left (rounded up to an integer), or `null` if unknown or already due. */
+    seconds(key) {
+      let end = null;
+      if (current?.key === key) {
+        if (!current.removed && current.phase === "waiting") end = current.end;
+      } else if (order.includes(key) && current) {
+        const base = current.phase === "waiting" ? current.end : current.start;
         // A removed key still waiting is dropped at its turn: the next one takes that turn.
-        const salto = corrente.tolto && corrente.fase === "attesa" ? 0 : 1;
-        if (base !== null) fine = base + intervallo * (ordine.indexOf(key) + salto);
+        const skip = current.removed && current.phase === "waiting" ? 0 : 1;
+        if (base !== null) end = base + interval * (order.indexOf(key) + skip);
       }
-      if (fine === null) return null;
-      const secondi = Math.ceil((fine - adesso()) / 1000);
-      return secondi > 0 ? secondi : null;
+      if (end === null) return null;
+      const secs = Math.ceil((end - now()) / 1000);
+      return secs > 0 ? secs : null;
     },
 
-    /** La chiave prima della coda (quella del prezzo grande), o `null`. */
-    primo: () => primoKey,
+    /** The first key of the queue (the one of the big price), or `null`. */
+    first: () => firstKey,
 
-    /** La scheda è stata lasciata: nessuna nuova lettura, e quelle in volo non parlano più. */
-    svuota() {
-      svuotata = true;
-      ordine.length = 0;
-      primoKey = null;
-      if (corrente) corrente.tolto = true;
-      updated();
+    /** The sheet was left: no new reads, and those in flight no longer speak. */
+    clear() {
+      cleared = true;
+      order.length = 0;
+      firstKey = null;
+      if (current) current.removed = true;
+      notify();
     },
   };
 }
