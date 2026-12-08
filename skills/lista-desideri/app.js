@@ -16,7 +16,7 @@ import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { textOn } from "./contrasto.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
-import { coverKey, createCovers, createSearchCovers, sheetCover, shrink, validCover } from "./copertine.js";
+import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
 import { euro, joinWords } from "./formato.js";
 import { createChipQueue } from "./gettoni.js";
@@ -918,6 +918,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     await keepShops(prodotto);
     aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
+    if (foglio === f) askSheetCover(f).catch(() => {});
     return letta;
   } catch (errore) {
     f.falliti.set(key, errore.message);
@@ -1334,6 +1335,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = f.tipi) {
     const documento = documentoDesiderio({ ...gioco, titolo: f.titolo, gruppo }, prodotto, scelta, letto, contesto, prima?.data ?? null);
     await salvaVoce(documento.id, documento.dati, prima?.id ?? documento.id);
     if (prima && prima.id !== documento.id) await desideri.delete(prima.id);
+    // The cover the sheet has (the search's, or one it asked for) goes with the game.
+    keepSheetCover(f).catch(() => {});
     let altre = 0;
     for (const altra of blocco) {
       if (altra.data.prodotto === gioco.id || sameTypes(tipiDellaVoce(altra.data), scelta.tipi)) continue;
@@ -1936,9 +1939,10 @@ function apriLista() {
   disegnaLista();
 }
 
-// Covers of the saved games (copertine.js): asked from the app with personal.net.image, in the
-// queue as automatic requests, redrawn small on a canvas. Older apps have no net.image: the
-// rows keep their empty frame.
+// Covers of the games (copertine.js): asked from a sheet only, once its prices arrived (1.2.2:
+// the list never asks, so its updates do not wait behind them), with personal.net.image, in
+// the queue as automatic requests, redrawn small on a canvas. Older apps have no net.image:
+// the rows keep their empty frame.
 const loadImage = (url) => {
   const img = dataImage(new Image(), url);
   return img.decode().then(() => img);
@@ -1948,27 +1952,65 @@ function drawImage(img, width, height, type, quality) {
   canvas.getContext("2d").drawImage(img, 0, 0, width, height);
   return canvas.toDataURL(type, quality);
 }
+const redrawCover = (url) => shrink(url, { load: loadImage, draw: drawImage });
+const inList = (key) => lista.some((v) => coverKey(v.data) === key);
 const coverRequests =
   typeof personal.net.image === "function"
     ? createCovers({
         queue: coda,
         image: (url) => personal.net.image(url),
         trusted: immagineFidata,
-        shrink: (url) => shrink(url, { load: loadImage, draw: drawImage }),
-        save: (key, doc) => copertine.put(key, doc),
-        // Still in the list, and the background updates not stopped by the site.
-        wanted: (key) => !aggiornatore.stopped() && lista.some((v) => coverKey(v.data) === key),
+        shrink: redrawCover,
+        // A game in the list: saved, in place of the old cover. Otherwise the open sheet keeps
+        // it in memory, and saves it if the game goes into the list.
+        save: async (key, doc) => {
+          if (inList(key)) return copertine.put(key, doc);
+          if (foglio?.copertina !== key) return;
+          foglio.coverDoc = doc;
+          fillCover(key, doc.dataUrl);
+        },
+        // In the list, or the sheet still open, and the background updates not stopped by the site.
+        wanted: (key) => !aggiornatore.stopped() && (inList(key) || foglio?.copertina === key),
       })
     : null;
 
+/** The trusted image the read page of the sheet's cover product indicates, or `null`. */
+function sheetCoverPage(f) {
+  const letta = [...f.lette.values()].find((l) => coverKey({ prodotto: l.gioco.id }) === f.copertina);
+  return letta ? immagineFidata(letta.prodotto.immagine ?? letta.gioco.immagine) : null;
+}
+
 /**
- * Asks for the missing covers of the list, behind the price pages already queued. A cover
- * document that is not a valid one (from a sync or a backup) counts as missing: the new one
- * replaces it.
+ * The cover of the sheet's game, once a page's prices arrived: asked when there is no valid
+ * saved one, or when the page indicates another image than its reference; the one the sheet
+ * already has (the search's) is not asked again (copertine.js, sheetCoverStep). The saved
+ * cover is read here, not from `covers`: one written a moment ago may not be there yet.
  */
-function syncCovers() {
-  if (!coverRequests) return;
-  for (const voce of lista) if (!covers.has(coverKey(voce.data))) coverRequests.request(voce.data);
+async function askSheetCover(f) {
+  const key = f.copertina;
+  const page = sheetCoverPage(f);
+  if (!coverRequests || !key || !page) return;
+  const saved = (await copertine.get(key))?.data;
+  const memory = f.coverDoc?.dataUrl ?? searchCovers?.get(key);
+  const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
+  if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
+  else if (step === "memory" && inList(key)) await keepSheetCover(f);
+  // A cover saved before 1.2.2 gets the page's image as its reference, without a request.
+  else if (step === "mark") await copertine.put(key, { ...saved, fonte: page });
+}
+
+/**
+ * A game of the sheet put in the list: the cover the sheet has in memory is saved, without
+ * another request (the one it asked for, or the search's from the CDN redrawn small), with the
+ * page's image as its reference, unless one is saved.
+ */
+async function keepSheetCover(f) {
+  const key = f.copertina;
+  const page = sheetCoverPage(f);
+  if (!key || !page || validCover((await copertine.get(key))?.data)) return;
+  const search = searchCovers?.get(key);
+  const doc = f.coverDoc ?? (search && page ? await redrawCover(search) : null);
+  if (doc) await copertine.put(key, { ...doc, fonte: page });
 }
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
@@ -1980,7 +2022,6 @@ desideri.onChange(async () => {
     if (questa !== letture) return;
     lista = nuova;
     ridisegna();
-    syncCovers();
   } catch {
     // La lista a schermo resta quella di prima: il prossimo cambiamento la rilegge.
   }
@@ -2007,7 +2048,11 @@ copertine.onChange(async () => {
     if (mine !== coverReads) return;
     covers = coverMap(docs);
     ridisegna();
-    for (const img of document.querySelectorAll("img.copertina[data-cover]:not([src])")) showCover(img, covers.get(img.dataset.cover));
+    // Empty frames, and those of a cover replaced by a new one (another image on the page).
+    for (const img of document.querySelectorAll("img.copertina[data-cover]")) {
+      const cover = covers.get(img.dataset.cover);
+      if (cover && img.getAttribute("src") !== cover) showCover(img, cover);
+    }
   } catch {
     // The covers on screen stay as they were.
   }
@@ -2047,5 +2092,3 @@ apriLista();
 // chi compra (un altro paese, altri segni sui negozi). The queue keeps 5
 // seconds from this device's last request to the site (or from the opening, in older apps).
 allineaLista();
-// The covers go after the price pages just queued: the prices come first.
-syncCovers();
