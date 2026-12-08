@@ -58,9 +58,9 @@ degli altri prezzi.
 - **Credito**: una ricarica del portafoglio del negozio (per esempio «PSN WALLET US»).
 
 Il bottone della lista dice che cosa entra: «Aggiungi chiavi alla lista», «Aggiungi chiavi e
-dischi alla lista». Il gioco segue quei tipi, su tutte le sue piattaforme in lista, e il suo
-prezzo migliore è il più basso tra quelli. Per cambiarli riapri il gioco, scegli i tipi e
-tocca «Segui …».
+dischi alla lista». Quella piattaforma segue quei tipi, e il suo prezzo migliore è il più basso
+tra quelli; ogni piattaforma in lista ha i suoi. Per cambiarli riapri il gioco su quella
+piattaforma, scegli i tipi e tocca «Segui …».
 
 ## Le piattaforme
 
@@ -90,13 +90,21 @@ Switch 2.
   «Deluxe Edition: Switch». Lo aggiungi una piattaforma alla volta («Aggiungi
   PS5 alla lista»); nella scheda togli una piattaforma («Togli PS5 dalla lista»), nella lista
   «Togli» toglie il gioco intero.
-- I tipi di offerta valgono per tutto il gioco: «Segui chiavi e account» da una piattaforma
-  li fa seguire anche alle altre in lista.
+- I tipi di offerta valgono per piattaforma: «Segui chiavi e account» li cambia solo per quella
+  del prezzo grande. Nella scheda i bottoni dei tipi sono quelli della piattaforma del prezzo
+  grande; in «Piattaforme» ogni piattaforma in lista ha il prezzo dei suoi tipi, scritti in
+  piccolo se sono diversi da quelli premuti. Nella lista una riga per ogni edizione e tipi:
+  «Standard: PC» e, sotto, «Standard, chiavi e account: PS5».
 - Per ogni piattaforma in lista c'è un'edizione sola. Scegliere un'altra edizione dal menu
   cambia solo ciò che la scheda mostra: sotto il prezzo la skill ricorda quella in lista («In
   lista per PC hai l'edizione Standard.») e la sostituisce solo se tocchi «Metti … in lista al
-  posto di …», con gli stessi tipi e la stessa data di aggiunta. Uscendo senza toccarlo la lista
-  resta com'era.
+  posto di …», con i tipi premuti («Metti Deluxe Edition con chiavi e account in lista al posto
+  di Standard», se sono diversi) e la stessa data di aggiunta. Uscendo senza toccarlo la lista
+  resta com'era. Accanto a «Togli» c'è al massimo un bottone.
+- Se una piattaforma è in lista con due edizioni (succede quando due dispositivi senza rete ne
+  scelgono una diversa), la riga le mostra tutte e due e la scheda lo dice («In lista per PC
+  hai le edizioni Standard e Deluxe Edition.»): «Metti …» lascia quella mostrata, «Togli» le
+  toglie tutte e due. Finché non tocchi uno dei due restano entrambe.
 - Nel totale della lista un gioco conta una volta, con una piattaforma: quella che scegli
   nella scheda, in «Nel totale della lista», o senza una scelta la più economica. Se quella
   scelta non ha un prezzo, intanto conta la più economica tra quelle che ce l'hanno.
@@ -192,23 +200,26 @@ Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
 
 Il permesso serve per due soli siti:
 
-- `www.allkeyshop.com`: le pagine di ricerca e dei prodotti, da cui legge i prezzi, e i
-  link delle offerte che apri nel browser;
-- `cdn.allkeyshop.com`: le copertine dei giochi che hai in lista e dei risultati della ricerca.
+- `www.allkeyshop.com`: le pagine di ricerca e dei prodotti, da cui legge i prezzi, le
+  copertine dei giochi che apri e i link delle offerte che apri nel browser;
+- `cdn.allkeyshop.com`: le copertine dei risultati della ricerca.
 
 La skill rispetta le regole che il sito dà ai programmi automatici per le sue pagine: una
 richiesta alla volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle
 offerte lasciati intatti (le copertine della ricerca, dal cdn, arrivano invece tutte insieme:
 vedi sotto). Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
 e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
-Le richieste che partono da sole (l'aggiornamento dei prezzi, le copertine dei giochi in
-lista) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
+Le richieste che partono da sole (l'aggiornamento dei prezzi, la copertina di un gioco che
+apri) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
 anche il telefono e il computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app
 tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
 
 La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che le controlla.
-La copertina di un gioco in lista la chiede una volta, la ridisegna (al massimo 320 px sul lato più lungo) e la
-salva; quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
+La copertina di un gioco la chiede solo quando ne apri la scheda, dopo i prezzi, e mai dalla
+lista: una volta, e di nuovo solo se la pagina del gioco indica un'altra immagine. La ridisegna
+(al massimo 320 px sul lato più lungo) e la salva se il gioco è in lista; se esci dalla scheda
+di un gioco che non è in lista prima che arrivi, non la chiede più. Aggiungendo un gioco dalla
+ricerca salva la copertina arrivata con i risultati, senza chiederla di nuovo. Quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
 (che non aspetta i 5 secondi: è fuori da `net.pace`) e restano solo finché la ricerca è
 aperta, senza salvarle, al massimo 120: oltre, le più vecchie escono e quei risultati
 tornano al riquadro vuoto. Un risultato con la copertina sulle pagine del blog resta con il
@@ -221,8 +232,8 @@ copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 2
 i nomi dei negozi di chiavi incontrati (raccolta `negozi`, uno per negozio) e con l'ordine
 della lista e i filtri dell'ultima ricerca (raccolta `impostazioni`). Al
 sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
-che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi in
-lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerca.
+che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi che
+apri, una volta ciascuna (di nuovo solo se il sito cambia l'immagine), e quelle delle copertine dei risultati di ogni ricerca.
 
 <!-- personal:end -->
 
@@ -230,7 +241,8 @@ lista, una volta ciascuna, e quelle delle copertine dei risultati di ogni ricerc
 
 La skill mette a disposizione, in sola lettura, la raccolta `desideri`: un documento per
 ogni piattaforma di un gioco in lista, con id `<prodotto>-<edizione>` (`prodotto` è già il
-gioco su una piattaforma). Per ogni piattaforma c'è una sola edizione; lo stesso gioco su più
+gioco su una piattaforma). Per ogni piattaforma c'è di norma una sola edizione (due dispositivi
+senza rete possono salvarne due, finché l'utente non ne sceglie una); lo stesso gioco su più
 piattaforme sono più documenti con lo stesso `gruppo`.
 
 | Campo | Tipo | Significato |

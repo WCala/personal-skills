@@ -22,6 +22,19 @@
   per edizione: «Standard: PC» e, sotto, «Deluxe Edition: PS5».
 - Mentre i prezzi si aggiornano la lista resta dove l'hai portata: prima a ogni gioco tornava
   in cima.
+- I tipi di offerta valgono per piattaforma: «Segui …» li cambia solo per quella che stai
+  guardando. Nella lista c'è una riga per ogni edizione e tipi («Standard, chiavi e account:
+  PS5»); in «Piattaforme» i tipi di una piattaforma in lista sono scritti in piccolo quando sono
+  diversi da quelli premuti.
+- Accanto a «Togli» c'è un solo bottone, che mette in lista insieme l'edizione e i tipi che
+  vedi: «Metti Deluxe Edition con chiavi e account in lista al posto di Standard».
+- Se una piattaforma è in lista con due edizioni (due dispositivi senza rete), la riga le
+  mostra tutte e due e la scheda ti fa scegliere quale tenere.
+- Le copertine non rallentano più «Aggiorna tutto»: la skill le chiede solo quando apri un
+  gioco, dopo i prezzi, e la copertina di un gioco aggiunto dalla ricerca si salva senza
+  chiederla di nuovo.
+- Nella lista la barra del risparmio non passa più sul nome della piattaforma; con i colori
+  forzati del sistema «Apri l'offerta» ha il suo bordo.
 
 ## 1.2.1
 
