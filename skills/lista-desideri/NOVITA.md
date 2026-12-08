@@ -17,17 +17,19 @@
 - Per chi compra dal Regno Unito «EU», «EUROPE» ed «EMEA» tornano «Regione non chiara»: sono
   certe solo nei 27 paesi dell'Unione.
 - Cambiare edizione nella scheda non tocca più la lista: la skill ti dice quale edizione hai in
-  lista e la sostituisce solo se tocchi «Metti … in lista al posto di …».
+  lista e la sostituisce solo se tocchi «Aggiorna la lista».
 - Nella lista, un gioco con edizioni diverse sulle sue piattaforme le mostra tutte, una riga
   per edizione: «Standard: PC» e, sotto, «Deluxe Edition: PS5».
 - Mentre i prezzi si aggiornano la lista resta dove l'hai portata: prima a ogni gioco tornava
   in cima.
-- I tipi di offerta valgono per piattaforma: «Segui …» li cambia solo per quella che stai
-  guardando. Nella lista c'è una riga per ogni edizione e tipi («Standard, chiavi e account:
+- I tipi di offerta valgono per piattaforma: «Aggiorna la lista» li cambia solo per quella che
+  stai guardando. Nella lista c'è una riga per ogni edizione e tipi («Standard, chiavi e account:
   PS5»); in «Piattaforme» i tipi di una piattaforma in lista sono scritti in piccolo quando sono
   diversi da quelli premuti.
-- Accanto a «Togli» c'è un solo bottone, che mette in lista insieme l'edizione e i tipi che
-  vedi: «Metti Deluxe Edition con chiavi e account in lista al posto di Standard».
+- Quando l'edizione o i tipi che vedi sono diversi da quelli in lista, sotto il prezzo la skill
+  ti dice che cosa hai in lista («In lista per PC hai Standard con chiavi e account.») e accanto
+  a «Togli» c'è un solo bottone, «Aggiorna la lista», che li mette in lista insieme. Quando sono
+  uguali resta solo «Togli».
 - Se una piattaforma è in lista con due edizioni (due dispositivi senza rete), la riga le
   mostra tutte e due e la scheda ti fa scegliere quale tenere.
 - Le copertine non rallentano più «Aggiorna tutto»: la skill le chiede solo quando apri un
@@ -37,7 +39,8 @@
   forzati del sistema «Apri l'offerta» ha il suo bordo.
 - Nella lista il nome di un gioco sta fermo e arriva fino al prezzo. Se non ci sta finisce con
   «…» e scorre solo mentre ci tieni sopra il mouse o il dito, o quando ci arrivi con la
-  tastiera.
+  tastiera. Il riquadro del fuoco e il colore sotto il mouse prendono tutto il gioco, così il
+  nome che scorre non li copre.
 
 ## 1.2.1
 

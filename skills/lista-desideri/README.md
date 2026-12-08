@@ -60,7 +60,7 @@ degli altri prezzi.
 Il bottone della lista dice che cosa entra: «Aggiungi chiavi alla lista», «Aggiungi chiavi e
 dischi alla lista». Quella piattaforma segue quei tipi, e il suo prezzo migliore è il più basso
 tra quelli; ogni piattaforma in lista ha i suoi. Per cambiarli riapri il gioco su quella
-piattaforma, scegli i tipi e tocca «Segui …».
+piattaforma, scegli i tipi e tocca «Aggiorna la lista».
 
 ## Le piattaforme
 
@@ -90,20 +90,22 @@ Switch 2.
   «Deluxe Edition: Switch». Lo aggiungi una piattaforma alla volta («Aggiungi
   PS5 alla lista»); nella scheda togli una piattaforma («Togli PS5 dalla lista»), nella lista
   «Togli» toglie il gioco intero.
-- I tipi di offerta valgono per piattaforma: «Segui chiavi e account» li cambia solo per quella
-  del prezzo grande. Nella scheda i bottoni dei tipi sono quelli della piattaforma del prezzo
+- I tipi di offerta valgono per piattaforma: «Aggiorna la lista» li cambia solo per quella del
+  prezzo grande. Nella scheda i bottoni dei tipi sono quelli della piattaforma del prezzo
   grande; in «Piattaforme» ogni piattaforma in lista ha il prezzo dei suoi tipi, scritti in
   piccolo se sono diversi da quelli premuti. Nella lista una riga per ogni edizione e tipi:
   «Standard: PC» e, sotto, «Standard, chiavi e account: PS5».
 - Per ogni piattaforma in lista c'è un'edizione sola. Scegliere un'altra edizione dal menu
-  cambia solo ciò che la scheda mostra: sotto il prezzo la skill ricorda quella in lista («In
-  lista per PC hai l'edizione Standard.») e la sostituisce solo se tocchi «Metti … in lista al
-  posto di …», con i tipi premuti («Metti Deluxe Edition con chiavi e account in lista al posto
-  di Standard», se sono diversi) e la stessa data di aggiunta. Uscendo senza toccarlo la lista
-  resta com'era. Accanto a «Togli» c'è al massimo un bottone.
+  cambia solo ciò che la scheda mostra. Quando l'edizione o i tipi premuti sono diversi da quelli
+  in lista, sotto il prezzo la skill ricorda che cosa hai in lista («In lista per PC hai
+  Standard.», o «In lista per PC hai Standard con chiavi e account.») e accanto a «Togli» c'è
+  «Aggiorna la lista», che mette in lista l'edizione mostrata e i tipi premuti, solo per quella
+  piattaforma e con la stessa data di aggiunta («In lista ora c'è Deluxe Edition con chiavi e
+  account per PC.»). Uscendo senza toccarlo la lista resta com'era. Quando tutto è uguale c'è
+  solo «Togli».
 - Se una piattaforma è in lista con due edizioni (succede quando due dispositivi senza rete ne
   scelgono una diversa), la riga le mostra tutte e due e la scheda lo dice («In lista per PC
-  hai le edizioni Standard e Deluxe Edition.»): «Metti …» lascia quella mostrata, «Togli» le
+  hai le edizioni Standard e Deluxe Edition.»): «Aggiorna la lista» lascia quella mostrata, «Togli» le
   toglie tutte e due. Finché non tocchi uno dei due restano entrambe.
 - Nel totale della lista un gioco conta una volta, con una piattaforma: quella che scegli
   nella scheda, in «Nel totale della lista», o senza una scelta la più economica. Se quella
