@@ -30,27 +30,27 @@ const distinct = (list) => [...new Set(list)];
  * The edition menu of a sheet. `saved` are the entries in the list for this platform
  * (`{ edizione, tipi }`, maybe none), `shown` the edition on the sheet, `types` the types
  * pressed, `others` whether the game is in the list on other platforms too. Fields that do
- * not apply are null: `note` (what the list has), `put` (button that saves the edition shown
- * and the types), `done` (announcement after it), `remove` («Togli»).
+ * not apply are null: `note` (what the list has), `put` (the single button «Aggiorna la
+ * lista», which saves the edition shown and the types), `done` (announcement after it),
+ * `remove` («Togli»). With one entry that already matches the edition and the types there
+ * is only `remove`.
  */
 export function listEdition({ saved, shown, types, platform, others }) {
   if (!saved.length) return { label: "Edizione", note: null, put: null, done: null, remove: null };
   const remove = others ? `Togli ${platform} dalla lista` : "Togli dalla lista";
-  if (saved.length === 1 && saved[0].edizione.id === shown.id) {
-    const put = sameTypes(saved[0].tipi, types) ? null : `Segui ${typesLabel(types)}`;
-    return { label: "Edizione in lista", note: null, put, done: null, remove };
+  const single = saved.length === 1;
+  const label = single && saved[0].edizione.id === shown.id ? "Edizione in lista" : "Edizione";
+  if (single && label === "Edizione in lista" && sameTypes(saved[0].tipi, types)) {
+    return { label, note: null, put: null, done: null, remove };
   }
   const names = distinct(saved.map((v) => v.edizione.nome));
-  const note = names.length === 1 ? `In lista per ${platform} hai l'edizione ${names[0]}.` : `In lista per ${platform} hai le edizioni ${joinWords(names)}.`;
-  const replaced = distinct(saved.filter((v) => v.edizione.id !== shown.id).map((v) => v.edizione.nome));
-  const current = saved.find((v) => v.edizione.id === shown.id);
-  const typesDiffer = current ? !sameTypes(current.tipi, types) : saved.some((v) => !sameTypes(v.tipi, types));
-  const withTypes = typesDiffer ? ` con ${typesLabel(types)}` : "";
-  return {
-    label: "Edizione",
-    note,
-    put: `Metti ${shown.nome}${withTypes} in lista al posto di ${joinWords(replaced)}`,
-    done: `In lista ora c'è l'edizione ${shown.nome}${withTypes} per ${platform}.`,
-    remove,
-  };
+  const first = saved[0];
+  let note;
+  if (names.length >= 2) note = `In lista per ${platform} hai le edizioni ${joinWords(names)}.`;
+  else if (onlyType(first.tipi, "chiavi")) note = `In lista per ${platform} hai ${first.edizione.nome}.`;
+  else note = `In lista per ${platform} hai ${first.edizione.nome} con ${typesLabel(first.tipi)}.`;
+  const done = onlyType(types, "chiavi")
+    ? `In lista ora c'è ${shown.nome} per ${platform}.`
+    : `In lista ora c'è ${shown.nome} con ${typesLabel(types)} per ${platform}.`;
+  return { label, note, put: "Aggiorna la lista", done, remove };
 }
