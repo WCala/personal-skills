@@ -1,5 +1,22 @@
 # Novità della Lista desideri
 
+## 1.2.2
+
+### Cosa cambia per te
+
+- La scheda di un gioco ha il prezzo più in alto: subito sotto la copertina i bottoni «Altre
+  piattaforme» e l'edizione, poi il prezzo con «Apri l'offerta» e «Aggiungi … alla lista»,
+  poi le altre piattaforme lette, i tipi di offerta e «Nel totale della lista».
+- Puoi toccare più «Altre piattaforme» di fila: la skill le legge una alla volta, nell'ordine in
+  cui le hai toccate. Mentre il sito fa aspettare, una scia gira intorno al bottone; il primo
+  toccato va nel prezzo grande, gli altri in «Piattaforme». Toccandolo di nuovo lo togli dalla
+  fila.
+- «GLOBAL» vale in ogni paese anche sui negozi delle console (PlayStation, Xbox, Nintendo).
+- Un disco venduto dall'Amazon del tuo paese «Si compra in Italia»; gli altri dicono dove
+  verificare («Da verificare dove si compra: «BOX» su Amazon.fr»).
+- Per chi compra dal Regno Unito «EU», «EUROPE» ed «EMEA» tornano «Regione non chiara»: sono
+  certe solo nei 27 paesi dell'Unione.
+
 ## 1.2.1
 
 ### Cosa cambia per te

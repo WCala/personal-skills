@@ -17,8 +17,8 @@ non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
   gli altri prezzi.
 - Nella scheda di un gioco vedi i suoi prezzi **su ogni piattaforma**, dal più basso, e passi
   da una all'altra con un tocco (vedi «Le piattaforme»).
-- In cima alla scheda scegli **che cosa cerchi**: chiavi, gift, account, dischi, credito
-  (vedi «I tipi di offerta»). All'inizio le chiavi.
+- Nella scheda, sotto le piattaforme, scegli **che cosa cerchi**: chiavi, gift, account,
+  dischi, credito (vedi «I tipi di offerta»). All'inizio le chiavi.
 - Accanto a ogni chiave dice se si attiva nel tuo paese: «Si attiva in Italia», «Non si
   attiva in Italia», oppure «Regione non chiara» quando il sito non lo dice. Le chiavi che
   non si attivano non sono mai il prezzo migliore. Se una chiave ha solo alcune lingue lo
@@ -44,15 +44,17 @@ su Allkeyshop».
 
 ## I tipi di offerta
 
-Il sito mescola cose diverse. Nella scheda di un gioco le scegli con i bottoni in cima, anche
-più di uno insieme; cambiano il prezzo migliore e l'elenco degli altri prezzi.
+Il sito mescola cose diverse. Nella scheda di un gioco le scegli con i bottoni di «Tipi di
+offerta», sotto «Piattaforme», anche più di uno insieme; cambiano il prezzo migliore e l'elenco
+degli altri prezzi.
 
 - **Chiavi**: un codice da attivare sul tuo account. Comprendono i gift, segnati «Gift».
 - **Gift**: il gioco regalato da un altro account, di solito su Steam.
 - **Account**: compri l'accesso a un account di altri, e il gioco non va sul tuo. Prima di
   metterli in lista la skill te lo ricorda.
-- **Dischi**: la copia spedita a casa. La skill non sa dove spedisce il negozio: dice
-  «Spedizione da controllare».
+- **Dischi**: la copia spedita a casa. Un disco venduto dall'Amazon del tuo paese (Amazon.it
+  per l'Italia) «Si compra in Italia»; per gli altri la skill non sa dove spedisce il negozio e
+  dice «Da verificare dove si compra: «BOX» su Amazon.fr».
 - **Credito**: una ricarica del portafoglio del negozio (per esempio «PSN WALLET US»).
 
 Il bottone della lista dice che cosa entra: «Aggiungi chiavi alla lista», «Aggiungi chiavi e
@@ -62,13 +64,25 @@ tocca «Segui …».
 
 ## Le piattaforme
 
-Sotto «Piattaforme», nella scheda di un gioco, ci sono i suoi prezzi sulle piattaforme lette,
-dal più basso (il primo più grande), con «Conviene» accanto al prezzo a cui si riferisce e
-«In lista» per quelle che hai in lista. Tocca una riga per vedere quella piattaforma. Le
-altre piattaforme del gioco, prese dalla pagina del sito, sono in «Altre piattaforme»:
-toccandone una la skill legge la sua pagina, come quando apri un gioco. Mentre i prezzi
-arrivano, al loro posto c'è il simbolo di caricamento con i nomi («Carico PS4 e Xbox
-One…»). La skill conosce PC, PS4, PS5, Xbox One, Xbox Series X|S, Switch e Switch 2.
+La scheda di un gioco, dall'alto: copertina e titolo, «Altre piattaforme», edizione, il prezzo
+grande con i bottoni «Apri l'offerta» e «Aggiungi … alla lista», «Piattaforme», «Tipi di
+offerta», «Nel totale della lista», «Mostra gli altri prezzi» e «Apri la pagina su
+Allkeyshop».
+
+Il prezzo grande è quello di una piattaforma. Sotto, in «Piattaforme», ci sono le altre lette,
+dalla più economica, con «Conviene» e «In lista» accanto: tocca una riga per portarla nel
+prezzo grande. Mentre arrivano i prezzi delle piattaforme in lista c'è il simbolo di
+caricamento con i nomi («Carico PS4 e Xbox One…»).
+
+Le piattaforme del gioco non ancora lette, prese dalla pagina del sito, sono i bottoni di
+«Altre piattaforme», sotto la copertina. Puoi toccarne più di uno di fila: la skill li legge uno
+alla volta, nell'ordine in cui li hai toccati, al ritmo che il sito chiede. Un bottone toccato
+si riempie del colore dell'app; mentre aspetta il suo turno una scia gli gira intorno (con
+«Riduci il movimento» del sistema, al posto della scia, i secondi che mancano). Quando i prezzi
+arrivano il bottone sparisce: il primo che hai toccato va nel prezzo grande, gli altri in
+«Piattaforme». Toccare di nuovo un bottone che aspetta lo toglie dalla fila; uscendo dalla
+scheda la fila si svuota. La skill conosce PC, PS4, PS5, Xbox One, Xbox Series X|S, Switch e
+Switch 2.
 
 - Un gioco su più piattaforme è **un gioco solo**: una riga nella lista, con il prezzo di
   ogni piattaforma e il più basso in cima. Lo aggiungi una piattaforma alla volta («Aggiungi
@@ -103,10 +117,10 @@ parola per parola:
 
 - conosce le regioni che ha visto sul sito: «GLOBAL», «EUROPE» e «EU», «EMEA», «ROW», «UK»,
   «USA» e «US», «AUSTRIA», «FRANCE». «EUROPE», «EU» ed «EMEA» valgono per i 27 paesi
-  dell'Unione europea e per il Regno Unito; per gli altri paesi europei restano da
+  dell'Unione europea; per gli altri paesi europei, Regno Unito compreso, restano da
   verificare. «ROW» (il resto del mondo) non dice quali paesi: resta sempre da verificare;
-- «GLOBAL» vale per tutti solo dove la chiave si attiva su un negozio per PC (Steam, GOG,
-  Epic, EA, Battle.net, Ubisoft, Windows); su console resta da verificare;
+- «GLOBAL» vale per tutti dove la chiave si attiva su un negozio per PC (Steam, GOG, Epic, EA,
+  Battle.net, Ubisoft, Windows) e sui negozi delle console (PlayStation, Xbox, Nintendo);
 - se l'etichetta nomina più regioni, la chiave «si attiva» solo se valgono tutte, e «non si
   attiva» se la skill le conosce tutte e nessuna comprende il tuo paese («USA/UK» per
   l'Italia); se alcune valgono e altre no resta da verificare;
@@ -228,7 +242,7 @@ piattaforme sono più documenti con lo stesso `gruppo`.
 | `gruppo` | testo | Un testo opaco: le voci con lo stesso `gruppo` sono lo stesso gioco su piattaforme diverse. Scritto quando la voce entra in lista (quello del gioco, se c'è già una sua piattaforma) e mai ricalcolato. |
 | `tipi` | elenco di testi | I tipi di offerta che la voce segue, tra `chiavi` (che comprende i gift), `gift`, `account`, `dischi` e `credito`. |
 | `negozi` | testo | Un testo opaco: i segni sui negozi con cui i prezzi sono stati calcolati. Serve alla skill per sapere quando ricalcolare. |
-| `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`). Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, spedizione da controllare). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
+| `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`). Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, da verificare dove si compra). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
 | `ufficiale` | oggetto o `null` | Il prezzo sul negozio ufficiale che vale per il paese: `centesimi`, `negozio`, `link`. `null` se non c'è. |
 | `preferiti` | elenco di oggetti | Per ogni negozio preferito che vende il gioco, la sua offerta più economica tra i tipi seguiti che l'utente può usare: `negozio`, `centesimi`, `link`, `attivabile`, `tipo`. In ordine di prezzo; vuoto se non ce ne sono. |
 | `occasione` | oggetto o `null` | Presente quando conviene il negozio ufficiale o un preferito: `dal`, `chi`, `negozio`, `centesimi`. `dal` è la data ISO da quando; `chi` è `"ufficiale"` o `"preferito"`. Resta uguale finché negozio e prezzo non cambiano. |
