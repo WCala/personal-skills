@@ -10,21 +10,25 @@
 import { cambiata, paginaDelSito } from "./aks.js";
 
 /**
- * The platforms the row may name, as the site writes them (`label`), with the site's id and
- * the name the search gives. Only those seen; any other label is not shown.
+ * The platforms the row may name: `label` as the site writes it (the text to read), the
+ * site's `id`, the `nome` the search gives, and `breve` as the skill shows it. Only those
+ * seen; any other label is not shown.
  */
 export const PLATFORMS = [
-  { label: "PC", id: "pc", nome: "PC" },
-  { label: "PS4", id: "playstation-4", nome: "PlayStation 4" },
-  { label: "PS5", id: "playstation-5", nome: "PlayStation 5" },
-  { label: "Xbox One", id: "xbox-one", nome: "Xbox One" },
-  { label: "Xbox Series X", id: "xbox-series-x", nome: "Xbox Series X|S" },
-  { label: "Switch", id: "switch", nome: "Switch" },
-  { label: "Switch 2", id: "switch-2", nome: "Switch 2" },
+  { label: "PC", id: "pc", nome: "PC", breve: "PC" },
+  { label: "PS4", id: "playstation-4", nome: "PlayStation 4", breve: "PS4" },
+  { label: "PS5", id: "playstation-5", nome: "PlayStation 5", breve: "PS5" },
+  { label: "Xbox One", id: "xbox-one", nome: "Xbox One", breve: "Xbox One" },
+  { label: "Xbox Series X", id: "xbox-series-x", nome: "Xbox Series X|S", breve: "Xbox Series X|S" },
+  { label: "Switch", id: "switch", nome: "Switch", breve: "Switch" },
+  { label: "Switch 2", id: "switch-2", nome: "Switch 2", breve: "Switch 2" },
 ];
 
-/** The short name of a platform (`{ id, nome }`): «PS5» for «PlayStation 5»; else its own name. */
-export const shortName = (piattaforma) => PLATFORMS.find((p) => p.id === piattaforma?.id)?.label ?? String(piattaforma?.nome ?? "");
+/** The short name of a platform (`{ id, nome }`) from its id: «PS5» for «PlayStation 5»; else its own name. */
+export const shortName = (piattaforma) => PLATFORMS.find((p) => p.id === piattaforma?.id)?.breve ?? String(piattaforma?.nome ?? "");
+
+/** The full name of a platform, from its id: never the name saved or read from the site. Else its own name. */
+export const platformName = (piattaforma) => PLATFORMS.find((p) => p.id === piattaforma?.id)?.nome ?? String(piattaforma?.nome ?? "");
 
 /**
  * The same page of the site written in different ways (with or without the last slash, in
@@ -54,7 +58,7 @@ export function readPlatforms(doc, pagina) {
     if (!known || found.some((p) => p.id === known.id)) continue;
     const questa = node.tagName === "SPAN" && node.classList.contains("platform-no-link");
     const link = questa ? paginaDelSito(pagina) : node.tagName === "A" ? paginaDelSito(node.getAttribute("href")) : null;
-    if (link) found.push({ id: known.id, nome: known.nome, breve: known.label, pagina: link, questa });
+    if (link) found.push({ id: known.id, nome: known.nome, breve: known.breve, pagina: link, questa });
   }
   return found;
 }

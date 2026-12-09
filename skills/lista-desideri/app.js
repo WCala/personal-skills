@@ -23,7 +23,7 @@ import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, shortName } from "./piattaforme.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName } from "./piattaforme.js";
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
@@ -58,14 +58,14 @@ const NOMI = {
   local_multiplayer: "Multigiocatore in locale", massively_multiplayer: "Multigiocatore di massa",
   asynchronous_multiplayer: "Multigiocatore asincrono", "4_player_local": "4 giocatori in locale",
 };
-const nome = (voce) => (Object.hasOwn(NOMI, voce.id) ? NOMI[voce.id] : voce.nome);
+const nome = (voce) => (Object.hasOwn(NOMI, voce.id) ? NOMI[voce.id] : platformName(voce));
 
 // I filtri del sito, finché una ricerca non porta l'elenco aggiornato.
 const voci = (...ids) => ids.map((id) => ({ id, nome: id }));
 const FILTRI_INIZIALI = {
   piattaforme: [
     { id: "pc", nome: "PC" }, { id: "playstation-5", nome: "PlayStation 5" }, { id: "playstation-4", nome: "PlayStation 4" },
-    { id: "xbox-series-x", nome: "Xbox Series X" }, { id: "xbox-one", nome: "Xbox One" },
+    { id: "xbox-series-x", nome: "Xbox Series X|S" }, { id: "xbox-one", nome: "Xbox One" },
     { id: "switch-2", nome: "Switch 2" }, { id: "switch", nome: "Switch" },
   ],
   tipi: voci("game", "dlc", "account", "software", "prepaids"),
@@ -88,7 +88,7 @@ function quando(iso) {
   const oggi = data.toDateString() === new Date().toDateString();
   return `${oggi ? "oggi" : `il ${data.toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`} alle ${oraBreve(data)}`;
 }
-const descrizione = (gioco) => `${nome({ id: gioco.tipo, nome: gioco.tipo })} per ${gioco.piattaforma.nome}`;
+const descrizione = (gioco) => `${nome({ id: gioco.tipo, nome: gioco.tipo })} per ${platformName(gioco.piattaforma)}`;
 
 // ---- Stato e richieste ------------------------------------------------------
 
@@ -1651,7 +1651,7 @@ function rigaBlocco(blocco, sola = false) {
   // (Cala, 08/12/2026), with the types unless only keys; the same for all keeps the single line.
   const byEdition = editionLines(voci);
   const dettaglio = byEdition
-    ?? (piu ? [data.edizione.nome] : [data.edizione.nome, data.piattaforma.nome]).concat(typesText).join(", ");
+    ?? (piu ? [data.edizione.nome] : [data.edizione.nome, platformName(data.piattaforma)]).concat(typesText).join(", ");
   const fuoco = `apri:blocco:${blocco.gruppo}|`;
   // Title, cover and cost are the whole game's, also when a filter shows only some of its platforms.
   const tutte = sola ? [] : inGroup(lista, blocco.gruppo);

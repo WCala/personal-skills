@@ -34,7 +34,7 @@ const AREAS = new Map(Object.entries({
   GLOBAL: TUTTI, EUROPE: EUROPA, EU: EUROPA, EMEA, ROW, UK: solo("GB"), USA: solo("US"), US: solo("US"), AUSTRIA: solo("AT"), FRANCE: solo("FR"),
 }));
 /** Words of the labels that say the store, the product or nothing: they are not regions. */
-const NOISE = new Set("STEAM EA EPIC GOG WINDOWS XBOX XS PC UBISOFT BATTLENET PLAYSTATION PSN PS5 SERIES CODE GIFT ACCOUNT BOX WALLET ONLY IN LANGUAGE".split(" "));
+const NOISE = new Set("STEAM EA EPIC GOG WINDOWS XBOX XS PC UBISOFT BATTLENET PLAYSTATION PSN PS5 SERIES CODE GIFT ACCOUNT BOX WALLET ONLY IN LANGUAGE LANG".split(" "));
 const NEGATIONS = new Set(["EXCEPT", "EXCLUDING", "NOT", "NON", "WITHOUT"]);
 /** The language words seen in the labels. FR, DE, POL and RUS only inside a list with slashes. */
 const LANGUAGES = { ENGLISH: "inglese", ENG: "inglese", EN: "inglese", FR: "francese", DE: "tedesco", POL: "polacco", RUS: "russo" };
