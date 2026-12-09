@@ -47,7 +47,7 @@ const SIGILLO = "M12 0L13.63 1.73L15.71 0.59L16.72 2.73L19.05 2.29L19.35 4.65L21
  * The seal that says a shop is worth it, right after its name in the list (Cala, 09/12/2026),
  * in the app's colour. Readers do not see it: they hear «conviene» after the name.
  */
-function sigillo() {
+function sigillo(negozio) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", "sigillo");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -58,7 +58,8 @@ function sigillo() {
   path.setAttribute("fill-rule", "evenodd");
   path.setAttribute("d", SIGILLO);
   svg.append(path);
-  return [svg, el("span", { className: "solo-lettori", textContent: ", conviene" })];
+  // The name and the seal on the same line: the seal never wraps alone under it.
+  return el("span", { className: "insieme" }, negozio, svg, el("span", { className: "solo-lettori", textContent: ", conviene" }));
 }
 
 /** «In arrivo», next to a price or among the labels under it: the game is not out yet (Cala, 09/12/2026). */
@@ -1684,7 +1685,8 @@ function prezziDelBlocco(voci, contato, titolo) {
           barra.firstChild.style.width = `${100 - r.percento}%`;
           blocco.append(barra);
         }
-        blocco.append(el("span", { className: "negozio" }, `${r.percento}% in meno di ${data.ufficiale.negozio}`, ...(sealInSaving(data) ? sigillo() : [])));
+        blocco.append(el("span", { className: "negozio" }, `${r.percento}% in meno di `,
+          sealInSaving(data) ? sigillo(data.ufficiale.negozio) : data.ufficiale.negozio));
       }
     }
     if (contato?.voce.id === voce.id) {
@@ -1741,7 +1743,7 @@ function rigaBlocco(blocco, sola = false) {
     if (!testo) continue;
     const negozio = voce.data.occasione.negozio;
     const nodi = !sealInSaving(voce.data) && testo.testo.startsWith(negozio)
-      ? [negozio, ...sigillo(), testo.testo.slice(negozio.length)]
+      ? [sigillo(negozio), testo.testo.slice(negozio.length)]
       : [testo.testo];
     etichette.append(el("span", {}, piu ? `${shortName(voce.data.piattaforma)}: ` : "", ...nodi));
   }

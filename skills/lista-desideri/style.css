@@ -346,6 +346,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .prezzo-riga button.piattaforma-prezzo:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
 .prezzo-riga button.piattaforma-prezzo:focus-visible { outline: 3px solid var(--gp-accent); outline-offset: 2px; }
 /* The seal of the deal, after the shop worth it: as high as the text, in the app's colour. */
+.insieme { white-space: nowrap; }
 .sigillo { display: inline-block; width: 1.15em; height: 1.15em; margin-left: 0.2em; vertical-align: -0.25em; color: var(--gp-accent); }
 .scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; white-space: nowrap; }
 /* A long platform name with its price wider than the column: the name goes above the price,
