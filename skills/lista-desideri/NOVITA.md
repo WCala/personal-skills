@@ -13,6 +13,8 @@
 - Xbox Series X si chiama «Xbox Series X|S» in tutta la skill.
 - Nella scheda, sotto il prezzo grande vengono «Piattaforme» e «Nel totale della lista», poi i
   bottoni «Apri l'offerta» e «Aggiungi … alla lista», poi i tipi di offerta.
+- Nella lista, un nome che non sta accanto ai prezzi prende una riga tutta sua, e i prezzi
+  cominciano sotto: si legge per intero più spesso, e scorre solo quando non ci sta nemmeno così.
 - Nella lista, un gioco su più piattaforme mostra sotto ogni prezzo il negozio e quanto
   risparmi sull'ufficiale. Tocca un prezzo per aprire la scheda su quella piattaforma.
 - Al posto di «Conviene», nella lista il negozio che conviene ha accanto il segno dell'affare:

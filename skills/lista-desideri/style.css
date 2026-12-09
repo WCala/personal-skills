@@ -208,7 +208,14 @@ body[data-vista="scheda"] #cerca { display: none; }
 .voce .gioco::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; pointer-events: none; }
 .voce .gioco:hover::before { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
 .voce .gioco:focus-visible::before { outline: 3px solid var(--gp-accent); outline-offset: 2px; }
-.prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; }
+/* The column is as wide as its longest line: beside the title it would cover the end of the
+   title's line, and a tap there would miss the row. Only its buttons take the pointer. */
+.prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; pointer-events: none; }
+.prezzo-riga button { pointer-events: auto; }
+/* A title that does not fit beside the prices has a line of its own (`sotto`, misuraTitoli; Cala,
+   09/12/2026): the prices start under it, past the row's padding and the title's line (.gioco,
+   .gioco strong), so the first price stands next to the edition. */
+.voce.sotto .prezzo-riga { padding-top: 0; margin-top: calc(0.7rem + 1.0625rem * 1.25); }
 /* The small lines under a price wrap, so the column is as wide as its prices only. */
 .prezzo-riga .nel-totale, .piattaforma-prezzo .segni { max-width: 9rem; margin-left: auto; }
 .prezzo-riga b { font: 700 1.375rem/1.2 var(--titoli); font-variant-numeric: tabular-nums; }
@@ -224,8 +231,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .nel-totale-scelta { margin-top: 0.6rem; }
 .nel-totale-nota { margin-top: 0.3rem; font-size: 0.8125rem; max-width: 22rem; }
 
-/* The title of a row: one line, as wide as its line allows (--largo: up to the first price or
-   «Conviene», misuraTitoli), past the column of the game. When it does not fit it ends with «…»
+/* The title of a row: one line, as wide as its line allows (--largo: up to the first price, or up
+   to the row's right edge when it has a line of its own, misuraTitoli), past the column of the game. When it does not fit it ends with «…»
    and runs right to left only while it is looked at: the pointer over the row (only where a
    pointer hovers: after a touch, Android keeps :hover on what was touched), a finger holding
    the row (`held`), the keyboard focus on it. Left, it is still at its start. With reduced

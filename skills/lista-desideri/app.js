@@ -27,6 +27,7 @@ import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatf
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
+import { titleLayout } from "./titolo.js";
 
 // ---- Piccoli attrezzi -------------------------------------------------------
 
@@ -1770,14 +1771,14 @@ function rigaBlocco(blocco, sola = false) {
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
-// The title of a list row stays on one line, as wide as its line allows: up to what stands at
-// its right on that line (the first price), past the column of the game. When it
-// does not fit it ends with «…» and runs right to left, in a loop with a short stop, only while
-// it is looked at: the pointer over the row (where there is one), a finger holding the row, the
-// keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the
-// pointer). Left, it is still at its start again. A row held down does not open the sheet,
-// select its text or open the system menu; a short tap opens it. With reduced motion it never
-// runs (CSS).
+// The title of a list row stays on one line, beside the prices when it fits there whole; else on
+// a line of its own, as wide as the row, with the prices starting under it (`sotto` on the row,
+// titleLayout; Cala, 09/12/2026). When it does not fit even there it ends with «…» and runs right
+// to left, in a loop with a short stop, only while it is looked at: the pointer over the row
+// (where there is one), a finger holding the row, the keyboard focus on it (Cala, 08/12/2026:
+// before, it ran by itself and stopped under the pointer). Left, it is still at its start again.
+// A row held down does not open the sheet, select its text or open the system menu; a short tap
+// opens it. With reduced motion it never runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
@@ -1817,9 +1818,10 @@ function lasciaPresa() {
 for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tipo, lasciaPresa, true);
 
 /**
- * Where the line of a row's title ends: a little before what stands at its right on that line
- * (the first price, or the note of a row with no price; with more platforms the button of the
- * first price, Cala, 09/12/2026); the end of the game's column (`cell`) when nothing does.
+ * Where the line of a row's title ends when it stays beside the prices: a little before what
+ * stands at its right on that line (the first price, or the note of a row with no price; with
+ * more platforms the button of the first price, past its tint and its focus ring, Cala,
+ * 09/12/2026); the end of the game's column (`cell`) when nothing does.
  */
 function titleEnd(box, cell, gap) {
   const first = box.closest(".voce")?.querySelector(".prezzo-riga .primo");
@@ -1837,13 +1839,19 @@ function titleEnd(box, cell, gap) {
 }
 
 /**
- * Measures the titles of the list: how wide each line is (`--largo`) and which do not fit
- * (`scorre`, with the distance and the time of their loop). A title drawn again while it runs
+ * Measures the titles of the list: which go on a line of their own (`sotto` on the row), how wide
+ * each line is (`--largo`) and which do not fit even so (`scorre`, with the distance and the time
+ * of their loop). Every row is measured with its prices beside the title, then placed: all before
+ * the page is painted (misuraPresto), so nothing is seen jumping. A title drawn again while it runs
  * keeps the point its loop had reached (`tempi`, by game).
  */
 function misuraTitoli(tempi = new Map()) {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const titles = [...corpoLista.querySelectorAll(".titolo-riga")];
+  // The rows on screen as they are seen now: if a row changes place (a title grown longer, a
+  // narrower window), the one held stays where it was (holdAnchors), before anything is painted.
+  const onScreen = screenAnchors();
+  const primaSotto = righeSotto();
   // First every write, then every read: one layout for the whole list.
   for (const box of titles) {
     // The text alone, as wide as it is (`measuring`), in the width of its column: the copy after
@@ -1851,18 +1859,23 @@ function misuraTitoli(tempi = new Map()) {
     box.classList.remove("scorre");
     box.classList.add("measuring");
     box.style.removeProperty("--largo");
+    box.closest(".voce").classList.remove("sotto");
   }
   const misure = titles.map((box) => {
     const cell = box.getBoundingClientRect();
-    return { box, cell, end: cell.width ? titleEnd(box, cell, 0.75 * rem) : 0, largo: box.firstChild.getBoundingClientRect().width };
-  });
-  for (const { box, cell, end, largo } of misure) {
-    box.classList.remove("measuring");
-    if (!cell.width) continue;
+    if (!cell.width) return { box };
     // Never less than nothing.
-    const room = Math.max(0, end - cell.left);
-    box.style.setProperty("--largo", `${room}px`);
-    if (largo <= room + 0.5) continue;
+    const room = (end) => Math.max(0, end - cell.left);
+    const largo = box.firstChild.getBoundingClientRect().width;
+    const scelta = titleLayout(largo, room(titleEnd(box, cell, 0.75 * rem)), room(box.closest(".voce").getBoundingClientRect().right));
+    return { box, scelta, largo };
+  });
+  for (const { box, scelta, largo } of misure) {
+    box.classList.remove("measuring");
+    if (!scelta) continue;
+    box.closest(".voce").classList.toggle("sotto", scelta.under);
+    box.style.setProperty("--largo", `${scelta.room}px`);
+    if (!scelta.runs) continue;
     const distanza = largo + 2.5 * rem;
     box.style.setProperty("--distanza", `${distanza}px`);
     box.style.setProperty("--durata", `${Math.max(distanza / PASSO / 0.85, 6).toFixed(2)}s`);
@@ -1871,7 +1884,18 @@ function misuraTitoli(tempi = new Map()) {
     const giro = box.firstChild.getAnimations?.()[0];
     if (giro && Number.isFinite(prima)) giro.currentTime = prima;
   }
+  const oraSotto = righeSotto();
+  if (oraSotto.size !== primaSotto.size || [...oraSotto].some((gruppo) => !primaSotto.has(gruppo))) {
+    holdAnchors(onScreen, document.activeElement?.dataset?.fuoco);
+  }
 }
+
+/**
+ * The games whose title has a line of its own, before the list is drawn again: the new rows start
+ * placed the same way, so the row held on screen (holdAnchors) is held where it will stay, not
+ * moved when misuraTitoli places them a frame later.
+ */
+const righeSotto = () => new Set([...corpoLista.querySelectorAll(".voce.sotto .titolo-riga")].map((box) => box.dataset.gruppo));
 
 /** Where the running titles are in their loop, by game, before the list is drawn again. */
 const tempiTitoli = () =>
@@ -2002,6 +2026,7 @@ function disegnaLista() {
     return;
   }
   const tempi = tempiTitoli();
+  const sotto = righeSotto();
   const occasioni = soloOccasioni ? lista.filter((voce) => convieneOra(voce.data)) : lista;
   const mostrati = shownBlocks(occasioni, ordineLista, filtriLista, convieneOra);
   const righe = mostrati.flatMap((blocco) => {
@@ -2037,6 +2062,7 @@ function disegnaLista() {
     ? "In questo momento nessun gioco della lista conviene comprarlo dal negozio ufficiale o da un preferito."
     : "Nessun gioco della lista corrisponde alla ricerca o ai filtri.";
   corpoLista.replaceChildren(righe.length ? el("ul", { className: "giochi" }, ...righe) : el("p", { className: "nota", textContent: vuota }));
+  for (const box of corpoLista.querySelectorAll(".titolo-riga")) if (sotto.has(box.dataset.gruppo)) box.closest(".voce").classList.add("sotto");
   misuraPresto(tempi);
 }
 
