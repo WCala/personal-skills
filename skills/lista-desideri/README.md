@@ -15,6 +15,9 @@ non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
 - Per ogni gioco mostra l'offerta più economica che puoi usare, da quale negozio arriva e
   quanto risparmi rispetto al negozio ufficiale (Steam, PS Store…). Un bottone mostra tutti
   gli altri prezzi.
+- Un gioco che il negozio ufficiale regala dice «Gratis» e conta 0 € nel totale. Un gioco non
+  ancora uscito dice «In arrivo»: al posto del prezzo finché nessun negozio ne dà uno, accanto al
+  prezzo quando qualcuno lo vende già.
 - Nella scheda di un gioco vedi i suoi prezzi **su ogni piattaforma**, dal più basso, e passi
   da una all'altra con un tocco (vedi «Le piattaforme»).
 - Nella scheda, sotto le piattaforme, scegli **che cosa cerchi**: chiavi, gift, account,
@@ -65,9 +68,8 @@ piattaforma, scegli i tipi e tocca «Aggiorna la lista».
 ## Le piattaforme
 
 La scheda di un gioco, dall'alto: copertina e titolo, «Altre piattaforme», edizione, il prezzo
-grande con i bottoni «Apri l'offerta» e «Aggiungi … alla lista», «Piattaforme», «Tipi di
-offerta», «Nel totale della lista», «Mostra gli altri prezzi» e «Apri la pagina su
-Allkeyshop».
+grande, «Piattaforme», «Nel totale della lista», i bottoni «Apri l'offerta» e «Aggiungi … alla
+lista», «Tipi di offerta», «Mostra gli altri prezzi» e «Apri la pagina su Allkeyshop».
 
 Il prezzo grande è quello di una piattaforma. Sotto, in «Piattaforme», ci sono le altre lette,
 dalla più economica, con «Conviene» e «In lista» accanto: tocca una riga per portarla nel
@@ -120,6 +122,9 @@ Switch 2.
 - **Filtri**: tipo di offerta, negozio del prezzo migliore, piattaforma ed edizione (solo
   quelli che ci sono nella lista), e «Solo quelle che convengono». Ricerca e filtri valgono
   finché la skill è aperta.
+- Un gioco su più piattaforme ha una riga sola, con i prezzi uno sotto l'altro: sotto ognuno
+  il negozio e quanto risparmi sull'ufficiale. Tocca un prezzo per aprire la scheda su quella
+  piattaforma; il titolo la apre sulla più economica.
 - Ricerca, ordine e filtri compaiono da due giochi in su.
 - «Aggiorna tutto» e l'aggiornamento automatico seguono l'ordine della lista, deciso quando
   partono; in alto la skill dice a che punto è («Aggiorno 12 di 90»).
@@ -185,7 +190,8 @@ segnarli:
 prezzo migliore, la voce è segnata: «Conviene l'ufficiale: Steam 34,99 €, solo 4,11 € in
 più», «Conviene: K4G (preferito), solo 2,50 € in più». Se il prezzo migliore è già di un
 preferito: «Conviene: K4G (preferito), 3,00 € meno di Steam». A parità di prezzo tra
-ufficiale e preferito vale l'ufficiale.
+ufficiale e preferito vale l'ufficiale. Nella lista, accanto al negozio che conviene c'è il
+segno dell'affare: una stella con il simbolo di percentuale.
 
 ## Le impostazioni
 
@@ -261,16 +267,19 @@ piattaforme sono più documenti con lo stesso `gruppo`.
 | `gruppo` | testo | Un testo opaco: le voci con lo stesso `gruppo` sono lo stesso gioco su piattaforme diverse. Scritto quando la voce entra in lista (quello del gioco, se c'è già una sua piattaforma) e mai ricalcolato. |
 | `tipi` | elenco di testi | I tipi di offerta che la voce segue, tra `chiavi` (che comprende i gift), `gift`, `account`, `dischi` e `credito`. |
 | `negozi` | testo | Un testo opaco: i segni sui negozi con cui i prezzi sono stati calcolati. Serve alla skill per sapere quando ricalcolare. |
-| `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`). Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, da verificare dove si compra). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
-| `ufficiale` | oggetto o `null` | Il prezzo sul negozio ufficiale che vale per il paese: `centesimi`, `negozio`, `link`. `null` se non c'è. |
+| `migliore` | oggetto o `null` | L'offerta più economica **tra i tipi seguiti che l'utente può usare**: `centesimi`, `negozio`, `regione`, `coupon` (o `null`), `link`, `attivabile`, `tipo`, `lingua` (o `null`) e `gratis`, presente (vero) solo quando il negozio ufficiale regala il gioco, con `centesimi` 0. Non viene mai da un negozio evitato o ignorato né da una regione che nel suo paese non si attiva. `attivabile` è `"si"` oppure `"da-verificare"` (regione non chiara; per un disco, da verificare dove si compra). `tipo` è `"chiave"`, `"gift"`, `"account"`, `"disco"` o `"credito"`. `lingua` dice le lingue di una chiave che ne ha solo alcune («solo inglese»). `null` se non ci sono offerte utilizzabili, anche perché l'edizione è esaurita. |
+| `ufficiale` | oggetto o `null` | Il prezzo sul negozio ufficiale che vale per il paese: `centesimi`, `negozio`, `link` e `gratis`, presente (vero) solo quando regala il gioco, con `centesimi` 0. `null` se non c'è. |
 | `preferiti` | elenco di oggetti | Per ogni negozio preferito che vende il gioco, la sua offerta più economica tra i tipi seguiti che l'utente può usare: `negozio`, `centesimi`, `link`, `attivabile`, `tipo`. In ordine di prezzo; vuoto se non ce ne sono. |
 | `occasione` | oggetto o `null` | Presente quando conviene il negozio ufficiale o un preferito: `dal`, `chi`, `negozio`, `centesimi`. `dal` è la data ISO da quando; `chi` è `"ufficiale"` o `"preferito"`. Resta uguale finché negozio e prezzo non cambiano. |
+| `inArrivo` | `true` o assente | Presente quando il gioco non è ancora uscito in questa edizione (il sito ha un prezzo segnaposto), anche se un negozio lo vende già. Senza `migliore`, il gioco non ha ancora un prezzo. |
 | `aggiornato` | data ISO | Quando sono stati letti i prezzi. |
 | `aggiunto` | data ISO | Quando il gioco è entrato in lista. |
 | `conta` | `true` o assente | Presente solo sulla piattaforma che l'utente ha scelto per il costo della lista. Nessuna piattaforma è scelta da sola. |
 
-Gli importi sono **centesimi interi e positivi** (`3088` = 30,88 €), così si sommano senza
-errori: le offerte con un prezzo che non si legge vengono scartate prima di arrivare qui.
+Gli importi sono **centesimi interi** (`3088` = 30,88 €), così si sommano senza errori: le
+offerte con un prezzo che non si legge vengono scartate prima di arrivare qui. Sono positivi,
+tranne un gioco che il negozio ufficiale regala: 0, con `gratis: true` in `migliore` e
+`ufficiale` (dalla 1.2.3; fino alla 1.2.2 un prezzo di 0,01 € del sito arrivava come `1`).
 Il costo della lista conta un prezzo per gioco, cioè per ogni `gruppo` (per giocare basta una
 piattaforma). Chi lo calcola lo legge così, come fa la skill:
 

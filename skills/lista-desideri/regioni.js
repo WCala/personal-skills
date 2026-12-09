@@ -3,10 +3,10 @@
 //
 // The region labels are the names the site shows next to every offer (`filter_name`). The
 // site explains each with a sentence but never lists the countries: which countries are
-// «Europe» is decided here. The rules cover only the words of the 64 labels seen on the site
+// «Europe» is decided here. The rules cover only the words of the 65 labels seen on the site
 // (docs/lista-desideri-analisi.md in the work repository); a label with any other word is
-// never taken as usable: «regione non chiara». «GLOBAL» holds for every country on the PC
-// and console stores (`GLOBAL_HOLDS`); a disc is bought, not activated (`amazonCountry`).
+// never taken as usable: «regione non chiara». «GLOBAL» in the label holds for every country
+// (Cala, 09/12/2026); a disc is bought, not activated (`amazonCountry`).
 
 import { joinWords } from "./formato.js";
 
@@ -34,17 +34,11 @@ const AREAS = new Map(Object.entries({
   GLOBAL: TUTTI, EUROPE: EUROPA, EU: EUROPA, EMEA, ROW, UK: solo("GB"), USA: solo("US"), US: solo("US"), AUSTRIA: solo("AT"), FRANCE: solo("FR"),
 }));
 /** Words of the labels that say the store, the product or nothing: they are not regions. */
-const NOISE = new Set("STEAM EA EPIC GOG WINDOWS XBOX XS PC UBISOFT BATTLENET PLAYSTATION PSN PS5 SERIES CODE GIFT ACCOUNT BOX WALLET ONLY IN LANGUAGE".split(" "));
+const NOISE = new Set("STEAM EA EPIC GOG WINDOWS XBOX XS PC UBISOFT BATTLENET PLAYSTATION PSN PS5 SERIES CODE GIFT ACCOUNT BOX WALLET ONLY IN LANGUAGE LANG".split(" "));
 const NEGATIONS = new Set(["EXCEPT", "EXCLUDING", "NOT", "NON", "WITHOUT"]);
 /** The language words seen in the labels. FR, DE, POL and RUS only inside a list with slashes. */
 const LANGUAGES = { ENGLISH: "inglese", ENG: "inglese", EN: "inglese", FR: "francese", DE: "tedesco", POL: "polacco", RUS: "russo" };
 const ENGLISH = ["ENGLISH", "ENG", "EN"];
-/**
- * Where a key activates (`activationPlatform`) so that «GLOBAL» holds for every country: the PC
- * stores and the console stores. With any other value (`physical-medium` goes to the discs) it
- * is not clear.
- */
-const GLOBAL_HOLDS = new Set(["steam", "gog", "epic-store", "ea-app", "battle-net", "ubisoft-connect", "microsoft-windows", "xbox", "playstation-store", "nintendo-eshop", "xbox-play-anywhere"]);
 
 const upper = (text) => String(text ?? "").normalize("NFKC").toUpperCase();
 /** The words of a label or of a sentence: letters and digits, `X|S` as one word. */
@@ -96,8 +90,8 @@ function areas(text, strict) {
 }
 
 /** Whether a region holds for the country: "si", "no" or "da-verificare". */
-function inArea(area, paese, globalHolds) {
-  if (area.si === "tutti") return globalHolds ? "si" : "da-verificare";
+function inArea(area, paese) {
+  if (area.si === "tutti") return "si";
   if (area.si.includes(paese)) return "si";
   return area.incerti === "resto" || area.incerti?.includes(paese) ? "da-verificare" : "no";
 }
@@ -165,8 +159,10 @@ const negatedInBrackets = (label) => (label.match(/\([^)]*\)/g) ?? []).some((par
  * - A disc is "si" only for the country of its Amazon (`Amazon.it` → IT), otherwise
  *   "da-verificare", never "no" (its label says the edition, not where it works): "no" comes
  *   only from the rule above, for a store tied to another country.
- * - «GLOBAL» holds for every country on the PC and console stores (`GLOBAL_HOLDS`), also
- *   when it comes from the site's sentence; with any other activation it is not clear.
+ * - «GLOBAL» as a word of the label holds for every country, after the two rules above and
+ *   before all the others: whatever the activation, whatever other word or region is next
+ *   to it, a negation too, in brackets or not (Cala, 09/12/2026). It holds also when it comes
+ *   from the site's sentence, for a label with no region.
  * - Otherwise the label, read by parts; the text in brackets explains the region before it
  *   and does not count, but a negation in it makes the label not clear (Cala, 04/12/2026).
  *   With no region in the label, the site's sentence is read, for the same region words. More than one region: "si" if all of them hold, "no" if all of them are
@@ -177,13 +173,14 @@ export function statoOfferta(offerta, paese) {
   if (sold && !sold.includes(paese)) return "no";
   if (sold && offerta.ufficiale) return "si";
   if (isDisc(offerta)) return amazonCountry(offerta.negozio) === paese ? "si" : "da-verificare";
+  if (words(offerta.regione).includes("GLOBAL")) return "si";
   const rest = languages(offerta.regione).rest;
   if (negatedInBrackets(rest)) return "da-verificare";
   const label = rest.replace(/\([^)]*\)/g, " ");
   let found = areas(label, true);
   if (found && !found.length) found = areas(offerta.frase, false);
   if (!found?.length) return "da-verificare";
-  const states = found.map((area) => inArea(area, paese, GLOBAL_HOLDS.has(offerta.attivazione)));
+  const states = found.map((area) => inArea(area, paese));
   if (states.length === 1) return states[0];
   if (states.every((s) => s === "si")) return "si";
   return states.every((s) => s === "no") ? "no" : "da-verificare";

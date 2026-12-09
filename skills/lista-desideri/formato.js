@@ -5,3 +5,6 @@
 export const joinWords = (nomi, parola = "e") => (nomi.length < 2 ? nomi.join("") : `${nomi.slice(0, -1).join(", ")} ${parola} ${nomi.at(-1)}`);
 
 export const euro = (centesimi) => (centesimi / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+
+/** The text of an amount: «Gratis» for a free offer (0 cents), the price otherwise. */
+export const prezzoTesto = (centesimi) => (centesimi === 0 ? "Gratis" : euro(centesimi));

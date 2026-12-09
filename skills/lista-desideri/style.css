@@ -140,9 +140,10 @@ body[data-vista="scheda"] #cerca { display: none; }
 .confronto p { margin: 0.5rem 0 0; }
 .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
 .per-la-lista { display: contents; }
-/* «In lista per PS5 hai Standard.»: a line of its own under the big price, before «Apri
-   l'offerta» and the buttons for the list. */
-.per-la-lista .nota { flex-basis: 100%; order: -1; }
+/* «In lista per PS5 hai Standard.»: a line of its own before «Apri l'offerta» and the buttons
+   for the list, in the page as on screen. */
+.nota-lista:not(:empty) { margin-top: 1.25rem; }
+.nota-lista:not(:empty) + .azioni { margin-top: 0.6rem; }
 
 .prezzi { list-style: none; margin: 0.5rem 0 1.25rem; padding: 0; }
 .prezzi li {
@@ -207,7 +208,14 @@ body[data-vista="scheda"] #cerca { display: none; }
 .voce .gioco::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; pointer-events: none; }
 .voce .gioco:hover::before { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
 .voce .gioco:focus-visible::before { outline: 3px solid var(--gp-accent); outline-offset: 2px; }
-.prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; }
+/* The column is as wide as its longest line: beside the title it would cover the end of the
+   title's line, and a tap there would miss the row. Only its buttons take the pointer. */
+.prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; pointer-events: none; }
+.prezzo-riga button { pointer-events: auto; }
+/* A title that does not fit beside the prices has a line of its own (`sotto`, misuraTitoli; Cala,
+   09/12/2026): the prices start under it, past the row's padding and the title's line (.gioco,
+   .gioco strong), so the first price stands next to the edition. */
+.voce.sotto .prezzo-riga { padding-top: 0; margin-top: calc(0.7rem + 1.0625rem * 1.25); }
 /* The small lines under a price wrap, so the column is as wide as its prices only. */
 .prezzo-riga .nel-totale, .piattaforma-prezzo .segni { max-width: 9rem; margin-left: auto; }
 .prezzo-riga b { font: 700 1.375rem/1.2 var(--titoli); font-variant-numeric: tabular-nums; }
@@ -223,8 +231,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .nel-totale-scelta { margin-top: 0.6rem; }
 .nel-totale-nota { margin-top: 0.3rem; font-size: 0.8125rem; max-width: 22rem; }
 
-/* The title of a row: one line, as wide as its line allows (--largo: up to the first price or
-   «Conviene», misuraTitoli), past the column of the game. When it does not fit it ends with «…»
+/* The title of a row: one line, as wide as its line allows (--largo: up to the first price, or up
+   to the row's right edge when it has a line of its own, misuraTitoli), past the column of the game. When it does not fit it ends with «…»
    and runs right to left only while it is looked at: the pointer over the row (only where a
    pointer hovers: after a touch, Android keeps :hover on what was touched), a finger holding
    the row (`held`), the keyboard focus on it. Left, it is still at its start. With reduced
@@ -332,19 +340,36 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
-   first and bigger, «Conviene» next to the price it is about. */
+   first and bigger, each a button that opens its platform (Cala, 09/12/2026). */
 .cifra-riga { display: flex; justify-content: flex-end; white-space: nowrap; }
-/* «Conviene» left of its price; on the first price it lies over the end of the title's line,
-   opaque, and the title runs under it. */
-.valore { position: relative; display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
-.valore .etichetta { margin-left: 0; align-self: center; }
-.etichetta.occasione.sopra { position: absolute; right: calc(100% + 0.45rem); top: 50%; transform: translateY(-50%); z-index: 1; pointer-events: none; }
-.scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; }
+.valore { display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
+/* The button reaches a little past the column on both sides, so its text stays where a price
+   of one platform is; its tint and focus ring are its own, the row's stay the title's. */
+.prezzo-riga button.piattaforma-prezzo {
+  position: relative; display: block; width: calc(100% + 0.7rem); margin: 0 -0.35rem; padding: 0.2rem 0.35rem;
+  border: 0; border-radius: 10px; background: none; text-align: right;
+}
+.prezzo-riga button.piattaforma-prezzo + .piattaforma-prezzo { margin-top: 0.2rem; }
+.prezzo-riga button.piattaforma-prezzo:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
+/* Under a title of its own, the first button starts past its focus ring (:focus-visible, 3 px and
+   2 of offset), so the ring does not cross the title. */
+.voce.sotto .prezzo-riga button.piattaforma-prezzo.primo { margin-top: 5px; }
+/* The seal of the deal, after the shop worth it: as high as the text, in the app's colour. */
+.insieme { white-space: nowrap; }
+.sigillo { display: inline-block; width: 1.15em; height: 1.15em; margin-left: 0.2em; vertical-align: -0.25em; color: var(--gp-accent); }
+.scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; white-space: nowrap; }
+/* A long platform name with its price wider than the column: the name goes above the price,
+   inside the button, instead of past its left edge. */
+.scala-riga .cifra-riga { white-space: normal; }
+.scala-riga .valore { flex-wrap: wrap; justify-content: flex-end; }
 .scala-riga .valore b { font-size: 1rem; }
 .scala-riga .valore .senza { color: var(--grigio); font-size: 0.8125rem; }
+/* The shop and the saving of each platform: as small as its name, so the column stays narrow. */
+.scala-riga .negozio { font-size: 0.8125rem; }
 .scala-riga .primo .valore b { font-size: 1.375rem; }
 @media (forced-colors: active) {
   .etichetta.occasione { border: 1px solid CanvasText; }
+  .sigillo { color: CanvasText; }
   /* Without its fill the button would have no outline («Apri l'offerta»). */
   .pieno { border: 2px solid ButtonText; }
 }
