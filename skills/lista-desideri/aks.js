@@ -243,10 +243,13 @@ export function leggiProdotto(html) {
         firstParty: o.isFirstParty === true,
         // Un disco spedito a casa («This is not a downloadable product»), non una chiave.
         fisico: o.activationPlatform === "physical-medium",
-        // Free: the site's 0.01 with an original price of 0, only on an official store.
-        gratis: o.price === 0.01 && o.originalPrice === 0 && o.isFirstParty === true && isOfficialName(nomeDelSito(o.merchantName)),
+        // The site's 0.01 with an original price of 0: free, only on an official store (below).
+        gratis: o.price === 0.01 && o.originalPrice === 0,
       }))
-      .map((o) => ({ ...o, centesimi: o.gratis ? 0 : o.centesimi, tipo: offerType(o) }))
+      .map((o) => {
+        const gratis = o.gratis && o.ufficiale;
+        return { ...o, gratis, centesimi: gratis ? 0 : o.centesimi, tipo: offerType(o) };
+      })
       // Senza il nome del negozio un'offerta non si può né mostrare né evitare.
       .filter((o) => Number.isSafeInteger(o.centesimi) && (o.centesimi > 0 || o.gratis) && o.negozio);
     if (disponibili.length && !offerte.length && !segnaposto.length) throw cambiata("prezzi non leggibili");

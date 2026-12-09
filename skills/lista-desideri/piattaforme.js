@@ -7,7 +7,7 @@
 // created at the first save, from the id of the first product saved, and never computed
 // again (aks.js, documentoDesiderio).
 
-import { cambiata, paginaDelSito } from "./aks.js";
+import { cambiata, edizionePredefinita, paginaDelSito } from "./aks.js";
 
 /**
  * The platforms the row may name: `label` as the site writes it (the text to read), the
@@ -109,10 +109,10 @@ export const addedFirst = (voci) => [...voci].sort((a, b) => String(a.data?.aggi
 export const inGroup = (lista, gruppo) => (gruppo ? lista.filter((v) => groupOf(v.data) === gruppo) : []);
 
 /**
- * The edition to show on another platform: the one with the same name, else the Standard,
- * else the first on sale; `null` if none is on sale.
+ * The edition to show on another platform: the one with the same name, else the one the sheet
+ * opens on (edizionePredefinita: an edition with real prices before one with only placeholders,
+ * the Standard first); `null` if none is on sale.
  */
 export function editionFor(prodotto, nome) {
-  const e = prodotto.edizioni;
-  return (e.find((x) => x.nome === nome) ?? e.find((x) => x.nome === "Standard") ?? e[0])?.id ?? null;
+  return prodotto.edizioni.find((x) => x.nome === nome)?.id ?? edizionePredefinita(prodotto);
 }

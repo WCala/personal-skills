@@ -49,6 +49,12 @@ const SIGILLO = "M12 0L13.63 1.73L15.71 0.59L16.72 2.73L19.05 2.29L19.35 4.65L21
  * in the app's colour. Readers do not see it: they hear «conviene» after the name.
  */
 function sigillo(negozio) {
+  // The name and the seal on the same line: the seal never wraps alone under it.
+  return el("span", { className: "insieme" }, negozio, SIGILLO_SVG.cloneNode(true), el("span", { className: "solo-lettori", textContent: ", conviene" }));
+}
+
+/** The seal's drawing, built once: every row takes a copy. */
+const SIGILLO_SVG = (() => {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", "sigillo");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -59,9 +65,8 @@ function sigillo(negozio) {
   path.setAttribute("fill-rule", "evenodd");
   path.setAttribute("d", SIGILLO);
   svg.append(path);
-  // The name and the seal on the same line: the seal never wraps alone under it.
-  return el("span", { className: "insieme" }, negozio, svg, el("span", { className: "solo-lettori", textContent: ", conviene" }));
-}
+  return svg;
+})();
 
 /** «In arrivo», next to a price or among the labels under it: the game is not out yet (Cala, 09/12/2026). */
 const labelArrivo = () => el("em", { className: "etichetta arrivo", textContent: "In arrivo" });
@@ -90,11 +95,8 @@ const nome = (voce) => (Object.hasOwn(NOMI, voce.id) ? NOMI[voce.id] : platformN
 // I filtri del sito, finché una ricerca non porta l'elenco aggiornato.
 const voci = (...ids) => ids.map((id) => ({ id, nome: id }));
 const FILTRI_INIZIALI = {
-  piattaforme: [
-    { id: "pc", nome: "PC" }, { id: "playstation-5", nome: "PlayStation 5" }, { id: "playstation-4", nome: "PlayStation 4" },
-    { id: "xbox-series-x", nome: "Xbox Series X|S" }, { id: "xbox-one", nome: "Xbox One" },
-    { id: "switch-2", nome: "Switch 2" }, { id: "switch", nome: "Switch" },
-  ],
+  // The names shown come from the id (`nome`, platformName).
+  piattaforme: voci("pc", "playstation-5", "playstation-4", "xbox-series-x", "xbox-one", "switch-2", "switch"),
   tipi: voci("game", "dlc", "account", "software", "prepaids"),
   generi: voci("action", "adventure", "casual", "rpg", "racing", "simulation", "sports", "strategy"),
   giocatori: voci("singleplayer", "multiplayer", "co_op", "online_co_op", "local_co_op"),
@@ -835,7 +837,7 @@ const parsePage = (html) => new DOMParser().parseFromString(html, "text/html");
  * with their short name; `falliti`: the pages that did not arrive; `edizioni`: the edition
  * shown for each page; `attuale`: the page shown under the platforms; `tipi`: the offer types
  * pressed, which hold for the platform in the big price (a platform in the list has its own);
- * `ritorno`: where the focus goes back.
+ * `ritorno`: where the focus goes back (a key, or keys in order: apriScheda).
  */
 let foglio = null;
 
@@ -1505,7 +1507,8 @@ let ritornoScheda = null;
 function bottoneIndietro(f) {
   ritornoScheda = () => {
     f.indietro();
-    conFuoco(f.ritorno)?.focus();
+    // The first key still on the page: a price button may be gone with its platform.
+    [f.ritorno].flat().map(conFuoco).find(Boolean)?.focus();
   };
   return conOnBack ? "" : bottone("quieto", "Indietro", ritornoScheda, { fuoco: "indietro" });
 }
@@ -1568,7 +1571,8 @@ const latestSaved = (dati) =>
 /**
  * Opens a game's sheet by reading its page, then the pages of its other platforms in the
  * list. `salvato`: the list document, when the game comes from the list; the sheet shows it
- * at once while the page arrives. `ritorno`: the focus key of the row it was opened from.
+ * at once while the page arrives. `ritorno`: the focus key of the row it was opened from, or a
+ * list of keys, the first still on the page taking the focus back.
  */
 function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`) {
   const f = nuovoFoglio(gioco, indietro, ritorno);
@@ -1652,7 +1656,7 @@ const fuocoPrezzo = (voce) => `apri:prezzo:${voce.id}|`;
  * (Cala, 09/12/2026), named with the game (`titolo`), and the one that counts in the cost of the
  * list says so (costo.js, `contato`).
  */
-function prezziDelBlocco(voci, contato, titolo) {
+function prezziDelBlocco(voci, contato, titolo, fuoco) {
   const piu = voci.length > 1;
   const colonna = el("div", { className: piu ? "prezzo-riga scala-riga" : "prezzo-riga" });
   for (const [i, voce] of voci.entries()) {
@@ -1662,7 +1666,8 @@ function prezziDelBlocco(voci, contato, titolo) {
     const classe = i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo";
     // A button holds only spans: the CSS lays them out as lines.
     const blocco = piu
-      ? bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data, fuocoPrezzo(voce)), { fuoco: fuocoPrezzo(voce) })
+      ? bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
+        [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) })
       : el("div", { className: classe });
     if (piu) blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
     if (!piu && !data.migliore) {
@@ -1742,10 +1747,7 @@ function rigaBlocco(blocco, sola = false) {
   for (const voce of voci) {
     const testo = vecchia(voce.data) ? null : testoOccasione(voce.data);
     if (!testo) continue;
-    const negozio = voce.data.occasione.negozio;
-    const nodi = !sealInSaving(voce.data) && testo.testo.startsWith(negozio)
-      ? [sigillo(negozio), testo.testo.slice(negozio.length)]
-      : [testo.testo];
+    const nodi = sealInSaving(voce.data) ? [testo.testo] : [sigillo(testo.negozio), testo.resto];
     etichette.append(el("span", {}, piu ? `${shortName(voce.data.piattaforma)}: ` : "", ...nodi));
   }
 
@@ -1767,7 +1769,7 @@ function rigaBlocco(blocco, sola = false) {
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
-  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo), etichette.childNodes.length ? etichette : "", piede);
+  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1823,18 +1825,17 @@ for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tip
  * more platforms the button of the first price, past its tint and its focus ring, Cala,
  * 09/12/2026); the end of the game's column (`cell`) when nothing does.
  */
-function titleEnd(box, cell, gap) {
-  const first = box.closest(".voce")?.querySelector(".prezzo-riga .primo");
+function titleEnd(row, cell, gap) {
+  const first = row.querySelector(".prezzo-riga .primo");
   if (!first) return cell.right;
-  if (first.tagName === "BUTTON") return first.getBoundingClientRect().left - gap;
-  const edges = [...first.querySelectorAll(".valore")].map((e) => e.getBoundingClientRect().left);
+  const edge = first.tagName === "BUTTON" ? first : first.querySelector(".valore");
+  if (edge) return edge.getBoundingClientRect().left - gap;
   const note = first.querySelector(".nota-prezzo");
-  if (!edges.length && note) {
-    // A note aligned right: where its text starts on the lines next to the title.
-    const range = document.createRange();
-    range.selectNodeContents(note);
-    for (const r of range.getClientRects()) if (r.top < cell.bottom) edges.push(r.left);
-  }
+  if (!note) return cell.right;
+  // A note aligned right: where its text starts on the lines next to the title.
+  const range = document.createRange();
+  range.selectNodeContents(note);
+  const edges = [...range.getClientRects()].filter((r) => r.top < cell.bottom).map((r) => r.left);
   return edges.length ? Math.min(...edges) - gap : cell.right;
 }
 
@@ -1851,29 +1852,33 @@ function misuraTitoli(tempi = new Map()) {
   // The rows on screen as they are seen now: if a row changes place (a title grown longer, a
   // narrower window), the one held stays where it was (holdAnchors), before anything is painted.
   const onScreen = screenAnchors();
-  const primaSotto = righeSotto();
+  const rows = titles.map((box) => box.closest(".voce"));
+  const before = rows.map((row) => row.classList.contains("sotto"));
   // First every write, then every read: one layout for the whole list.
-  for (const box of titles) {
+  for (const [i, box] of titles.entries()) {
     // The text alone, as wide as it is (`measuring`), in the width of its column: the copy after
     // it is there only while it runs.
     box.classList.remove("scorre");
     box.classList.add("measuring");
     box.style.removeProperty("--largo");
-    box.closest(".voce").classList.remove("sotto");
+    rows[i].classList.remove("sotto");
   }
-  const misure = titles.map((box) => {
+  const misure = titles.map((box, i) => {
     const cell = box.getBoundingClientRect();
     if (!cell.width) return { box };
     // Never less than nothing.
     const room = (end) => Math.max(0, end - cell.left);
     const largo = box.firstChild.getBoundingClientRect().width;
-    const scelta = titleLayout(largo, room(titleEnd(box, cell, 0.75 * rem)), room(box.closest(".voce").getBoundingClientRect().right));
+    const scelta = titleLayout(largo, room(titleEnd(rows[i], cell, 0.75 * rem)), room(rows[i].getBoundingClientRect().right));
     return { box, scelta, largo };
   });
-  for (const { box, scelta, largo } of misure) {
+  let moved = false;
+  for (const [i, { box, scelta, largo }] of misure.entries()) {
     box.classList.remove("measuring");
+    const under = Boolean(scelta?.under);
+    rows[i].classList.toggle("sotto", under);
+    if (under !== before[i]) moved = true;
     if (!scelta) continue;
-    box.closest(".voce").classList.toggle("sotto", scelta.under);
     box.style.setProperty("--largo", `${scelta.room}px`);
     if (!scelta.runs) continue;
     const distanza = largo + 2.5 * rem;
@@ -1884,10 +1889,7 @@ function misuraTitoli(tempi = new Map()) {
     const giro = box.firstChild.getAnimations?.()[0];
     if (giro && Number.isFinite(prima)) giro.currentTime = prima;
   }
-  const oraSotto = righeSotto();
-  if (oraSotto.size !== primaSotto.size || [...oraSotto].some((gruppo) => !primaSotto.has(gruppo))) {
-    holdAnchors(onScreen, document.activeElement?.dataset?.fuoco);
-  }
+  if (moved) holdAnchors(onScreen, document.activeElement?.dataset?.fuoco);
 }
 
 /**

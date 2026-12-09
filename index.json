@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-09T22:03:48.126Z",
+  "generatedAt": "2026-12-09T22:27:42.230Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -138,13 +138,13 @@
         },
         {
           "path": "aks.js",
-          "sha256": "2f96646b7dfd6d2a2a611bc31129f8893236aa49e2ce439da15103e893967c73",
-          "size": 23706
+          "sha256": "6e01279d943d8663a99338bfb09cd16cae0c25aef5592f2df178517a6270d2ea",
+          "size": 23718
         },
         {
           "path": "app.js",
-          "sha256": "36ce2beee4997836a2da37ab11033059b6b3aeeeb57355b6a36ef5d5139402a7",
-          "size": 115889
+          "sha256": "d48bcbdb7c532bbdb16963b9e05704b521ba58bcd77653d8456f3a2ef236200e",
+          "size": 116030
         },
         {
           "path": "avvisi.js",
@@ -228,8 +228,8 @@
         },
         {
           "path": "occasioni.js",
-          "sha256": "7377eb8620dfb56b5f4d3d086463419ca129dfc532268e16807f49b95fd2118b",
-          "size": 4670
+          "sha256": "f9c203c4023d695f4ce202b006f7ef853b0ea174cb4336a2f2d62f34b0f77656",
+          "size": 4970
         },
         {
           "path": "ordine.js",
@@ -238,8 +238,8 @@
         },
         {
           "path": "piattaforme.js",
-          "sha256": "dc90357f2f552b213458ecebf5453ac96101a94174920da33a2f090b17564ff5",
-          "size": 6188
+          "sha256": "d9c1bc7082721c5b8de671970e50b0529435c9c9e80cdb390e056b38631a2f91",
+          "size": 6267
         },
         {
           "path": "regioni.js",
@@ -253,8 +253,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "b25cf027e8f56c4cf512eecc7f9dfe010822fe39bc6d4b6e64bea29c00c01885",
-          "size": 23404
+          "sha256": "b4095977960add378746d8e02f2e6b9c34e5701601dc0355fb5ab13a0832330b",
+          "size": 23524
         },
         {
           "path": "tipi.js",
