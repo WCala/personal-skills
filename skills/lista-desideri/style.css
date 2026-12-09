@@ -140,9 +140,10 @@ body[data-vista="scheda"] #cerca { display: none; }
 .confronto p { margin: 0.5rem 0 0; }
 .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
 .per-la-lista { display: contents; }
-/* «In lista per PS5 hai Standard.»: a line of its own under the big price, before «Apri
-   l'offerta» and the buttons for the list. */
-.per-la-lista .nota { flex-basis: 100%; order: -1; }
+/* «In lista per PS5 hai Standard.»: a line of its own before «Apri l'offerta» and the buttons
+   for the list, in the page as on screen. */
+.nota-lista:not(:empty) { margin-top: 1.25rem; }
+.nota-lista:not(:empty) + .azioni { margin-top: 0.6rem; }
 
 .prezzi { list-style: none; margin: 0.5rem 0 1.25rem; padding: 0; }
 .prezzi li {
@@ -332,19 +333,33 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
-   first and bigger, «Conviene» next to the price it is about. */
+   first and bigger, each a button that opens its platform (Cala, 09/12/2026). */
 .cifra-riga { display: flex; justify-content: flex-end; white-space: nowrap; }
-/* «Conviene» left of its price; on the first price it lies over the end of the title's line,
-   opaque, and the title runs under it. */
-.valore { position: relative; display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
-.valore .etichetta { margin-left: 0; align-self: center; }
-.etichetta.occasione.sopra { position: absolute; right: calc(100% + 0.45rem); top: 50%; transform: translateY(-50%); z-index: 1; pointer-events: none; }
-.scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; }
+.valore { display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
+/* The button reaches a little past the column on both sides, so its text stays where a price
+   of one platform is; its tint and focus ring are its own, the row's stay the title's. */
+.prezzo-riga button.piattaforma-prezzo {
+  position: relative; display: block; width: calc(100% + 0.7rem); margin: 0 -0.35rem; padding: 0.2rem 0.35rem;
+  border: 0; border-radius: 10px; background: none; text-align: right;
+}
+.prezzo-riga button.piattaforma-prezzo + .piattaforma-prezzo { margin-top: 0.2rem; }
+.prezzo-riga button.piattaforma-prezzo:hover { background: color-mix(in srgb, var(--gp-accent) 7%, transparent); }
+.prezzo-riga button.piattaforma-prezzo:focus-visible { outline: 3px solid var(--gp-accent); outline-offset: 2px; }
+/* The seal of the deal, after the shop worth it: as high as the text, in the app's colour. */
+.sigillo { display: inline-block; width: 1.15em; height: 1.15em; margin-left: 0.2em; vertical-align: -0.25em; color: var(--gp-accent); }
+.scala-riga .valore .nome { color: var(--grigio); font-size: 0.8125rem; white-space: nowrap; }
+/* A long platform name with its price wider than the column: the name goes above the price,
+   inside the button, instead of past its left edge. */
+.scala-riga .cifra-riga { white-space: normal; }
+.scala-riga .valore { flex-wrap: wrap; justify-content: flex-end; }
 .scala-riga .valore b { font-size: 1rem; }
 .scala-riga .valore .senza { color: var(--grigio); font-size: 0.8125rem; }
+/* The shop and the saving of each platform: as small as its name, so the column stays narrow. */
+.scala-riga .negozio { font-size: 0.8125rem; }
 .scala-riga .primo .valore b { font-size: 1.375rem; }
 @media (forced-colors: active) {
   .etichetta.occasione { border: 1px solid CanvasText; }
+  .sigillo { color: CanvasText; }
   /* Without its fill the button would have no outline («Apri l'offerta»). */
   .pieno { border: 2px solid ButtonText; }
 }

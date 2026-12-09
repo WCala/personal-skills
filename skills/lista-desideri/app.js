@@ -8,7 +8,7 @@
 import { creaAggiornatore } from "./aggiorna.js";
 import { backStep } from "./back.js";
 import {
-  altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento,
+  altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
   cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
   riallineata, mergeResults, readMoreResults, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
@@ -18,7 +18,7 @@ import { textOn } from "./contrasto.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
-import { euro, joinWords } from "./formato.js";
+import { euro, joinWords, prezzoTesto } from "./formato.js";
 import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
@@ -38,6 +38,31 @@ function el(tag, proprieta = {}, ...figli) {
   nodo.append(...figli);
   return nodo;
 }
+
+const SVG = "http://www.w3.org/2000/svg";
+/** The seal of the deal: a star with a negative percent sign, drawn here (Cala, 09/12/2026). */
+const SIGILLO = "M12 0L13.63 1.73L15.71 0.59L16.72 2.73L19.05 2.29L19.35 4.65L21.71 4.95L21.27 7.28L23.41 8.29L22.27 10.37L24 12L22.27 13.63L23.41 15.71L21.27 16.72L21.71 19.05L19.35 19.35L19.05 21.71L16.72 21.27L15.71 23.41L13.63 22.27L12 24L10.37 22.27L8.29 23.41L7.28 21.27L4.95 21.71L4.65 19.35L2.29 19.05L2.73 16.72L0.59 15.71L1.73 13.63L0 12L1.73 10.37L0.59 8.29L2.73 7.28L2.29 4.95L4.65 4.65L4.95 2.29L7.28 2.73L8.29 0.59L10.37 1.73ZM5.70 8.4a2.7 2.7 0 1 0 5.40 0a2.7 2.7 0 1 0 -5.40 0ZM7.15 8.4a1.25 1.25 0 1 0 2.50 0a1.25 1.25 0 1 0 -2.50 0ZM12.90 15.6a2.7 2.7 0 1 0 5.40 0a2.7 2.7 0 1 0 -5.40 0ZM14.35 15.6a1.25 1.25 0 1 0 2.50 0a1.25 1.25 0 1 0 -2.50 0ZM7.37 15.29L15.29 7.37L16.63 8.71L8.71 16.63Z";
+
+/**
+ * The seal that says a shop is worth it, right after its name in the list (Cala, 09/12/2026),
+ * in the app's colour. Readers do not see it: they hear «conviene» after the name.
+ */
+function sigillo() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "sigillo");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute("fill-rule", "evenodd");
+  path.setAttribute("d", SIGILLO);
+  svg.append(path);
+  return [svg, el("span", { className: "solo-lettori", textContent: ", conviene" })];
+}
+
+/** «In arrivo», next to a price or among the labels under it: the game is not out yet (Cala, 09/12/2026). */
+const labelArrivo = () => el("em", { className: "etichetta arrivo", textContent: "In arrivo" });
 
 /** Un bottone. `fuoco` è il nome con cui ritrovarlo dopo un ridisegno (vedi `conIlFuoco`). */
 function bottone(classe, testo, alClic, { fuoco = "", etichetta = "" } = {}) {
@@ -734,7 +759,7 @@ function sheetHeader(titolo, key, ...righe) {
 function priceLines(migliore, ...etichette) {
   // The focus comes here when what had it goes away (a chip whose prices arrived, a row of
   // «Piattaforme» that went into the big price).
-  const cifra = el("p", { className: "cifra", textContent: euro(migliore.centesimi), tabIndex: -1 });
+  const cifra = el("p", { className: "cifra", textContent: prezzoTesto(migliore.centesimi), tabIndex: -1 });
   cifra.dataset.fuoco = "prezzo";
   return [
     cifra,
@@ -748,6 +773,8 @@ function priceLines(migliore, ...etichette) {
  * `nonScelto`: an official store sells the edition, but the user's marks leave it out.
  */
 function confronto(migliore, ufficiale, nonScelto = false) {
+  // A free price is the official store's own gift: nothing to compare (Cala, 09/12/2026).
+  if (migliore?.centesimi === 0) return "";
   const r = risparmio(migliore, ufficiale);
   if (!r) {
     const testo = nonScelto
@@ -789,9 +816,9 @@ function rigaPrezzo(offerta, scelta) {
     ...useLabels(offerta, statoOfferta(offerta, contesto.paese), linguaOfferta(offerta)),
     el("span", { textContent: dettagli }));
   const apri = bottone("quieto", "Apri", () => apriNelBrowser(linkOfferta(offerta)), {
-    etichetta: `Apri l'offerta di ${offerta.negozio}, ${tipo.toLowerCase()} a ${euro(offerta.centesimi)}`,
+    etichetta: `Apri l'offerta di ${offerta.negozio}, ${tipo.toLowerCase()} ${offerta.centesimi === 0 ? "gratis" : `a ${euro(offerta.centesimi)}`}`,
   });
-  return el("li", {}, el("b", { textContent: euro(offerta.centesimi) }), negozio, apri);
+  return el("li", {}, el("b", { textContent: prezzoTesto(offerta.centesimi) }), negozio, apri);
 }
 
 // ---- The open sheet: one game, on one or more platforms -----------------------
@@ -965,19 +992,20 @@ function scalaDel(f) {
     const key = pageKey(voce.data.pagina);
     if (!key || f.lette.has(key)) continue;
     if (!f.falliti.has(key)) carico.set(key, shortName(voce.data.piattaforma));
-    else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, tipi: tipiDellaVoce(voce.data), vecchia: true });
+    else righe.set(key, { key, voce, nome: shortName(voce.data.piattaforma), migliore: voce.data.migliore ?? null, dati: voce.data, tipi: tipiDellaVoce(voce.data), vecchia: true, arrivo: voce.data.inArrivo === true });
   }
   for (const [key, letta] of f.lette) {
     // A platform in the list has the price of its own edition and types; the others, of the types pressed.
     const salvata = salvataDi(letta.gioco);
     const tipi = salvata ? tipiDellaVoce(salvata.data) : f.tipi ?? ["chiavi"];
     const scelta = sceltaDi(letta.gioco, edizioneDi(f, key, letta, key !== f.attuale), tipi);
+    const arrivo = inArrivo(letta.prodotto, scelta.edizione);
     const migliore = migliorOfferta(letta.prodotto, scelta, contesto);
     const ufficiale = prezzoUfficiale(letta.prodotto, scelta, contesto);
     const preferiti = prezziPreferiti(letta.prodotto, scelta, contesto);
     righe.set(key, {
       key, voce: salvata, nome: shortName(letta.gioco.piattaforma), migliore, tipi,
-      dati: { migliore, ufficiale, occasione: occasione(null, migliore, ufficiale, preferiti, contesto.soglia, letta.letto) }, vecchia: false,
+      dati: { migliore, ufficiale, occasione: occasione(null, migliore, ufficiale, preferiti, contesto.soglia, letta.letto) }, vecchia: false, arrivo,
     });
   }
   const prezzo = (r) => r.migliore?.centesimi ?? Infinity;
@@ -1014,10 +1042,11 @@ function nodiScala(f) {
       el("span", { className: "nome", textContent: r.nome }),
       // Types other than those pressed, in small next to the price.
       el("span", { className: "cifra-gradino" },
-        el("b", { textContent: r.migliore ? euro(r.migliore.centesimi) : "Nessuna offerta" }),
+        el("b", { textContent: r.migliore ? prezzoTesto(r.migliore.centesimi) : r.arrivo ? "In arrivo" : "Nessuna offerta" }),
         sameTypes(r.tipi, f.tipi ?? ["chiavi"]) ? "" : el("small", { className: "tipi-riga", textContent: typesLabel(r.tipi) })),
       el("span", { className: "segni" },
         r.vecchia ? "" : worthLabel(r.dati),
+        r.migliore && r.arrivo ? labelArrivo() : "",
         r.voce ? el("em", { className: "etichetta", textContent: "In lista" }) : "",
         r.voce && r.voce.id === conta?.voce.id ? el("em", { className: "etichetta nel-totale", textContent: "Nel totale" }) : "",
         r.voce && r.voce.id === conta?.attesa?.id ? el("em", { className: "etichetta nel-totale", textContent: "Scelta, senza prezzo" }) : "",
@@ -1234,13 +1263,16 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   const ufficiale = prezzoUfficiale(prodotto, scelta, contesto);
   const preferiti = prezziPreferiti(prodotto, scelta, contesto);
   const tutte = seguite(prodotto, scelta);
+  // The edition is not out yet (a placeholder of the site): said next to the price, or instead of it.
+  const arrivo = inArrivo(prodotto, edizione);
 
   const torna = bottoneIndietro(f);
   const testata = sheetHeader(f.titolo, f.copertina, descrizione(gioco));
   const chipBox = el("div");
   drawChips(chipBox, f);
 
-  // «Piattaforme», then the offer types, then «Nel totale della lista» (Cala, 08/12/2026).
+  // Under the big price «Piattaforme», then «Nel totale della lista», then the buttons, then
+  // the offer types (Cala, 09/12/2026): the order of the page is the order seen.
   const scala = el("section", { className: "piattaforme" });
   const totalBox = el("div");
   const disegnaScala = () => {
@@ -1289,9 +1321,14 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   if (migliore) {
     azioni.append(bottone("pieno", "Apri l'offerta", () => apriNelBrowser(linkOfferta(migliore))));
     prezzo.append(
-      ...priceLines(migliore, ...useLabels(migliore, statoOfferta(migliore, contesto.paese), linguaOfferta(migliore))),
+      ...priceLines(migliore, ...useLabels(migliore, statoOfferta(migliore, contesto.paese), linguaOfferta(migliore)), ...(arrivo ? [labelArrivo()] : [])),
       confronto(migliore, ufficiale, nonScelto),
       worthLine(chiConviene));
+  } else if (arrivo && !dellEdizione.length) {
+    // Only placeholders: no shop gives a price yet (Cala, 09/12/2026).
+    const nota = el("p", { className: "nota", textContent: "In arrivo: nessun negozio dà ancora un prezzo per questa edizione.", tabIndex: -1 });
+    nota.dataset.fuoco = "prezzo";
+    prezzo.append(nota);
   } else {
     // Senza i negozi evitati o ignorati ci sarebbe un'offerta utilizzabile? Allora il motivo sono quelli.
     // «Potresti usare», non «si attivano»: tra quelle può essercene una dalla regione non chiara.
@@ -1306,9 +1343,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
           : `Nessuna offerta di questa edizione si può usare ${nelPaese(contesto.paese)}.`;
     const nota = el("p", { className: "nota", textContent: tutte.length ? `${motivo} Guarda gli altri prezzi qui sotto.` : motivo, tabIndex: -1 });
     nota.dataset.fuoco = "prezzo";
-    prezzo.append(nota, confronto(migliore, ufficiale, nonScelto));
+    prezzo.append(nota, arrivo ? el("p", { className: "stato-chiave" }, labelArrivo()) : "", confronto(migliore, ufficiale, nonScelto));
   }
-  prezzo.append(azioni);
 
   // L'utente può aver cambiato vista mentre una domanda era aperta: la scheda si ridisegna, e
   // il messaggio di stato si tocca, solo se si sta ancora guardando questo gioco in questa edizione.
@@ -1370,6 +1406,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   // there, «Togli dalla lista» and, when the edition shown or the types pressed differ from
   // the saved ones, a note with what the list has and «Aggiorna la lista».
   const perLaLista = el("div", { className: "per-la-lista" });
+  // «In lista per PS5 hai Standard.»: on its own line before the buttons, in the page too.
+  const notaLista = el("div", { className: "nota-lista" });
   // A write of the list in progress (`f.busy`, kept by the sheet drawn again): the list changes
   // before it ends (a new id is written before the old one goes), and the buttons drawn
   // meanwhile, here or in a sheet drawn again, must stay off too.
@@ -1404,6 +1442,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       shown, types: scelta.tipi, platform: breve, others: altrePiattaforme,
     });
     editionLabel.data = `${inLista.label} `;
+    notaLista.replaceChildren(presenti.length && inLista.note ? el("p", { className: "nota", id: "nota-lista", textContent: inLista.note }) : "");
     if (!presenti.length) {
       perLaLista.replaceChildren(bottone("contorno", altrePiattaforme ? `Aggiungi ${breve} alla lista` : `Aggiungi ${cosa} alla lista`, () => occupata(aggiungi), { fuoco: "lista" }));
     } else {
@@ -1413,7 +1452,6 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       const put = inLista.put ? bottone("contorno", inLista.put, () => occupata(() => aggiungi(inLista.done)), { fuoco: "aggiorna" }) : "";
       if (put) put.setAttribute("aria-describedby", "nota-lista");
       perLaLista.replaceChildren(
-        inLista.note ? el("p", { className: "nota", id: "nota-lista", textContent: inLista.note }) : "",
         put,
         bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
     }
@@ -1447,7 +1485,8 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     drawChips(chipBox, f);
   });
   vista.replaceChildren(el("article", { className: "scheda" },
-    torna, testata, chipBox, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, gettoni.length > 1 ? tipiOfferta : "", totalBox, tutte.length ? mostra : "", elenco, fotografia));
+    torna, testata, chipBox, prodotto.edizioni.length > 1 ? edizioni : "", prezzo, scala, totalBox, notaLista, azioni,
+    gettoni.length > 1 ? tipiOfferta : "", tutte.length ? mostra : "", elenco, fotografia));
   // A key no longer in the new sheet («Mostra gli altri prezzi» has none): the big price.
   if (fuoco) (conFuoco(fuoco) ?? conFuoco("prezzo"))?.focus();
 }
@@ -1490,10 +1529,10 @@ function showSaved(f, gioco, dati) {
     : sheet.best ? useLabels(sheet.best, sheet.activation, sheet.best.lingua) : [];
   const worth = sheet.stale ? [] : worthIt(dati);
   if (sheet.best) {
-    price.append(...priceLines(sheet.best, ...labels), sheet.stale ? "" : confronto(sheet.best, sheet.official),
+    price.append(...priceLines(sheet.best, ...labels, ...(dati.inArrivo === true ? [labelArrivo()] : [])), sheet.stale ? "" : confronto(sheet.best, sheet.official),
       worthLine(worth));
   } else {
-    price.append(el("p", { className: "nota", textContent: `${noKeyText(sheet.stale, tipiDellaVoce(dati))}.` }), labels.length ? el("p", { className: "stato-chiave" }, ...labels) : "");
+    price.append(el("p", { className: "nota", textContent: dati.inArrivo === true ? "In arrivo." : `${noKeyText(sheet.stale, tipiDellaVoce(dati))}.` }), labels.length ? el("p", { className: "stato-chiave" }, ...labels) : "");
   }
 
   const readAt = quando(sheet.readAt);
@@ -1590,37 +1629,62 @@ function aggiorna(lavoro) {
 
 
 /**
- * The prices of a block in the list row, in a column on the right: one per platform, the
- * lowest first and bigger, each with its own labels under it (activation, language, «da
- * riaggiornare»). «Conviene» is left of the price it is about (Cala, 04/12/2026): on the first
- * price it lies over the end of the title's line, and the title runs under it. With more
- * platforms, the one that counts in the cost of the list says so (costo.js, `contato`); with
- * one, the shop and the bar of the saving, as before.
+ * Where the seal of the deal goes for an entry: after the official store in «N% in meno di …»
+ * when that store is the one worth it and the line is there; otherwise after the shop's name in
+ * the sentence under the title. Once per platform (Cala, 09/12/2026).
  */
-function prezziDelBlocco(voci, contato) {
+function sealInSaving(data) {
+  if (!convieneOra(data) || data.occasione?.chi !== "ufficiale") return false;
+  const r = risparmio(data.migliore, data.ufficiale);
+  return Boolean(r && r.centesimi > 0 && data.occasione.negozio === data.ufficiale?.negozio);
+}
+
+/** The focus key of a price of the list that opens its platform: the sheet comes back to it. */
+const fuocoPrezzo = (voce) => `apri:prezzo:${voce.id}|`;
+
+/**
+ * The prices of a block in the list row, in a column on the right: one per platform, the
+ * lowest first and bigger, each with its shop, «N% in meno di …» and its labels under it
+ * (activation, language, «In arrivo», «da riaggiornare»); with one platform the bar of the
+ * saving too. With more platforms every price is a button that opens the sheet on its platform
+ * (Cala, 09/12/2026), named with the game (`titolo`), and the one that counts in the cost of the
+ * list says so (costo.js, `contato`).
+ */
+function prezziDelBlocco(voci, contato, titolo) {
   const piu = voci.length > 1;
   const colonna = el("div", { className: piu ? "prezzo-riga scala-riga" : "prezzo-riga" });
   for (const [i, voce] of voci.entries()) {
     const { data } = voce;
     const stale = vecchia(data);
-    const blocco = el("div", { className: i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo" });
+    const arrivo = data.inArrivo === true;
+    const classe = i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo";
+    // A button holds only spans: the CSS lays them out as lines.
+    const blocco = piu
+      ? bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data, fuocoPrezzo(voce)), { fuoco: fuocoPrezzo(voce) })
+      : el("div", { className: classe });
+    if (piu) blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
     if (!piu && !data.migliore) {
-      blocco.append(el("span", { className: "nota-prezzo", textContent: noKeyText(stale, tipiDellaVoce(data)) }));
-      if (stale) blocco.append(el("div", { className: "segni" }, el("span", { className: "da-rileggere", textContent: stale })));
+      blocco.append(el("span", { className: "nota-prezzo", textContent: arrivo ? "In arrivo" : noKeyText(stale, tipiDellaVoce(data)) }));
+      if (stale) blocco.append(el("span", { className: "segni" }, el("span", { className: "da-rileggere", textContent: stale })));
       colonna.append(blocco);
       continue;
     }
-    const conviene = convieneOra(data) ? el("em", { className: i === 0 ? "etichetta occasione sopra" : "etichetta occasione", textContent: "Conviene" }) : "";
-    blocco.append(el("div", { className: "cifra-riga" }, el("span", { className: "valore" }, conviene,
+    blocco.append(el("span", { className: "cifra-riga" }, el("span", { className: "valore" },
       piu ? el("span", { className: "nome", textContent: shortName(data.piattaforma) }) : "",
-      data.migliore ? el("b", { textContent: euro(data.migliore.centesimi) }) : el("span", { className: "senza", textContent: "nessuna offerta" }))));
-    if (!piu) {
+      data.migliore
+        ? el("b", { textContent: prezzoTesto(data.migliore.centesimi) })
+        : el("span", { className: "senza", textContent: arrivo ? "In arrivo" : "nessuna offerta" }))));
+    if (data.migliore) {
       blocco.append(el("span", { className: "negozio", textContent: data.migliore.negozio }));
       const r = risparmio(data.migliore, data.ufficiale);
       if (r && r.centesimi > 0) {
-        const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
-        barra.firstChild.style.width = `${100 - r.percento}%`;
-        blocco.append(barra, el("span", { className: "negozio", textContent: `${r.percento}% in meno di ${data.ufficiale.negozio}` }));
+        if (!piu) {
+          // Only in a row of one platform, whose price is a div: the bar keeps its divs.
+          const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
+          barra.firstChild.style.width = `${100 - r.percento}%`;
+          blocco.append(barra);
+        }
+        blocco.append(el("span", { className: "negozio" }, `${r.percento}% in meno di ${data.ufficiale.negozio}`, ...(sealInSaving(data) ? sigillo() : [])));
       }
     }
     if (contato?.voce.id === voce.id) {
@@ -1632,8 +1696,8 @@ function prezziDelBlocco(voci, contato) {
     }
     // Until an entry is read again for this country and these marks, its prices say nothing on the activation.
     const segni = stale ? [el("span", { className: "da-rileggere", textContent: stale })]
-      : data.migliore ? useLabels(data.migliore, data.migliore.attivabile, data.migliore.lingua) : [];
-    if (segni.length) blocco.append(el("div", { className: "segni" }, ...segni));
+      : data.migliore ? [...useLabels(data.migliore, data.migliore.attivabile, data.migliore.lingua), ...(arrivo ? [labelArrivo()] : [])] : [];
+    if (segni.length) blocco.append(el("span", { className: "segni" }, ...segni));
     colonna.append(blocco);
   }
   return colonna;
@@ -1669,11 +1733,17 @@ function rigaBlocco(blocco, sola = false) {
   holdRow(gioco);
   gioco.querySelector(".titolo-riga").dataset.gruppo = blocco.gruppo;
 
-  // Under the title, the long sentence of «Conviene»: who makes it worth it.
+  // Under the title, the long sentence of «Conviene»: who makes it worth it, with the seal after
+  // the shop's name unless it is already in «N% in meno di …» (sealInSaving).
   const etichette = el("div", { className: "etichette" });
   for (const voce of voci) {
     const testo = vecchia(voce.data) ? null : testoOccasione(voce.data);
-    if (testo) etichette.append(el("span", { textContent: piu ? `${shortName(voce.data.piattaforma)}: ${testo.testo}` : testo.testo }));
+    if (!testo) continue;
+    const negozio = voce.data.occasione.negozio;
+    const nodi = !sealInSaving(voce.data) && testo.testo.startsWith(negozio)
+      ? [negozio, ...sigillo(), testo.testo.slice(negozio.length)]
+      : [testo.testo];
+    etichette.append(el("span", {}, piu ? `${shortName(voce.data.piattaforma)}: ` : "", ...nodi));
   }
 
   const pagine = [...new Set(voci.map((v) => v.data.pagina))];
@@ -1694,12 +1764,12 @@ function rigaBlocco(blocco, sola = false) {
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
-  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null), etichette.childNodes.length ? etichette : "", piede);
+  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo), etichette.childNodes.length ? etichette : "", piede);
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
 // The title of a list row stays on one line, as wide as its line allows: up to what stands at
-// its right on that line (the first price, «Conviene»), past the column of the game. When it
+// its right on that line (the first price), past the column of the game. When it
 // does not fit it ends with «…» and runs right to left, in a loop with a short stop, only while
 // it is looked at: the pointer over the row (where there is one), a finger holding the row, the
 // keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the
@@ -1746,13 +1816,14 @@ for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tip
 
 /**
  * Where the line of a row's title ends: a little before what stands at its right on that line
- * (the first price with its platform and «Conviene», or the note of a row with no price); the
- * end of the game's column (`cell`) when nothing does.
+ * (the first price, or the note of a row with no price; with more platforms the button of the
+ * first price, Cala, 09/12/2026); the end of the game's column (`cell`) when nothing does.
  */
 function titleEnd(box, cell, gap) {
   const first = box.closest(".voce")?.querySelector(".prezzo-riga .primo");
   if (!first) return cell.right;
-  const edges = [...first.querySelectorAll(".valore, .etichetta.occasione.sopra")].map((e) => e.getBoundingClientRect().left);
+  if (first.tagName === "BUTTON") return first.getBoundingClientRect().left - gap;
+  const edges = [...first.querySelectorAll(".valore")].map((e) => e.getBoundingClientRect().left);
   const note = first.querySelector(".nota-prezzo");
   if (!edges.length && note) {
     // A note aligned right: where its text starts on the lines next to the title.
@@ -1786,7 +1857,7 @@ function misuraTitoli(tempi = new Map()) {
   for (const { box, cell, end, largo } of misure) {
     box.classList.remove("measuring");
     if (!cell.width) continue;
-    // Never less than nothing: «Conviene» hangs left of its price and may start before the title.
+    // Never less than nothing.
     const room = Math.max(0, end - cell.left);
     box.style.setProperty("--largo", `${room}px`);
     if (largo <= room + 0.5) continue;
