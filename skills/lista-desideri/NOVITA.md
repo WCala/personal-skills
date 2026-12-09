@@ -1,5 +1,23 @@
 # Novità della Lista desideri
 
+## 1.2.3
+
+### Cosa cambia per te
+
+- Un gioco che il negozio ufficiale regala dice «Gratis» e conta 0 € nel totale: prima
+  compariva a 0,01 €.
+- Un gioco non ancora uscito dice «In arrivo» al posto del prezzo, e non entra nel totale:
+  prima compariva a 0,02 €. Se un negozio lo vende già, vedi quel prezzo con accanto
+  «In arrivo».
+- «GLOBAL» vale sempre, per ogni paese e ogni negozio: «ROCKSTAR GLOBAL» si attiva in Italia.
+- Xbox Series X si chiama «Xbox Series X|S» in tutta la skill.
+- Nella scheda, sotto il prezzo grande vengono «Piattaforme» e «Nel totale della lista», poi i
+  bottoni «Apri l'offerta» e «Aggiungi … alla lista», poi i tipi di offerta.
+- Nella lista, un gioco su più piattaforme mostra sotto ogni prezzo il negozio e quanto
+  risparmi sull'ufficiale. Tocca un prezzo per aprire la scheda su quella piattaforma.
+- Al posto di «Conviene», nella lista il negozio che conviene ha accanto il segno dell'affare:
+  una stella con il simbolo di percentuale.
+
 ## 1.2.2
 
 ### Cosa cambia per te
