@@ -22,8 +22,11 @@ const prezzo = (o) => (Number.isSafeInteger(o?.centesimi) && typeof o.negozio ==
  * Chi conviene, o `null`. Se il prezzo migliore è già di un negozio preferito, lui. Altrimenti
  * il più economico tra l'ufficiale e il primo dei preferiti (`preferiti` è in ordine di
  * prezzo), se costa al massimo `soglia` centesimi in più del migliore; a parità, l'ufficiale.
+ * `null` also when the best price is free (0 cents).
  */
 function chiConviene(migliore, ufficiale, preferiti, soglia) {
+  // A free best price has no deal.
+  if (!Number.isSafeInteger(migliore?.centesimi) || migliore.centesimi <= 0) return null;
   const preferito = (Array.isArray(preferiti) ? preferiti : []).map(prezzo).find(Boolean) ?? null;
   const scelto = (chi, o) => ({ chi, negozio: o.negozio, centesimi: o.centesimi });
   if (preferito && conviene(migliore, preferito, 0)) return scelto("preferito", preferito);
@@ -61,7 +64,8 @@ export function testoConviene(migliore, ufficiale) {
  * «K4G (preferito)» senza un ufficiale, «…, solo 2,50 € in più» se non è il prezzo migliore.
  */
 export function testoOccasione({ occasione: scelta, migliore, ufficiale }) {
-  if (!prezzo(scelta) || !Number.isSafeInteger(migliore?.centesimi)) return null;
+  // A document written by 1.2.2 can have a deal on a price of 0: no text for it.
+  if (!prezzo(scelta) || !Number.isSafeInteger(migliore?.centesimi) || migliore.centesimi <= 0) return null;
   if (scelta.chi === "ufficiale") return { etichetta: "Conviene l'ufficiale", testo: testoConviene(migliore, scelta) };
   if (scelta.chi !== "preferito") return null;
   const chi = `${scelta.negozio} (preferito)`;

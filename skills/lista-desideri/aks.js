@@ -202,6 +202,9 @@ function immagineDellaPagina(html) {
 /**
  * Dalla pagina prodotto: immagine, edizioni in vendita (`edizioni`), tutte quelle che il
  * sito conosce (`edizioniNote`) e le offerte disponibili, con i prezzi in centesimi.
+ * A 0.01 with `originalPrice` 0 on an official store is free (`centesimi` 0, `gratis` true).
+ * A 0.02 with `originalPrice` 0.02 is the site's mark ("--€") for an offer without a price: not
+ * an offer, it goes in `segnaposto` (`{ id, negozio, edizione }`), and its edition is on sale.
  */
 export function leggiProdotto(html) {
   const dati = estraiOggetto(html, "gamePageTrans");
@@ -209,9 +212,14 @@ export function leggiProdotto(html) {
     if (!Array.isArray(dati.prices)) throw cambiata("mancano le offerte");
 
     const disponibili = dati.prices.filter((o) => o.dispo);
+    const isPlaceholder = (o) => o.price === 0.02 && o.originalPrice === 0.02;
+    const segnaposto = disponibili
+      .filter((o) => isPlaceholder(o) && Number.isSafeInteger(o.id))
+      .map((o) => ({ id: o.id, negozio: nomeDelSito(o.merchantName), edizione: String(o.edition) }))
+      .filter((s) => s.negozio);
     const offerte = disponibili
       // Id e negozio finiscono nel link dell'offerta: devono essere numeri interi.
-      .filter((o) => Number.isSafeInteger(o.id) && Number.isSafeInteger(o.merchant))
+      .filter((o) => !isPlaceholder(o) && Number.isSafeInteger(o.id) && Number.isSafeInteger(o.merchant))
       .map((o) => ({
         id: o.id,
         centesimi: centesimi(o.price),
@@ -235,25 +243,38 @@ export function leggiProdotto(html) {
         firstParty: o.isFirstParty === true,
         // Un disco spedito a casa («This is not a downloadable product»), non una chiave.
         fisico: o.activationPlatform === "physical-medium",
+        // Free: the site's 0.01 with an original price of 0, only on an official store.
+        gratis: o.price === 0.01 && o.originalPrice === 0 && o.isFirstParty === true && isOfficialName(nomeDelSito(o.merchantName)),
       }))
-      .map((o) => ({ ...o, tipo: offerType(o) }))
+      .map((o) => ({ ...o, centesimi: o.gratis ? 0 : o.centesimi, tipo: offerType(o) }))
       // Senza il nome del negozio un'offerta non si può né mostrare né evitare.
-      .filter((o) => Number.isSafeInteger(o.centesimi) && o.centesimi > 0 && o.negozio);
-    if (disponibili.length && !offerte.length) throw cambiata("prezzi non leggibili");
+      .filter((o) => Number.isSafeInteger(o.centesimi) && (o.centesimi > 0 || o.gratis) && o.negozio);
+    if (disponibili.length && !offerte.length && !segnaposto.length) throw cambiata("prezzi non leggibili");
 
-    const inVendita = new Set(offerte.map((o) => o.edizione));
+    const inVendita = new Set([...offerte, ...segnaposto].map((o) => o.edizione));
     const edizioniNote = Object.entries(dati.editions ?? {}).map(([id, e]) => voce(id, nomeDelSito(e.name) || id));
     const edizioni = edizioniNote.filter((e) => inVendita.has(e.id));
-    if (offerte.length && !edizioni.length) throw cambiata("mancano le edizioni");
+    if ((offerte.length || segnaposto.length) && !edizioni.length) throw cambiata("mancano le edizioni");
 
-    return { immagine: immagineDellaPagina(html), edizioni, edizioniNote, offerte };
+    return { immagine: immagineDellaPagina(html), edizioni, edizioniNote, offerte, segnaposto };
   });
 }
 
-/** L'edizione proposta all'apertura della scheda: la Standard, altrimenti la prima in vendita. */
+/**
+ * L'edizione proposta all'apertura della scheda: una con offerte vere, la Standard se ne ha,
+ * altrimenti la prima che ne ha; senza offerte vere, la Standard, altrimenti la prima in vendita.
+ */
 export function edizionePredefinita(prodotto) {
-  return (prodotto.edizioni.find((e) => e.nome === "Standard") ?? prodotto.edizioni[0])?.id ?? null;
+  const conOfferte = prodotto.edizioni.filter((e) => prodotto.offerte.some((o) => o.edizione === e.id));
+  const standard = (elenco) => elenco.find((e) => e.nome === "Standard");
+  return (standard(conOfferte) ?? conOfferte[0] ?? standard(prodotto.edizioni) ?? prodotto.edizioni[0])?.id ?? null;
 }
+
+/**
+ * True if the edition has at least one placeholder: the game is not out yet for that edition,
+ * even when it already has preorders with a price.
+ */
+export const inArrivo = (prodotto, edizione) => (prodotto.segnaposto ?? []).some((s) => s.edizione === edizione);
 
 // `sort` è stabile: a parità di prezzo resta l'ordine del sito.
 const perPrezzo = (offerte) => [...offerte].sort((a, b) => a.centesimi - b.centesimi);
@@ -310,10 +331,10 @@ export function prezziPreferiti(prodotto, scelta, contesto) {
 
 /**
  * Quanto si risparmia rispetto al negozio ufficiale: `null` se manca uno dei due prezzi,
- * negativo se il negozio ufficiale costa meno.
+ * negativo se il negozio ufficiale costa meno. Also `null` for a free best price.
  */
 export function risparmio(migliore, ufficiale) {
-  if (!migliore || !ufficiale || ufficiale.centesimi <= 0) return null;
+  if (!migliore || !ufficiale || ufficiale.centesimi <= 0 || migliore.centesimi <= 0) return null;
   const differenza = ufficiale.centesimi - migliore.centesimi;
   return { centesimi: differenza, percento: Math.round((differenza / ufficiale.centesimi) * 100) };
 }
@@ -367,10 +388,15 @@ export function documentoDesiderio(gioco, prodotto, scelta, adesso, contesto, pr
       migliore: migliore && {
         centesimi: migliore.centesimi, negozio: migliore.negozio, regione: migliore.regione, coupon: migliore.coupon,
         link: linkOfferta(migliore), attivabile: attivabile(migliore), tipo: migliore.tipo, lingua: linguaOfferta(migliore),
+        ...(migliore.gratis ? { gratis: true } : {}),
       },
-      ufficiale: ufficiale && { centesimi: ufficiale.centesimi, negozio: ufficiale.negozio, link: linkOfferta(ufficiale) },
+      ufficiale: ufficiale && {
+        centesimi: ufficiale.centesimi, negozio: ufficiale.negozio, link: linkOfferta(ufficiale), ...(ufficiale.gratis ? { gratis: true } : {}),
+      },
       preferiti,
       occasione: occasione(precedente?.occasione, migliore, ufficiale, preferiti, contesto.soglia, adesso),
+      // Present only when the edition has a placeholder, also when it has a price.
+      ...(inArrivo(prodotto, scelta.edizione) ? { inArrivo: true } : {}),
       aggiornato: quando,
       aggiunto: precedente?.aggiunto ?? quando,
       // The platform Cala chose for the cost of the list (costo.js): kept, never created here.

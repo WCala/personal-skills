@@ -3,8 +3,8 @@
 // Solo funzioni pure: le finestre le disegna app.js. Gli aggiornamenti automatici non
 // passano da qui.
 
-import { migliorOfferta, seguite } from "./aks.js";
-import { euro } from "./formato.js";
+import { inArrivo, migliorOfferta, seguite } from "./aks.js";
+import { prezzoTesto } from "./formato.js";
 import { avoided, ignored } from "./negozi.js";
 import { nelPaese, soldIn, statoOfferta } from "./regioni.js";
 import { onlyType, typesLabel } from "./tipi.js";
@@ -24,6 +24,8 @@ export function controlloAggiunta(prodotto, scelta, contesto) {
   const { paese } = contesto;
   const migliore = migliorOfferta(prodotto, scelta, contesto);
   if (!migliore) {
+    // Not out yet and nothing followed: add without questions, the reason is not the region.
+    if (seguite(prodotto, scelta).length === 0 && inArrivo(prodotto, scelta.edizione)) return { conferma: null, nota: null };
     const nessuna = onlyType(scelta.tipi, "chiavi") ? "Nessuna chiave di questa edizione si attiva" : `Nessuna offerta di questa edizione (${typesLabel(scelta.tipi)}) si può usare`;
     const testo = `${nessuna} ${nelPaese(paese)}. Vuoi aggiungerlo lo stesso? Lo seguirò finché ne compare una.`;
     return { conferma: { tipo: "nessuna-chiave", testo }, nota: null };
@@ -37,7 +39,7 @@ export function controlloAggiunta(prodotto, scelta, contesto) {
     const venduto = migliore.regione ? `come «${migliore.regione}»` : "senza indicare la regione";
     const poi = migliorOfferta(prodotto, scelta, { ...contesto, segni: { ...contesto.segni, [idNegozio]: "no" } });
     const seEvitato = poi
-      ? `il prezzo migliore sarà ${euro(poi.centesimi)} (${poi.negozio})`
+      ? `il prezzo migliore sarà ${prezzoTesto(poi.centesimi)} (${poi.negozio})`
       : `non resta nessuna offerta che si può usare ${nelPaese(paese)}`;
     conferma = {
       tipo: "da-verificare",
@@ -54,7 +56,7 @@ export function controlloAggiunta(prodotto, scelta, contesto) {
     // Se a escluderla è il negozio (PS Store ES, Ubisoft Store DE) si nomina quello, altrimenti la regione.
     const dove = soldIn(economica) ? `su ${economica.negozio}` : `in ${economica.regione}`;
     const usata = [migliore.negozio, migliore.regione].filter(Boolean).join(", ");
-    nota = `La più economica non è attivabile nel tuo paese (${euro(economica.centesimi)} ${dove}): in lista uso ${euro(migliore.centesimi)} (${usata}).`;
+    nota = `La più economica non è attivabile nel tuo paese (${prezzoTesto(economica.centesimi)} ${dove}): in lista uso ${prezzoTesto(migliore.centesimi)} (${usata}).`;
   }
   return { conferma, nota };
 }
