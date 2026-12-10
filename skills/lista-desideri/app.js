@@ -2261,7 +2261,14 @@ let ultimaRimozione = 0;
 
 /** The button says the seconds left only with reduced motion; its accessible name is always «Annulla». */
 function scriviBottone() {
-  if (annullo) avvisoAnnulla.pulsante.textContent = movimentoRidotto() ? testoBottone(annullo.rim, performance.now()) : "Annulla";
+  if (!annullo) return;
+  const testo = movimentoRidotto() ? testoBottone(annullo.rim, performance.now()) : "Annulla";
+  // The text node changes in place, and only when the text does: in WebKitGTK a text node
+  // replaced between press and release of the mouse cancels the click on «Annulla».
+  const scritta = avvisoAnnulla.pulsante.firstChild;
+  if (scritta?.nodeType === Node.TEXT_NODE) {
+    if (scritta.data !== testo) scritta.data = testo;
+  } else avvisoAnnulla.pulsante.textContent = testo;
 }
 
 /** Opens the notice for a removal; a notice open before is replaced (its removal stays). */

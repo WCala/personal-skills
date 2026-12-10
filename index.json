@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-10T15:14:42.414Z",
+  "generatedAt": "2026-12-10T15:21:04.191Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -173,8 +173,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "1e1894403147891243d2bc28677fead539b8f680a20354cd7099c3d23d4ccf07",
-          "size": 137322
+          "sha256": "2a3406eb73e83c38f4951cbf56c60ba87982cba8cb4037f24760e618567d8f97",
+          "size": 137694
         },
         {
           "path": "avvisi.js",
