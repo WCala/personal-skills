@@ -415,6 +415,9 @@ values: the skill's code does not run there.
 | `default` | Required for every type but `marks` (which has none), and must be a valid value for the entry. All defaults together: at most 16 KB. |
 | `min`, `max` | `number` only, optional. |
 | `options` | `choice` only, required: 2 to 30 choices `{ value, label }`, each up to 60 characters. `value` is what is saved. |
+| `scope` | Optional, from app 0.1.6. Only `"device"`: the value stays on this device (see «Device settings» below). Not for `marks`. |
+| `page` | Optional, from app 0.1.6: the `id` of one of `settingsPages` (see «Pages» below). Without it the entry is on the main page. |
+| `platformDefault` | Only with `scope`, optional: an object from platform (`windows`, `linux`, `macos`, `android`) to value, the default on that platform in place of `default`, which stays required. Each value passes the same checks as `default`. |
 
 At most 20 entries. A manifest with a wrong declaration is rejected.
 
@@ -436,6 +439,56 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
 - The values live in the skill's storage, in the reserved collection `_impostazioni`, as a
   single document (256 KB at most): they are in the backup, they are deleted with the
   skill's data, and between devices the last change wins for all the entries together.
+  Entries with `scope` are the exception: see below.
+
+**Pages (`settingsPages`, from app 0.1.6).** When the entries are many, some can go on a page of
+their own. Declare the pages next to `settings`, and give each entry that goes there its `page`:
+
+```json
+"settingsPages": [{ "id": "stores", "label": "Stores" }],
+"settings": [
+  { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 },
+  { "id": "avoided-sites", "type": "list", "label": "Sites to avoid", "default": [], "page": "stores" }
+]
+```
+
+- 1 to 6 pages, shown in this order; `id` like an entry's id, `label` like an entry's label
+  (1–60 characters). No pages inside pages.
+- The app rejects a manifest with a repeated or invalid `id`, a `page` that is not declared, or a
+  page with no entries.
+- The main page shows the entries without `page`, then a row for each page, then «Novità»,
+  the app's own row with the updates recorded on this device (every skill has it, even one
+  without settings). The user opens a page from its row, and Back returns to that row.
+- Nothing changes for the skill: `get()` and `set()` see every entry, wherever it is shown.
+- On Windows, where the app cannot be tried yet, every entry is on one page, as before 0.1.6.
+
+**Device settings (`scope`, from app 0.1.6).** For a choice that belongs to a device rather
+than to the user, such as gestures on a phone, an entry can say `"scope": "device"`:
+
+```json
+{ "id": "swipe", "type": "boolean", "label": "Swipe on rows", "default": false,
+  "scope": "device", "platformDefault": { "android": true } }
+```
+
+- The value stays on this device: it does not sync, it is not in the backup, and importing or
+  restoring a backup does not change it. Under the entry the app says «Vale solo su questo
+  dispositivo.».
+- The app never copies the value off the device, but the skill receives it: if the skill saves
+  it in its own data, it travels with them. As with every setting, never put a secret in it.
+- `get()` and `set()` do not change: the skill reads and writes the entry like any other.
+- An entry never changed has its `platformDefault` for the platform the app runs on, otherwise
+  its `default`.
+- A manifest with `scope` needs `minAppVersion` at least `"0.1.6"`, otherwise it is rejected.
+- If a new version gives `scope` to an entry that already exists, its value starts again from
+  the default on every device. The value it had before stays in the skill's synced settings, unused: if a later
+  version makes the entry a normal one again, that value counts again. If a version moves an
+  entry from the device back to normal, the value kept on the device goes, and the entry has
+  the synced value from before, if there is one, otherwise the default.
+- **On Windows**, where the app cannot be tried yet, an entry with `scope` behaves as a normal
+  one: `platformDefault` is ignored, there is no note, and the value syncs and is in the
+  backup.
+- Deleting the skill's data («Elimina anche i dati», or a reset asked by a new version)
+  deletes these values too.
 
 **Three-state marks (`marks`, from app 0.1.4).** For a list of things the user marks one by
 one, when the list is not known while you write the manifest (the stores a page mentions, the
@@ -683,6 +736,14 @@ go only to public addresses, since 0.1.3. If a version of your skill must not ru
 
 The apps up to 0.1.4 read only `index.json` and ignore `index.signed.json`: for them a signed
 catalog is like any other.
+
+`settingsPages` and `page` arrived with 0.1.6 too. An app before 0.1.6 ignores them and shows
+every entry on one page: a skill that uses them works there all the same.
+
+`scope` and `platformDefault` arrived with 0.1.6. An app before 0.1.6 ignores them, and there
+the entry is a normal one. That is why `scope` needs `minAppVersion` 0.1.6: the apps from 0.1.4
+to 0.1.5 do not install that version. The apps up to 0.1.3 ignore `minAppVersion` too: on them
+the entry is a normal one, which syncs and is in the backup.
 
 ## What a skill cannot do, and why
 
