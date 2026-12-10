@@ -88,11 +88,13 @@ async function cancella(raccolta, chiavi, errori) {
 /**
  * Deletes the entries and, of their covers, the ones no document of the list uses any more.
  * Records what the archive held when it deleted (not the copy the row showed), so that
- * `rimetti` can put it back. A failure goes in `errori`; the other entries go on.
- * Returns { voci, copertine, libere (keys of the covers nobody uses), errori }.
+ * `rimetti` can put it back. A failure goes in `errori`; the other entries go on. A cover is no
+ * entry of the list: its failures go in `erroriCopertine`, and a cover not deleted stays.
+ * Returns { voci, copertine, libere (keys of the covers nobody uses), errori, erroriCopertine }.
  */
 export async function togli(voci, { desideri, copertine, chiaveCopertina }) {
   const errori = [];
+  const erroriCopertine = [];
   const tolte = (await cancella(desideri, voci.map((v) => v.id), errori)).map(({ chiave, data }) => ({ id: chiave, data }));
 
   const chiavi = [...new Set(tolte.map((v) => chiaveCopertina(v.data)).filter(Boolean))];
@@ -103,15 +105,15 @@ export async function togli(voci, { desideri, copertine, chiaveCopertina }) {
     try {
       rimaste = await desideri.list();
     } catch (e) {
-      errori.push(motivo(e));
+      erroriCopertine.push(motivo(e));
     }
     if (rimaste) {
       const usate = new Set(rimaste.map((d) => chiaveCopertina(d.data)).filter(Boolean));
       libere.push(...chiavi.filter((k) => !usate.has(k)));
-      for (const { chiave, data } of await cancella(copertine, libere, errori)) copertineTolte.push({ key: chiave, data });
+      for (const { chiave, data } of await cancella(copertine, libere, erroriCopertine)) copertineTolte.push({ key: chiave, data });
     }
   }
-  return { voci: tolte, copertine: copertineTolte, libere, errori };
+  return { voci: tolte, copertine: copertineTolte, libere, errori, erroriCopertine };
 }
 
 /**

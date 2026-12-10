@@ -11,6 +11,11 @@ export const RAPPORTO = 1.5; // horizontal at least this many times the vertical
 // not drawn, an app gone to the background) holds nothing.
 export const MARGINE_MS = 50;
 
+// A row that waits on the archive (a removal) moves at most this long: past it the list is drawn
+// and gestures start again even if the archive does not answer. Measured on the emulator on
+// 10/12/2026: what a removal asks of the archive takes 13–17 ms (SPEC 1.2.4, «Limiti»).
+export const ARCHIVIO_MS = 2000;
+
 /**
  * Resolves when `fine` settles (an animation's `finished`; a cancelled one rejects, and that is
  * an end too) or when `tempo` resolves, the first of the two; at once without an animation.
@@ -53,8 +58,10 @@ export function passo(gesto, fatto) {
 const ferma = (gesto) => (gesto.titolo ? [{ tipo: "ferma-titolo" }] : []);
 const finisce = (azioni) => (gesto) => ({ stato: { ...gesto, nome: "finito" }, azioni });
 
+// A hold counts only from the title or the cover: a finger on a button of the row («Aggiorna»,
+// «Togli», a price) that does not become a swipe makes it act at the release, however long.
 function lunga(gesto, t) {
-  return gesto.puntatore === "touch" && t - gesto.t0 >= TOCCO_MS;
+  return gesto.puntatore === "touch" && gesto.bersaglio === "titolo" && t - gesto.t0 >= TOCCO_MS;
 }
 
 // Updates dx, side and margin flag; returns the new state and the actions

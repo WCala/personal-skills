@@ -16,7 +16,7 @@ import {
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { mixColors, textOn } from "./contrasto.js";
-import { inizia, passo, TOCCO_MS, entro, MARGINE_MS } from "./gesti.js";
+import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -291,14 +291,14 @@ async function keepShops(prodotto) {
   return true;
 }
 
+/** The skill's --inchiostro (style.css): the two change together. */
+const INCHIOSTRO = "#14232b";
+
 /**
  * The text on a pressed platform chip, whose background is the accent: the app's ink or the
  * skill's, whichever stands out more (contrasto.js; SPEC 1.2.2, decision 1). Invalid colours
  * leave the app's ink of the stylesheet.
  */
-/** The skill's --inchiostro (style.css): the two change together. */
-const INCHIOSTRO = "#14232b";
-
 function inkForChips(theme) {
   const testo = textOn(theme?.accent, [theme?.accentInk, INCHIOSTRO]);
   // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
@@ -1829,8 +1829,9 @@ let righeInMovimento = 0;
 let ridisegnoRimandato = false;
 /** The title a finger holds: the focus key of its row, which has `held` (CSS). */
 let titoloTenuto = null;
-// Until this instant a click is the end of a hold or a swipe, not a tap (see the click listener).
-let scartaClic = 0;
+// The click that closes a hold or a swipe is not a tap: armed at its release, disarmed by the next
+// press (see the listeners at the end of the gestures).
+let scartaClic = false;
 // The gesture in progress, if any (iniziaGesto).
 let gesto = null;
 // What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
@@ -1949,7 +1950,7 @@ function eseguiAzione(g, azione) {
       if (g.li) muovi(g, () => tornaRiga(g));
       break;
     case "niente-clic":
-      scartaClic = performance.now() + 400;
+      scartaClic = true;
       break;
     // "tocco": nothing, the click arrives by itself.
   }
@@ -2017,9 +2018,12 @@ function togliSwipe(g) {
     g.li.style.visibility = "hidden";
     g.binario?.remove();
     await chiudiSpazio(g.li);
-    await rimozione;
+    await attesaArchivio(rimozione);
   });
 }
+
+/** A removal waited on by a moving row: at most ARCHIVIO_MS (gesti.js), then the row stops all the same. */
+const attesaArchivio = (rimozione) => entro(rimozione, new Promise((fatto) => setTimeout(fatto, ARCHIVIO_MS)));
 
 const tornaRiga = (g) => anima(g.li, [{ transform: `translateX(${g.dx}px)` }, { transform: "translateX(0px)" }], 180, "cubic-bezier(.2,.8,.2,1)");
 
@@ -2070,9 +2074,11 @@ async function togliConChiusura(li, voci, titolo, chiave) {
   if (li.classList.contains("uscente")) return;
   const rimozione = togliRiga(voci, titolo, chiave, postoDi(li));
   li.classList.add("uscente"); // after the call: its first step still counts this row (postoDi)
-  // Another row is moving (a swipe): the space closes at the redraw, not under its track.
-  if (righeInMovimento) return rimozione;
-  await inMovimento(() => Promise.all([chiudiSpazio(li), rimozione]));
+  // Another row is moving (a swipe): the space closes at the redraw, not under its track. The row
+  // counts as moving all the same, so that the list is drawn again once its removal is over,
+  // whether it worked or not.
+  if (righeInMovimento) return inMovimento(() => attesaArchivio(rimozione));
+  await inMovimento(() => Promise.all([chiudiSpazio(li), attesaArchivio(rimozione)]));
 }
 
 const DISEGNI = {
@@ -2111,35 +2117,31 @@ function accendiLato(binario, { lato, valore, bloccato }) {
   if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? "Aggiorno…" : "Aggiorna";
 }
 
-// A click after a hold or a swipe is not a tap; any other click is another action, and the held title stops (SPEC C3).
+// Only the click that closes a hold or a swipe is discarded: it comes after the release and before
+// any other press. A touch makes none after a swipe, so the next press disarms it, and the first
+// tap after a gesture always acts, «Annulla» too (cloud review, 10/12/2026). A keyboard click
+// (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
+document.addEventListener("pointerdown", () => { scartaClic = false; }, true);
 document.addEventListener("click", (evento) => {
-  if (performance.now() < scartaClic) {
+  const chiude = scartaClic && evento.detail > 0;
+  scartaClic = false;
+  if (chiude) {
     evento.preventDefault();
     evento.stopPropagation();
-    scartaClic = 0;
     return;
   }
   fermaTitolo();
 }, true);
 
 /**
- * Where the line of a row's title ends when it stays beside the prices: a little before what
- * stands at its right on that line (the first price, or the note of a row with no price; with
- * more platforms the button of the first price, past its tint and its focus ring, Cala,
- * 09/12/2026); the end of the game's column (`cell`) when nothing does.
+ * Where the line of a row's title ends when it stays beside the prices: a little before the
+ * button of the first price, past its tint and its focus ring (every price is a button, also the
+ * note of a row with no price, Cala, 09/12/2026); the end of the game's column (`cell`) when the
+ * row has none.
  */
 function titleEnd(row, cell, gap) {
   const first = row.querySelector(".prezzo-riga .primo");
-  if (!first) return cell.right;
-  const edge = first.tagName === "BUTTON" ? first : first.querySelector(".valore");
-  if (edge) return edge.getBoundingClientRect().left - gap;
-  const note = first.querySelector(".nota-prezzo");
-  if (!note) return cell.right;
-  // A note aligned right: where its text starts on the lines next to the title.
-  const range = document.createRange();
-  range.selectNodeContents(note);
-  const edges = [...range.getClientRects()].filter((r) => r.top < cell.bottom).map((r) => r.left);
-  return edges.length ? Math.min(...edges) - gap : cell.right;
+  return first ? first.getBoundingClientRect().left - gap : cell.right;
 }
 
 /**
@@ -2259,12 +2261,27 @@ const righeRimaste = () => [...corpoLista.querySelectorAll(".voce:not(.uscente)"
 const postoDi = (li) => righeRimaste().indexOf(li);
 const nonSalvata = (e) => avvisa(`La lista non è stata salvata: ${e.message}`, true);
 
+/**
+ * The ids of the entries being removed by `togliRiga`: the list does not draw them until the
+ * removal is over, also when it is drawn before (the row stopped at ARCHIVIO_MS, a change from
+ * elsewhere). A row taken away never comes back, not even for a frame; one that could not be
+ * taken away comes back as it was (cloud review, 10/12/2026).
+ */
+const inUscita = new Set();
+
 /** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
 async function togliRiga(voci, titolo, chiave, posto) {
+  for (const voce of voci) inUscita.add(voce.id);
   try {
     await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto });
+    // The list drawn from now on is the one the archive holds after the removal; if it cannot be
+    // read, the change of the archive draws it.
+    await listaAggiornata().catch(() => {});
   } catch (e) {
     nonSalvata(e);
+  } finally {
+    for (const voce of voci) inUscita.delete(voce.id);
+    ridisegna();
   }
 }
 
@@ -2383,6 +2400,8 @@ async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
   // Before the removal: was the focus inside the row that goes?
   const mia = ++ultimaRimozione;
   const fuoco = posto !== null && document.activeElement?.closest?.(".voce") === righeRimaste()[posto];
+  // A cover that could not be deleted (`erroriCopertine`) says nothing: the entries are gone, and
+  // the notice and its announcement stay (cloud review, 10/12/2026).
   const { errori, ...tolte } = await togliTutte(voci);
   // Nothing was taken away and something failed: the caller shows the error.
   if (tolte.voci.length === 0 && errori.length) throw errori[0];
@@ -2399,6 +2418,8 @@ async function rimettiTutto() {
   if (!corrente || corrente.rimettendo) return;
   corrente.rimettendo = true;
   const { rim, chiave } = corrente;
+  // Put back right after it went, the row is drawn even if its removal is still reading the list.
+  for (const voce of rim.voci) inUscita.delete(voce.id);
   // `rimetti` does not reject; the notice and the record stay if something failed, to try again.
   const { errori } = await rimetti(rim, { desideri, copertine });
   if (errori.length) {
@@ -2408,9 +2429,10 @@ async function rimettiTutto() {
   }
   if (annullo === corrente) chiudiAnnulla();
   announceWait(testi(rim).tornato);
-  // The list as it is now, drawn before the focus goes to the row.
+  // The list as it is now, drawn before the focus goes to the row; a read of the change that
+  // overtakes this one does not leave the row out (cloud review, 10/12/2026).
   try {
-    await rileggiLista();
+    await listaAggiornata();
   } catch {
     // The change of the archive redraws it by itself.
   }
@@ -2527,16 +2549,18 @@ function disegnaLista() {
     ridisegnoRimandato = true;
     return;
   }
-  const tutti = blocks(lista);
+  // The entries of a row being removed are not drawn (togliRiga).
+  const visibili = inUscita.size ? lista.filter((voce) => !inUscita.has(voce.id)) : lista;
+  const tutti = blocks(visibili);
   strumenti.aggiorna(tutti.length);
-  if (!lista.length) {
+  if (!visibili.length) {
     testaLista.replaceChildren();
     corpoLista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
     return;
   }
   const tempi = tempiTitoli();
   const sotto = righeSotto();
-  const occasioni = soloOccasioni ? lista.filter((voce) => convieneOra(voce.data)) : lista;
+  const occasioni = soloOccasioni ? visibili.filter((voce) => convieneOra(voce.data)) : visibili;
   const mostrati = shownBlocks(occasioni, ordineLista, filtriLista, convieneOra);
   const righe = mostrati.flatMap((blocco) => {
     try {
@@ -2685,6 +2709,13 @@ async function rileggiLista() {
   if (questa !== letture) return false;
   lista = nuova;
   return true;
+}
+/**
+ * Reads the list until a read counts: then `lista` holds every change made before the call. At
+ * most five reads: past them a later read, still running, draws the list by itself.
+ */
+async function listaAggiornata() {
+  for (let i = 0; i < 5 && !(await rileggiLista()); i++);
 }
 desideri.onChange(async () => {
   try {
