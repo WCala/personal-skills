@@ -62,7 +62,8 @@ function restoConviene(migliore, ufficiale) {
 /**
  * L'etichetta di un'occasione e il testo che la spiega, dai campi di una voce (`occasione`,
  * `migliore`, `ufficiale`), o `null`:
- * «Conviene l'ufficiale» + «Steam 34,99 €, solo 4,11 € in più di GAMESEAL» (o «allo stesso prezzo di …»);
+ * «Conviene l'ufficiale» + «Steam 34,99 €, solo 4,11 € in più di GAMESEAL» (o «allo stesso prezzo di …»,
+ * o «Steam 30,88 €, il prezzo più basso» quando il prezzo migliore è il suo);
  * «Conviene» + «K4G, 3,00 € meno di Steam», «K4G, stesso prezzo di Steam»,
  * «K4G» senza un ufficiale, «K4G, solo 2,50 € in più di GAMESEAL» se non è il prezzo migliore.
  * Without `migliore.negozio` the sentence ends before « di …».
@@ -76,7 +77,11 @@ export function testoOccasione({ occasione: scelta, migliore, ufficiale }) {
   // The store the price is compared with, when known and not the same store.
   const di = typeof migliore.negozio === "string" && migliore.negozio && migliore.negozio !== scelta.negozio ? ` di ${migliore.negozio}` : "";
   const inPiu = scelta.centesimi - migliore.centesimi;
-  if (scelta.chi === "ufficiale") return parti("Conviene l'ufficiale", restoConviene(migliore, scelta) + (inPiu >= 0 ? di : ""));
+  if (scelta.chi === "ufficiale") {
+    // The official store is itself the best price: it is not named twice.
+    if (inPiu === 0 && migliore.negozio === scelta.negozio) return parti("Conviene l'ufficiale", ` ${euro(scelta.centesimi)}, il prezzo più basso`);
+    return parti("Conviene l'ufficiale", restoConviene(migliore, scelta) + (inPiu >= 0 ? di : ""));
+  }
   if (scelta.chi !== "preferito") return null;
   let resto = "";
   if (inPiu > 0) resto = `, solo ${euro(inPiu)} in più${di}`;
