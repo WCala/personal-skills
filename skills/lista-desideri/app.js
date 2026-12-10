@@ -16,7 +16,7 @@ import {
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { mixColors, textOn } from "./contrasto.js";
-import { inizia, passo, TOCCO_MS } from "./gesti.js";
+import { inizia, passo, TOCCO_MS, entro, MARGINE_MS } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -1998,10 +1998,16 @@ function togliSwipe(g) {
 
 const tornaRiga = (g) => anima(g.li, [{ transform: `translateX(${g.dx}px)` }, { transform: "translateX(0px)" }], 180, "cubic-bezier(.2,.8,.2,1)");
 
-/** An animation that stays at its end until `fineMovimento`; none with reduced motion. */
+/**
+ * An animation that stays at its end until `fineMovimento`; none with reduced motion. It is over
+ * at its end or at its duration plus MARGINE_MS (gesti.js), the first of the two: what follows it
+ * never waits for an animation that does not end. Reduced motion takes the same path, at once.
+ */
 async function anima(nodo, frames, duration, easing) {
-  if (movimentoRidotto() || typeof nodo.animate !== "function") return;
-  await nodo.animate(frames, { duration, easing, fill: "forwards" }).finished.catch(() => {});
+  const animazione = movimentoRidotto() || typeof nodo.animate !== "function"
+    ? null
+    : nodo.animate(frames, { duration, easing, fill: "forwards" });
+  await entro(animazione?.finished, new Promise((fatto) => setTimeout(fatto, duration + MARGINE_MS)));
 }
 
 /** The rows below climb instead of jumping (SPEC, decision 3). */
@@ -2274,7 +2280,9 @@ function apriAnnulla(rim, chiave, posto, fuoco) {
   document.documentElement.classList.add("con-annulla");
   document.body.classList.add("con-annulla");
   if (!movimentoRidotto() && typeof nodo.animate === "function") {
-    nodo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+    // An appearance that does not end is taken away: the notice never stays transparent.
+    const comparsa = nodo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+    entro(comparsa.finished, new Promise((fatto) => setTimeout(fatto, 120 + MARGINE_MS))).then(() => comparsa.cancel());
     annullo.barra = barra.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: resta(rim, performance.now()), easing: "linear", fill: "forwards" });
   }
   annullo.timer = setInterval(batti, 250);

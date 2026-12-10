@@ -6,6 +6,20 @@ export const TOCCO_MS = 400; // tap: finger up within this and under SOGLIA_PX
 export const SOGLIA_PX = 10; // movement that decides the direction
 export const RAPPORTO = 1.5; // horizontal at least this many times the vertical to be a swipe
 
+// What follows an animation (the list drawn again, a row back in place) starts at its end or at
+// its duration plus this margin, the first of the two: an animation that never ends (a window
+// not drawn, an app gone to the background) holds nothing.
+export const MARGINE_MS = 50;
+
+/**
+ * Resolves when `fine` settles (an animation's `finished`; a cancelled one rejects, and that is
+ * an end too) or when `tempo` resolves, the first of the two; at once without an animation.
+ */
+export function entro(fine, tempo) {
+  if (!fine) return Promise.resolve();
+  return Promise.race([Promise.resolve(fine).catch(() => {}), tempo]);
+}
+
 export function margine(larghezza) {
   return Math.min(0.4 * larghezza, 160);
 }
