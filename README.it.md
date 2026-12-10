@@ -213,8 +213,8 @@ skill, 20 MB per file, 60 MB in tutto.
 L'app controlla ogni manifest. Uno non valido non compare nel catalogo: in fondo all'elenco
 delle skill l'app dice quali skill ha ignorato, e perché.
 Un'eccezione, dall'app 0.1.6: un manifest che contiene la chiave
-`$serde_json::private::RawValue`, a qualunque profondità, rende illeggibile l'intero indice, e
-il catalogo mostra un errore al posto delle sue skill.
+`$serde_json::private::RawValue` come prima chiave di un oggetto, a qualunque profondità, rende
+illeggibile l'intero indice, e il catalogo mostra un errore al posto delle sue skill.
 
 ### La pagina
 
