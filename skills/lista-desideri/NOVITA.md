@@ -7,8 +7,8 @@
 - Dopo ogni rimozione, in basso c'è «Annulla» per qualche secondo: rimette il gioco com'era. I
   secondi si scelgono nelle impostazioni (da 3 a 99, all'inizio 5).
 - Swipe sulle righe della lista: verso destra togli il gioco, verso sinistra aggiorni i prezzi.
-  Si accende nelle impostazioni, solo per quel dispositivo; su Android è già acceso. Con lo
-  swipe acceso la riga non ha i bottoni «Aggiorna» e «Togli».
+  Si accende nelle impostazioni, solo per quel dispositivo; su Android è già acceso, e la riga
+  non ha più «Togli» (resta nella scheda).
 - Tenendo il dito su un titolo lungo, il titolo scorre subito e continua a dito alzato.
 - In una riga con più piattaforme, il nome della piattaforma sta a sinistra del suo prezzo.
 - Le edizioni nella riga si leggono «Standard, PC, PS5», con i tipi «Standard: chiavi e

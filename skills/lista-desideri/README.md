@@ -137,8 +137,8 @@ Switch 2.
   precedente, e chiudere la skill anche.
 - **Swipe** (se acceso nelle impostazioni; all'inizio acceso su Android, spento altrove): una
   riga trascinata verso destra oltre il segno si toglie, verso sinistra si aggiorna. Conta solo
-  dove lasci la riga: tornata sotto il segno, non succede nulla. Con lo swipe acceso la riga non
-  ha più i bottoni «Aggiorna» e «Togli». Su Android uno swipe che parte a meno di circa 30 px dal
+  dove lasci la riga: tornata sotto il segno, non succede nulla. Su Android, con lo swipe acceso,
+  la riga non ha «Togli» (resta nella scheda) e tiene «Aggiorna». Su Android uno swipe che parte a meno di circa 30 px dal
   bordo dello schermo è il gesto «Indietro» del sistema, e la riga non lo riceve.
 - Ricerca, ordine e filtri compaiono da due giochi in su.
 - «Aggiorna tutto» e l'aggiornamento automatico seguono l'ordine della lista, deciso quando
@@ -216,8 +216,8 @@ Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
   questa cifra in più del prezzo migliore, il gioco è segnato «Conviene». All'inizio 5,99 €.
 - **Secondi per annullare una rimozione**: quanto resta «Annulla» dopo una rimozione, da 3 a
   99. All'inizio 5.
-- **Swipe sulle righe della lista**: acceso, una riga si toglie o si aggiorna trascinandola, e
-  non ha i bottoni. Vale solo per il dispositivo su cui lo cambi: non va sugli altri e non
+- **Swipe sulle righe della lista**: acceso, una riga si toglie o si aggiorna trascinandola (su
+  Android senza «Togli» nella riga). Vale solo per il dispositivo su cui lo cambi: non va sugli altri e non
   entra nel backup. All'inizio acceso su Android, spento altrove.
 - **Negozi**, in una pagina sua: in cima i negozi ufficiali delle console (fissi), poi quelli
   per PC e i negozi di chiavi, da segnare con la spunta o con la x (vedi «I negozi»). Al
