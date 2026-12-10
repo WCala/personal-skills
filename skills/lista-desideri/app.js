@@ -2550,7 +2550,7 @@ function disegnaLista() {
           return rigaBlocco(sola, true);
         } catch {
           return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-            bottone("quieto", "Togli", (evento) => togliRiga([voce], "Una voce", null, postoDi(evento.currentTarget.closest(".voce"))), { fuoco: `togli:${sola.gruppo}|` }));
+            bottone("quieto", "Togli", (evento) => togliRiga([voce], "Un elemento", null, postoDi(evento.currentTarget.closest(".voce"))), { fuoco: `togli:${sola.gruppo}|` }));
         }
       });
     }

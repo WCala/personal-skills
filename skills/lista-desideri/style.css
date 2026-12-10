@@ -404,6 +404,8 @@ body[data-vista="scheda"] #cerca { display: none; }
    WebView 101–104 lack; at rest nothing is cut, so focus rings at the edges stay whole. */
 .corpo-lista.taglia-lato { overflow-x: clip; }
 .swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* Tab scrolls a button of a row just into view: room for its focus ring (3 + 2 px) under it too. */
+.voce button { scroll-margin-block: 8px; }
 /* A row that is leaving takes no pointer: no second removal, no sheet of a game just gone. */
 .voce.uscente, .voce.uscente * { pointer-events: none; }
 .voce.trascinata {
