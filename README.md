@@ -473,12 +473,14 @@ than to the user, such as gestures on a phone, an entry can say `"scope": "devic
 - The value stays on this device: it does not sync, it is not in the backup, and importing or
   restoring a backup does not change it. Under the entry the app says «Vale solo su questo
   dispositivo.».
+- The app never copies the value off the device, but the skill receives it: if the skill saves
+  it in its own data, it travels with them. As with every setting, never put a secret in it.
 - `get()` and `set()` do not change: the skill reads and writes the entry like any other.
 - An entry never changed has its `platformDefault` for the platform the app runs on, otherwise
   its `default`.
 - A manifest with `scope` needs `minAppVersion` at least `"0.1.6"`, otherwise it is rejected.
-- If a new version moves an entry to the device, its value starts again from the default
-  there. The value it had before stays in the skill's synced settings, unused: if a later
+- If a new version gives `scope` to an entry that already exists, its value starts again from
+  the default on every device. The value it had before stays in the skill's synced settings, unused: if a later
   version makes the entry a normal one again, that value counts again. If a version moves an
   entry from the device back to normal, the value kept on the device goes, and the entry has
   the synced value from before, if there is one, otherwise the default.

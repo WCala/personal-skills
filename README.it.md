@@ -483,12 +483,14 @@ un dispositivo più che all'utente, come i gesti su un telefono, una voce può d
 - Il valore resta su questo dispositivo: non si sincronizza, non entra nel backup, e
   importare o ripristinare un backup non lo cambia. Sotto la voce l'app scrive «Vale solo su
   questo dispositivo.».
+- L'app non copia mai il valore fuori dal dispositivo, ma la skill lo riceve: se lo salva nei
+  suoi dati, viaggia con quelli. Come in ogni impostazione, non metterci mai un segreto.
 - `get()` e `set()` non cambiano: la skill legge e scrive la voce come ogni altra.
 - Una voce mai cambiata vale il suo `platformDefault` per la piattaforma su cui gira l'app,
   altrimenti il suo `default`.
 - Un manifest con `scope` vuole `minAppVersion` almeno `"0.1.6"`, altrimenti è rifiutato.
-- Se una versione nuova sposta una voce sul dispositivo, lì il suo valore riparte dal
-  predefinito. Il valore di prima resta nelle impostazioni della skill che si sincronizzano,
+- Se una versione nuova dà `scope` a una voce che esiste già, il suo valore riparte dal
+  predefinito su ogni dispositivo. Il valore di prima resta nelle impostazioni della skill che si sincronizzano,
   inutilizzato: se una versione successiva riporta la voce a normale, torna a valere. Se una
   versione riporta una voce dal dispositivo a normale, il valore tenuto sul dispositivo se ne
   va, e la voce ha il valore sincronizzato di prima, se c'è, altrimenti il predefinito.
