@@ -1974,6 +1974,11 @@ function fineMovimento(g) {
     g.li.style.removeProperty("--dx");
     for (const animazione of g.li.getAnimations?.() ?? []) animazione.cancel();
   }
+  liberaLista();
+}
+
+/** No row is moving any more: the list postponed while it moved is drawn now. */
+function liberaLista() {
   rigaInMovimento = false;
   if (ridisegnoRimandato) {
     ridisegnoRimandato = false;
@@ -2384,10 +2389,15 @@ async function rimettiTutto() {
 async function riapriSpazio(li) {
   const stile = getComputedStyle(li);
   const a = { height: `${li.offsetHeight}px`, paddingBottom: stile.paddingBottom, borderBottomWidth: stile.borderBottomWidth };
+  // The change of the archive made by «Annulla» arrives after this redraw: while the row opens
+  // the list is not drawn again, or the row would be replaced by one already open.
+  const mia = !rigaInMovimento;
+  rigaInMovimento = true;
   li.style.overflow = "hidden";
   await anima(li, [{ height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" }, a], 160, "ease-out");
   for (const animazione of li.getAnimations?.() ?? []) animazione.cancel();
   li.style.overflow = "";
+  if (mia) liberaLista();
 }
 
 // Search and filters of the list (ordine.js): they last as long as the skill is open.
