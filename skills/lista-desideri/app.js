@@ -6,7 +6,7 @@
 // the platforms of a game in piattaforme.js, search, filters and order of the list in ordine.js.
 
 import { creaAggiornatore } from "./aggiorna.js";
-import { SECONDI, bottone as testoBottone, daRimettere, pausa, resta, riprendi, rimozione as nuovaRimozione, scaduta, secondi, testi } from "./annulla.js";
+import { SECONDI, bottone as testoBottone, pausa, resta, riprendi, rimetti, rimozione as nuovaRimozione, scaduta, secondi, testi, togli } from "./annulla.js";
 import { backStep } from "./back.js";
 import {
   altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
@@ -1990,6 +1990,8 @@ function liberaLista() {
 function togliSwipe(g) {
   const { voci, titolo } = datiRiga.get(g.li);
   const rimozione = togliRiga(voci, titolo, g.chiave, postoDi(g.li));
+  // After the call: its first step still counts this row to find the focus. Next removals skip it.
+  g.li.classList.add("uscente");
   // If it fails the redraw puts the row back; if it works the redraw takes it away.
   ridisegnoRimandato = true;
   muovi(g, async () => {
@@ -2026,9 +2028,14 @@ function chiudiSpazio(li) {
 /** The «Togli» button of a row: the same closing of the space, without the exit to the side. */
 async function togliConChiusura(li, voci, titolo, chiave) {
   const posto = postoDi(li);
-  if (rigaInMovimento) return togliRiga(voci, titolo, chiave, posto);
+  if (rigaInMovimento) {
+    const altra = togliRiga(voci, titolo, chiave, posto);
+    li.classList.add("uscente"); // after the call, as in togliSwipe
+    return altra;
+  }
   rigaInMovimento = true;
   const rimozione = togliRiga(voci, titolo, chiave, posto);
+  li.classList.add("uscente");
   await Promise.all([chiudiSpazio(li), rimozione]);
   rigaInMovimento = false;
   ridisegnoRimandato = false;
@@ -2207,8 +2214,8 @@ function misuraPresto(tempi) {
 addEventListener("resize", () => misuraPresto(tempiTitoli()));
 document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
-/** The place of a row among the rows of the list. */
-const postoDi = (li) => [...corpoLista.querySelectorAll(".voce")].indexOf(li);
+/** The place of a row among the rows of the list that are not leaving it (`uscente`). */
+const postoDi = (li) => [...corpoLista.querySelectorAll(".voce:not(.uscente)")].indexOf(li);
 
 /** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
 async function togliRiga(voci, titolo, chiave, posto) {
@@ -2221,32 +2228,15 @@ async function togliRiga(voci, titolo, chiave, posto) {
 
 /**
  * Removes some entries: every platform of a game, or the two editions of one platform.
- * Returns what it took away, to put it back: the documents and the covers it deleted.
+ * Returns what it took away, to put it back (togli, annulla.js): the documents and the covers
+ * it deleted, the keys of the covers nobody uses and the errors. A cover stays when a document
+ * of the list as the archive holds it after the deletions still has its key: so a list from
+ * another device that arrived meanwhile keeps its covers, and one not arrived yet is not known.
  */
 async function togliTutte(voci) {
-  const gone = new Set(voci.map((v) => v.id));
-  await Promise.all(voci.map((v) => desideri.delete(v.id)));
-  const copertineTolte = [];
-  await Promise.all(voci.map((voce) => dropCover(voce, gone, copertineTolte)));
-  return { voci: voci.map(({ id, data }) => ({ id, data })), copertine: copertineTolte };
-}
-
-/**
- * The cover of a game this device removed, when no other edition of it stays in the list.
- * Only here: a cover is never deleted because a list from another device has not arrived yet.
- * Its document is read before it goes and added to `tolte`.
- */
-async function dropCover(voce, gone, tolte) {
-  const key = coverKey(voce?.data);
-  if (!key || lista.some((v) => !gone.has(v.id) && coverKey(v.data) === key)) return;
-  coverRequests?.forget(key);
-  try {
-    const doc = await copertine.get(key);
-    if (doc && !tolte.some((c) => c.key === key)) tolte.push({ key, data: doc.data });
-  } catch {
-    // Without its document the cover goes all the same, and «Annulla» cannot bring it back.
-  }
-  copertine.delete(key).catch(() => {});
+  const tolte = await togli(voci, { desideri, copertine, chiaveCopertina: coverKey });
+  for (const key of tolte.libere) coverRequests?.forget(key);
+  return tolte;
 }
 
 // ---- L'avviso «Annulla» ------------------------------------------------------
@@ -2266,6 +2256,8 @@ const avvisoAnnulla = (() => {
 
 /** The open notice: { rim (the removal, as annulla.js keeps it), chiave, posto, timer, barra, rimettendo }. */
 let annullo = null;
+/** Counts the removals: only the last one opens a notice, an earlier one stays final. */
+let ultimaRimozione = 0;
 
 /** The button says the seconds left only with reduced motion; its accessible name is always «Annulla». */
 function scriviBottone() {
@@ -2294,6 +2286,9 @@ function apriAnnulla(rim, chiave, posto, fuoco) {
   announceWait(frasi.annuncio);
   // The focus was in the row that is gone: it goes to «Annulla», not nowhere.
   if (fuoco) pulsante.focus({ preventScroll: true });
+  // A notice that replaces another while the keyboard focus is already on the button gets no
+  // `focus` event: the time must stop all the same (SPEC, decision 8).
+  if (document.activeElement === pulsante && pulsante.matches(":focus-visible")) fermaConto(true, "fuoco");
 }
 
 function chiudiAnnulla() {
@@ -2317,7 +2312,7 @@ function batti() {
 /** The time is over: the removal stays. The focus on «Annulla» goes to a row first, never nowhere. */
 function scadenza() {
   if (document.activeElement === avvisoAnnulla.pulsante) {
-    const righe = document.body.dataset.vista === "lista" && annullo.posto !== null ? corpoLista.querySelectorAll(".voce") : [];
+    const righe = document.body.dataset.vista === "lista" && annullo.posto !== null ? corpoLista.querySelectorAll(".voce:not(.uscente)") : [];
     // The row that took the place of the one removed, the one before it if that was the last.
     const riga = righe[Math.min(annullo.posto, righe.length - 1)];
     (riga?.querySelector(".gioco") ?? $("testo")).focus();
@@ -2344,9 +2339,16 @@ avvisoAnnulla.pulsante.addEventListener("click", () => rimettiTutto());
 /** Removes entries and opens the notice that can undo it; whoever calls handles the errors. */
 async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
   // Before the removal: was the focus inside the row that goes?
-  const fuoco = posto !== null && document.activeElement?.closest?.(".voce") === corpoLista.querySelectorAll(".voce")[posto];
-  const tolte = await togliTutte(voci);
-  apriAnnulla(nuovaRimozione({ ...tolte, titolo, piattaforma, secondi: contesto.annullaSecondi, t: performance.now() }), chiave, posto, fuoco);
+  const mia = ++ultimaRimozione;
+  const fuoco = posto !== null && document.activeElement?.closest?.(".voce") === corpoLista.querySelectorAll(".voce:not(.uscente)")[posto];
+  const { errori, ...tolte } = await togliTutte(voci);
+  // Nothing was taken away and something failed: the caller shows the error.
+  if (tolte.voci.length === 0 && errori.length) throw errori[0];
+  // A removal started after this one: this stays final, without a notice.
+  if (tolte.voci.length && mia === ultimaRimozione) {
+    apriAnnulla(nuovaRimozione({ voci: tolte.voci, copertine: tolte.copertine, titolo, piattaforma, secondi: contesto.annullaSecondi, t: performance.now() }), chiave, posto, fuoco);
+  }
+  if (errori.length) avvisa(`La lista non è stata salvata: ${errori[0].message}`, true);
 }
 
 /** «Annulla»: puts back what is not back already (a document that came back is never overwritten). */
@@ -2355,16 +2357,11 @@ async function rimettiTutto() {
   if (!corrente || corrente.rimettendo) return;
   corrente.rimettendo = true;
   const { rim, chiave } = corrente;
-  try {
-    const presenti = { voci: new Set(), copertine: new Set() };
-    for (const v of rim.voci) if (await desideri.get(v.id)) presenti.voci.add(v.id);
-    for (const c of rim.copertine) if (await copertine.get(c.key)) presenti.copertine.add(c.key);
-    const mancano = daRimettere(rim, presenti);
-    await Promise.all(mancano.voci.map((v) => desideri.put(v.id, v.data)));
-    await Promise.all(mancano.copertine.map((c) => copertine.put(c.key, c.data)));
-  } catch (errore) {
-    if (annullo === corrente) chiudiAnnulla();
-    avvisa(`La lista non è stata salvata: ${errore.message}`, true);
+  // `rimetti` does not reject; the notice and the record stay if something failed, to try again.
+  const { errori } = await rimetti(rim, { desideri, copertine });
+  if (errori.length) {
+    corrente.rimettendo = false;
+    avvisa(`La lista non è stata salvata: ${errori[0].message}`, true);
     return;
   }
   if (annullo === corrente) chiudiAnnulla();
