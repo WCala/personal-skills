@@ -18,6 +18,8 @@
   --inchiostro: #14232b;
   --grigio: #55646c;
   --linea: #e2e8eb;
+  /* The circle of a swipe and the bar of «Annulla»; mixColors(…, 0.8) in app.js mirrors it. */
+  --accento-scuro: color-mix(in srgb, var(--gp-accent) 80%, var(--inchiostro));
   --titoli: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
   --testo: "Figtree", system-ui, sans-serif;
   color-scheme: light;
@@ -402,6 +404,8 @@ body[data-vista="scheda"] #cerca { display: none; }
    WebView 101–104 lack; at rest nothing is cut, so focus rings at the edges stay whole. */
 .corpo-lista.taglia-lato { overflow-x: clip; }
 .swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* A row that is leaving takes no pointer: no second removal, no sheet of a game just gone. */
+.voce.uscente, .voce.uscente * { pointer-events: none; }
 .voce.trascinata {
   position: relative; z-index: 1; background: #fff; border-radius: 10px;
   transform: translateX(var(--dx, 0px));
@@ -423,7 +427,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .binario .parola { display: none; }
 .binario .lato:is(.acceso, .bloccato) .parola { display: inline; }
 .binario .lato.acceso .disegno {
-  background: color-mix(in srgb, var(--gp-accent) 80%, var(--inchiostro)); color: var(--testo-cerchio, #fff);
+  background: var(--accento-scuro); color: var(--testo-cerchio, #fff);
 }
 @keyframes cerchio-entra { from { transform: scale(0.8); } to { transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -451,12 +455,12 @@ body[data-vista="scheda"] #cerca { display: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .annulla .quieto {
-  flex: none; margin: 0; min-height: 44px; min-width: 44px; font-weight: 600;
+  flex: none; margin: 0; min-height: 44px; min-width: 44px;
   color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
 }
 .annulla-barra {
   position: absolute; left: 0; right: 0; bottom: 0; height: 4px; transform-origin: left;
-  background: color-mix(in srgb, var(--gp-accent) 80%, var(--inchiostro));
+  background: var(--accento-scuro);
 }
 /* The last row and its buttons stay reachable, also with Tab (2.4.11): room under the list and under the scroll. */
 .con-annulla main { padding-bottom: var(--annulla-alto); }

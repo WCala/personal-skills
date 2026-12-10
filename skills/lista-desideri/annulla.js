@@ -68,14 +68,22 @@ export function bottone(stato, t) {
   return `Annulla (${Math.max(1, Math.ceil(mancano / 1000))} s)`;
 }
 
-export function daRimettere(stato, presenti) {
-  return {
-    voci: structuredClone(stato.voci.filter((v) => !presenti.voci.has(v.id))),
-    copertine: structuredClone(stato.copertine.filter((c) => !presenti.copertine.has(c.key))),
-  };
-}
-
 const motivo = (e) => (e instanceof Error ? e : new Error(String(e)));
+
+/** Reads and deletes each key, all at once; returns { chiave, data } of what was there, failures in `errori`. */
+async function cancella(raccolta, chiavi, errori) {
+  const fatti = [];
+  for (const esito of await Promise.allSettled(chiavi.map(async (chiave) => {
+    const doc = await raccolta.get(chiave);
+    if (!doc) return null;
+    await raccolta.delete(chiave);
+    return { chiave, data: doc.data };
+  }))) {
+    if (esito.status === "rejected") errori.push(motivo(esito.reason));
+    else if (esito.value) fatti.push(esito.value);
+  }
+  return fatti;
+}
 
 /**
  * Deletes the entries and, of their covers, the ones no document of the list uses any more.
@@ -85,15 +93,7 @@ const motivo = (e) => (e instanceof Error ? e : new Error(String(e)));
  */
 export async function togli(voci, { desideri, copertine, chiaveCopertina }) {
   const errori = [];
-  const tolte = (await Promise.allSettled(voci.map(async ({ id }) => {
-    const doc = await desideri.get(id);
-    if (!doc) return null;
-    await desideri.delete(id);
-    return { id, data: doc.data };
-  }))).flatMap((esito) => {
-    if (esito.status === "rejected") errori.push(motivo(esito.reason));
-    return esito.status === "fulfilled" && esito.value ? [esito.value] : [];
-  });
+  const tolte = (await cancella(desideri, voci.map((v) => v.id), errori)).map(({ chiave, data }) => ({ id: chiave, data }));
 
   const chiavi = [...new Set(tolte.map((v) => chiaveCopertina(v.data)).filter(Boolean))];
   const libere = [];
@@ -108,15 +108,7 @@ export async function togli(voci, { desideri, copertine, chiaveCopertina }) {
     if (rimaste) {
       const usate = new Set(rimaste.map((d) => chiaveCopertina(d.data)).filter(Boolean));
       libere.push(...chiavi.filter((k) => !usate.has(k)));
-      for (const esito of await Promise.allSettled(libere.map(async (key) => {
-        const doc = await copertine.get(key);
-        if (!doc) return null;
-        await copertine.delete(key);
-        return { key, data: doc.data };
-      }))) {
-        if (esito.status === "rejected") errori.push(motivo(esito.reason));
-        else if (esito.value) copertineTolte.push(esito.value);
-      }
+      for (const { chiave, data } of await cancella(copertine, libere, errori)) copertineTolte.push({ key: chiave, data });
     }
   }
   return { voci: tolte, copertine: copertineTolte, libere, errori };

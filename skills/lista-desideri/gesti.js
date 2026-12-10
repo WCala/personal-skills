@@ -51,6 +51,7 @@ export function passo(gesto, fatto) {
 }
 
 const ferma = (gesto) => (gesto.titolo ? [{ tipo: "ferma-titolo" }] : []);
+const finisce = (azioni) => (gesto) => ({ stato: { ...gesto, nome: "finito" }, azioni });
 
 function lunga(gesto, t) {
   return gesto.puntatore === "touch" && t - gesto.t0 >= TOCCO_MS;
@@ -98,16 +99,12 @@ function muoviPresa(gesto, fatto) {
   return r.stato.nome === "perso" ? { stato: gesto, azioni: [] } : r;
 }
 
-function rilascioPresa(gesto) {
-  return { stato: { ...gesto, nome: "finito" }, azioni: [{ tipo: "niente-clic" }] };
-}
+const rilascioPresa = finisce([{ tipo: "niente-clic" }]);
 
+// A mouse is never held (lunga) and never runs the title (ferma): a tap, as a short touch.
 function suPremuto(gesto, fatto) {
-  if (gesto.puntatore === "mouse") {
-    return { stato: { ...gesto, nome: "finito" }, azioni: [{ tipo: "tocco" }] };
-  }
   if (lunga(gesto, fatto.t)) return rilascioPresa(gesto);
-  return { stato: { ...gesto, nome: "finito" }, azioni: [...ferma(gesto), { tipo: "tocco" }] };
+  return finisce([...ferma(gesto), { tipo: "tocco" }])(gesto);
 }
 
 function suSwipe(gesto, fatto) {
@@ -116,10 +113,8 @@ function suSwipe(gesto, fatto) {
   let azione = { tipo: "torna" };
   if (oltre && dx > 0) azione = { tipo: "togli" };
   else if (oltre && dx < 0 && gesto.aggiornabile) azione = { tipo: "aggiorna" };
-  return { stato: { ...gesto, nome: "finito" }, azioni: [{ tipo: "niente-clic" }, azione] };
+  return finisce([{ tipo: "niente-clic" }, azione])(gesto);
 }
-
-const finisce = (azioni) => (gesto) => ({ stato: { ...gesto, nome: "finito" }, azioni });
 
 // One table per state: new states or targets add entries, not branches.
 const TRANSIZIONI = {
