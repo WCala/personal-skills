@@ -1,5 +1,24 @@
 # Novità della Lista desideri
 
+## 1.2.4
+
+### Cosa cambia per te
+
+- Dopo ogni rimozione, in basso c'è «Annulla» per qualche secondo: rimette il gioco com'era. I
+  secondi si scelgono nelle impostazioni (da 3 a 99, all'inizio 5).
+- Swipe sulle righe della lista: verso destra togli il gioco, verso sinistra aggiorni i prezzi.
+  Si accende nelle impostazioni, solo per quel dispositivo; su Android è già acceso. Con lo
+  swipe acceso la riga non ha i bottoni «Aggiorna» e «Togli».
+- Tenendo il dito su un titolo lungo, il titolo scorre subito e continua a dito alzato.
+- In una riga con più piattaforme, il nome della piattaforma sta a sinistra del suo prezzo.
+- Le edizioni nella riga si leggono «Standard, PC, PS5», con i tipi «Standard: chiavi e
+  account, PS5».
+- Il confronto di «Conviene» dice con quale negozio: «solo 2,50 € in più di GAMESEAL».
+  «(preferito)» non c'è più nella frase.
+- Con una sola piattaforma, anche il prezzo apre la scheda; «Togli» sta sotto «Aggiorna».
+- «Negozi» ha una pagina sua nelle impostazioni della skill.
+- Serve Personal 0.1.6.
+
 ## 1.2.3
 
 ### Cosa cambia per te

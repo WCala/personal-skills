@@ -1,8 +1,8 @@
 {
   "id": "lista-desideri",
   "name": "Lista desideri",
-  "version": "1.2.3",
-  "minAppVersion": "0.1.4",
+  "version": "1.2.4",
+  "minAppVersion": "0.1.6",
   "resetDataBelow": "1.2.0",
   "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
   "author": "WCala",
@@ -18,11 +18,13 @@
       "description": "I giochi in lista con il prezzo migliore e quello ufficiale, in centesimi di euro"
     }
   ],
+  "settingsPages": [{ "id": "negozi", "label": "Negozi" }],
   "settings": [
     {
       "id": "negozi",
       "type": "marks",
       "label": "Negozi",
+      "page": "negozi",
       "groups": [
         { "id": "playstation", "label": "PlayStation", "note": "PS4, PS5" },
         { "id": "xbox", "label": "Xbox", "note": "Xbox One, Xbox Series X|S" },
@@ -38,6 +40,22 @@
       "default": 5.99,
       "min": 0,
       "max": 50
+    },
+    {
+      "id": "annulla-secondi",
+      "type": "number",
+      "label": "Secondi per annullare una rimozione",
+      "default": 5,
+      "min": 3,
+      "max": 99
+    },
+    {
+      "id": "swipe-lista",
+      "type": "boolean",
+      "label": "Swipe sulle righe della lista",
+      "default": false,
+      "scope": "device",
+      "platformDefault": { "android": true }
     }
   ]
 }
