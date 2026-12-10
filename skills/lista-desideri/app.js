@@ -1818,8 +1818,12 @@ function aggiornaRiga(pagine) {
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
-/** The list is drawn again once the moving row has finished (disegnaLista). */
-let rigaInMovimento = false;
+/**
+ * How many rows are moving (a swipe, a «Togli» closing its space, a row put back opening it):
+ * the list is drawn again once none is (disegnaLista). A count, not a flag: the first movement
+ * that ends must not redraw the list under one still running.
+ */
+let righeInMovimento = 0;
 let ridisegnoRimandato = false;
 /** The title a finger holds: the focus key of its row, which has `held` (CSS). */
 let titoloTenuto = null;
@@ -1847,7 +1851,15 @@ function tieniTitolo(chiave) {
 
 /** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
 function iniziaGesto(evento, riga) {
-  if (gesto) return;
+  // The same pointer goes down again: the release of the gesture before was lost (a mouse
+  // released outside the frame). That gesture is cancelled, as the system would do.
+  const prima = gesto;
+  if (prima?.id === evento.pointerId) {
+    passa(prima, { tipo: "annulla", t: performance.now() });
+    if (!prima.finito) smetti(prima);
+  }
+  // A row that is leaving is not a row to act on: a second removal of it would take the notice.
+  if (gesto || riga.classList.contains("uscente")) return;
   const mouse = evento.pointerType === "mouse";
   if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
   const chiave = riga.querySelector(".gioco")?.dataset.fuoco;
@@ -1944,7 +1956,7 @@ function iniziaSwipe(g) {
   const li = trovaRiga(g.chiave);
   if (!li) return;
   g.li = li;
-  rigaInMovimento = true;
+  righeInMovimento++;
   try {
     // Not at the pointerdown: the click of a button would go to the row.
     li.setPointerCapture(g.id);
@@ -1979,10 +1991,10 @@ function fineMovimento(g) {
   liberaLista();
 }
 
-/** No row is moving any more: the list postponed while it moved is drawn now. */
+/** A row has stopped moving: once none is, the list postponed while they moved is drawn now. */
 function liberaLista() {
-  rigaInMovimento = false;
-  if (ridisegnoRimandato) {
+  righeInMovimento--;
+  if (righeInMovimento === 0 && ridisegnoRimandato) {
     ridisegnoRimandato = false;
     ridisegna();
   }
@@ -2029,19 +2041,21 @@ function chiudiSpazio(li) {
 
 /** The «Togli» button of a row: the same closing of the space, without the exit to the side. */
 async function togliConChiusura(li, voci, titolo, chiave) {
+  // A double click: the row is leaving already.
+  if (li.classList.contains("uscente")) return;
   const posto = postoDi(li);
-  if (rigaInMovimento) {
+  if (righeInMovimento) {
     const altra = togliRiga(voci, titolo, chiave, posto);
     li.classList.add("uscente"); // after the call, as in togliSwipe
     return altra;
   }
-  rigaInMovimento = true;
+  righeInMovimento++;
   const rimozione = togliRiga(voci, titolo, chiave, posto);
   li.classList.add("uscente");
   await Promise.all([chiudiSpazio(li), rimozione]);
-  rigaInMovimento = false;
-  ridisegnoRimandato = false;
-  ridisegna();
+  // Drawn now, or at the end of a movement that started meanwhile.
+  ridisegnoRimandato = true;
+  liberaLista();
 }
 
 const DISEGNI = {
@@ -2397,13 +2411,12 @@ async function riapriSpazio(li) {
   const a = { height: `${li.offsetHeight}px`, paddingBottom: stile.paddingBottom, borderBottomWidth: stile.borderBottomWidth };
   // The change of the archive made by «Annulla» arrives after this redraw: while the row opens
   // the list is not drawn again, or the row would be replaced by one already open.
-  const mia = !rigaInMovimento;
-  rigaInMovimento = true;
+  righeInMovimento++;
   li.style.overflow = "hidden";
   await anima(li, [{ height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" }, a], 160, "ease-out");
   for (const animazione of li.getAnimations?.() ?? []) animazione.cancel();
   li.style.overflow = "";
-  if (mia) liberaLista();
+  liberaLista();
 }
 
 // Search and filters of the list (ordine.js): they last as long as the skill is open.
@@ -2494,7 +2507,7 @@ const corpoLista = el("div", { className: "corpo-lista" });
 
 function disegnaLista() {
   // A row is moving: the list is drawn when it has finished (fineMovimento).
-  if (rigaInMovimento) {
+  if (righeInMovimento) {
     ridisegnoRimandato = true;
     return;
   }
