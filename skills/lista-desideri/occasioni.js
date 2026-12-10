@@ -73,8 +73,8 @@ export function testoOccasione({ occasione: scelta, migliore, ufficiale }) {
   // A document written by 1.2.2 can have a deal on a price of 0: no text for it.
   if (!prezzo(scelta) || !Number.isSafeInteger(migliore?.centesimi) || migliore.centesimi <= 0) return null;
   const parti = (etichetta, resto) => ({ etichetta, testo: scelta.negozio + resto, negozio: scelta.negozio, resto });
-  // The store the price is compared with, when known.
-  const di = typeof migliore.negozio === "string" && migliore.negozio ? ` di ${migliore.negozio}` : "";
+  // The store the price is compared with, when known and not the same store.
+  const di = typeof migliore.negozio === "string" && migliore.negozio && migliore.negozio !== scelta.negozio ? ` di ${migliore.negozio}` : "";
   const inPiu = scelta.centesimi - migliore.centesimi;
   if (scelta.chi === "ufficiale") return parti("Conviene l'ufficiale", restoConviene(migliore, scelta) + (inPiu >= 0 ? di : ""));
   if (scelta.chi !== "preferito") return null;
