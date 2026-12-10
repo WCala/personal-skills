@@ -14,7 +14,8 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
-import { textOn } from "./contrasto.js";
+import { mixColors, textOn } from "./contrasto.js";
+import { inizia, passo, TOCCO_MS } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -233,12 +234,14 @@ let shopIds = new Set();
 // impostazioni della skill, che l'utente vede nelle Impostazioni dell'app), i nomi dei negozi
 // dell'archivio e quali di loro si possono segnare. Se il paese cambia l'app ricarica la
 // skill; un negozio si evita anche da qui, con «Evita».
-let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set() };
+let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set(), swipe: false, android: false };
 
 /** Le impostazioni della skill, come le dà l'app, dentro `contesto`. */
 function usaImpostazioni(valori) {
   const segni = valori.negozi && typeof valori.negozi === "object" ? valori.negozi : {};
-  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]) };
+  // The default for the platform is the app's: here only what it gives.
+  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]), swipe: valori["swipe-lista"] === true };
+  document.body.classList.toggle("swipe", contesto.swipe);
 }
 
 /** The shops of the archive as they are used: a numeric id and a name the app would show. */
@@ -298,10 +301,17 @@ function inkForChips(theme) {
   // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
   if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
   else document.documentElement.style.removeProperty("--testo-gettone");
+  // The drawing in the circle of a swipe: on the accent darkened as the CSS does (80% accent, 20% ink).
+  const cerchio = mixColors(theme?.accent, "#14232b", 0.8);
+  const testoCerchio = cerchio && textOn(cerchio, ["#ffffff", "#14232b"]);
+  if (testoCerchio) document.documentElement.style.setProperty("--testo-cerchio", testoCerchio);
+  else document.documentElement.style.removeProperty("--testo-cerchio");
 }
 
 try {
-  inkForChips((await personal.ready())?.theme);
+  const ctx = await personal.ready();
+  contesto = { ...contesto, android: ctx?.platform === "android" };
+  inkForChips(ctx?.theme);
   personal.app.onThemeChange?.(inkForChips);
   if (typeof personal.settings?.setOptions !== "function" || typeof personal.app.paese !== "function") {
     throw new Error("serve una versione più recente di Personal. Aggiorna l'app e riapri la Lista desideri.");
@@ -440,6 +450,7 @@ let asking = 0;
 let ridisegna = () => {};
 
 function cambiaVista(nomeVista, comeRidisegnare) {
+  fermaTitolo();
   // Leaving the results: their observer (and with it the old list) goes, and so does the countdown.
   stopCountdown();
   // Leaving a game's sheet: the pages of its other platforms still on their way are no longer
@@ -1732,13 +1743,12 @@ function rigaBlocco(blocco, sola = false) {
   const titolo = copertina.titolo ?? "";
   const gioco = rigaGioco(
     { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio, nastro: true },
-    () => {
-      // A row held down does not open the sheet (holdRow).
-      if (!(presaLunga.fuoco === fuoco && Date.now() < presaLunga.fino)) apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco);
-    },
+    // The click after a hold or a swipe never gets here (the click listener of the gesture).
+    () => apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco),
     fuoco,
   );
-  holdRow(gioco);
+  gioco.querySelector(".copertina").draggable = false;
+  if (titoloTenuto === fuoco) gioco.classList.add("held");
   gioco.querySelector(".titolo-riga").dataset.gruppo = blocco.gruppo;
 
   // Under the title, the long sentence of «Conviene»: who makes it worth it, with the seal after
@@ -1760,16 +1770,28 @@ function rigaBlocco(blocco, sola = false) {
     textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
   });
   const piede = el("div", { className: "piede" }, situazione,
-    bottone("quieto", "Aggiorna", () => aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true })))), {
+    bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
       fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
     }),
-    bottone("quieto", "Togli", () => togliTutte(voci).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), {
+    // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
+    contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci), {
       fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
     }));
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
-  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
+  const li = el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
+  datiRiga.set(li, { voci, pagine });
+  li.addEventListener("pointerdown", (evento) => iniziaGesto(evento, li));
+  // The long press of a finger opens no menu; a drag starts no image drag.
+  li.addEventListener("contextmenu", (evento) => { if (gesto?.stato.puntatore === "touch") evento.preventDefault(); });
+  li.addEventListener("dragstart", (evento) => evento.preventDefault());
+  return li;
+}
+
+/** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
+function aggiornaRiga(pagine) {
+  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1779,45 +1801,261 @@ function rigaBlocco(blocco, sola = false) {
 // to left, in a loop with a short stop, only while it is looked at: the pointer over the row
 // (where there is one), a finger holding the row, the keyboard focus on it (Cala, 08/12/2026:
 // before, it ran by itself and stopped under the pointer). Left, it is still at its start again.
-// A row held down does not open the sheet, select its text or open the system menu; a short tap
+// A row held down does not open the sheet, select its text or open the system menu (the click after a hold is discarded); a short tap
 // opens it. With reduced motion it never runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
-// How long a press must last to be a hold, not a tap.
-const PRESA_MS = 450;
-// The row a finger holds now (`fuoco`), and the row just held: until `fino` its click is not a tap.
-let presa = null;
-let presaLunga = { fuoco: null, fino: 0 };
+/** The list is drawn again once the moving row has finished (disegnaLista). */
+let rigaInMovimento = false;
+let ridisegnoRimandato = false;
+/** The title a finger holds: the focus key of its row, which has `held` (CSS). */
+let titoloTenuto = null;
+// Until this instant a click is the end of a hold or a swipe, not a tap (see the click listener).
+let scartaClic = 0;
+// The gesture in progress, if any (iniziaGesto).
+let gesto = null;
+// What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
+const datiRiga = new WeakMap();
 
-/** The row held by a finger: `held` once the press is a hold (its title runs, CSS). */
-function holdRow(riga) {
-  riga.addEventListener("pointerdown", (evento) => {
-    if (evento.pointerType === "mouse") return;
-    lasciaPresa();
-    const timer = setTimeout(() => {
-      if (!presa) return;
-      presa.lunga = true;
-      // The row as it is now: the list may have been drawn again meanwhile.
-      corpoLista.querySelector(`.gioco[data-fuoco="${CSS.escape(presa.fuoco)}"]`)?.classList.add("held");
-    }, PRESA_MS);
-    presa = { fuoco: riga.dataset.fuoco, lunga: false, timer };
+const movimentoRidotto = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The row as it is now: the list may have been drawn again since the finger went down. */
+const trovaRiga = (chiave) => corpoLista.querySelector(`.gioco[data-fuoco="${CSS.escape(chiave)}"]`)?.closest(".voce") ?? null;
+
+function fermaTitolo() {
+  titoloTenuto = null;
+  for (const riga of corpoLista.querySelectorAll(".gioco.held")) riga.classList.remove("held");
+}
+
+function tieniTitolo(chiave) {
+  fermaTitolo();
+  titoloTenuto = chiave;
+  trovaRiga(chiave)?.querySelector(".gioco")?.classList.add("held");
+}
+
+/** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
+function iniziaGesto(evento, riga) {
+  if (gesto) return;
+  const mouse = evento.pointerType === "mouse";
+  if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
+  const chiave = riga.querySelector(".gioco")?.dataset.fuoco;
+  const dati = datiRiga.get(riga);
+  if (!chiave || !dati) return;
+  const { stato, azioni } = inizia({
+    puntatore: mouse ? "mouse" : "touch",
+    bersaglio: evento.target.closest(".titolo-riga, .copertina") ? "titolo" : "riga",
+    x: evento.clientX,
+    y: evento.clientY,
+    t: performance.now(),
+    larghezza: riga.offsetWidth,
+    swipe: contesto.swipe,
+    aggiornabile: !dati.pagine.some((p) => aggiornatore.inCorso(p)),
   });
-  // The long press of a touch opens no menu and selects nothing.
-  riga.addEventListener("contextmenu", (evento) => { if (presa) evento.preventDefault(); });
-  // A row drawn again while the finger holds it keeps running.
-  if (presa?.lunga && presa.fuoco === riga.dataset.fuoco) riga.classList.add("held");
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0 };
+  gesto = g;
+  for (const azione of azioni) eseguiAzione(g, azione);
+  const ascolta = (tipo, fatto) => {
+    const ascoltatore = (e) => {
+      if (e.pointerId === g.id) passa(g, { tipo: fatto, x: e.clientX, y: e.clientY, t: performance.now() });
+    };
+    g.ascolti.push([tipo, ascoltatore]);
+    document.addEventListener(tipo, ascoltatore);
+  };
+  ascolta("pointermove", "muovi");
+  ascolta("pointerup", "su");
+  ascolta("pointercancel", "annulla");
+  g.timer = setTimeout(() => passa(g, { tipo: "tempo", t: performance.now() }), TOCCO_MS);
 }
 
-function lasciaPresa() {
-  if (!presa) return;
-  clearTimeout(presa.timer);
-  // The click that follows the end of a hold is not a tap.
-  if (presa.lunga) presaLunga = { fuoco: presa.fuoco, fino: Date.now() + 600 };
-  presa = null;
-  for (const riga of document.querySelectorAll(".gioco.held")) riga.classList.remove("held");
+function passa(g, fatto) {
+  if (gesto !== g) return;
+  const { stato, azioni } = passo(g.stato, fatto);
+  g.stato = stato;
+  for (const azione of azioni) eseguiAzione(g, azione);
+  // A lost gesture has no more to say once the system cancels it; it ends there, not at a `su` that may not come.
+  if (stato.nome === "finito" || (stato.nome === "perso" && fatto.tipo === "annulla")) smetti(g);
 }
-for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tipo, lasciaPresa, true);
+
+/** The gesture has nothing more to listen to; it ends for good when its animations have too. */
+function smetti(g) {
+  clearTimeout(g.timer);
+  for (const [tipo, ascoltatore] of g.ascolti) document.removeEventListener(tipo, ascoltatore);
+  g.ascolti = [];
+  g.finito = true;
+  libera(g);
+}
+
+function libera(g) {
+  if (g.finito && g.inCorso === 0 && gesto === g) gesto = null;
+}
+
+function eseguiAzione(g, azione) {
+  switch (azione.tipo) {
+    case "scorri-titolo":
+      tieniTitolo(g.chiave);
+      break;
+    case "ferma-titolo":
+      fermaTitolo();
+      break;
+    case "inizia-swipe":
+      iniziaSwipe(g);
+      break;
+    case "segui":
+      g.dx = azione.dx;
+      g.li?.style.setProperty("--dx", `${azione.dx}px`);
+      if (g.binario) g.binario.dataset.lato = azione.dx > 0 ? "togli" : azione.dx < 0 ? "aggiorna" : "";
+      break;
+    case "oltre":
+      if (g.binario) accendiLato(g.binario, azione);
+      break;
+    case "togli":
+      if (g.li) togliSwipe(g);
+      break;
+    case "aggiorna":
+      if (g.li) {
+        aggiornaRiga(datiRiga.get(g.li).pagine);
+        muovi(g, () => tornaRiga(g));
+      }
+      break;
+    case "torna":
+      if (g.li) muovi(g, () => tornaRiga(g));
+      break;
+    case "niente-clic":
+      scartaClic = performance.now() + 400;
+      break;
+    // "tocco": nothing, the click arrives by itself.
+  }
+}
+
+function iniziaSwipe(g) {
+  fermaTitolo();
+  const li = trovaRiga(g.chiave);
+  if (!li) return;
+  g.li = li;
+  rigaInMovimento = true;
+  try {
+    // Not at the pointerdown: the click of a button would go to the row.
+    li.setPointerCapture(g.id);
+  } catch {
+    // The pointer is gone already: the events stop and the gesture ends with `annulla`.
+  }
+  g.binario = creaBinario(li);
+  corpoLista.append(g.binario);
+  li.classList.add("trascinata");
+}
+
+/** Runs the animations of a row and, when they are over, puts it back to rest. */
+function muovi(g, lavoro) {
+  g.inCorso++;
+  lavoro().finally(() => {
+    fineMovimento(g);
+    g.inCorso--;
+    libera(g);
+  });
+}
+
+function fineMovimento(g) {
+  g.binario?.remove();
+  g.binario = null;
+  if (g.li) {
+    g.li.classList.remove("trascinata");
+    g.li.style.removeProperty("--dx");
+    for (const animazione of g.li.getAnimations?.() ?? []) animazione.cancel();
+  }
+  rigaInMovimento = false;
+  if (ridisegnoRimandato) {
+    ridisegnoRimandato = false;
+    ridisegna();
+  }
+}
+
+/** The row slides right and fades, then closes its space; `togliRiga` starts at once. */
+function togliSwipe(g) {
+  const rimozione = togliRiga(datiRiga.get(g.li).voci);
+  // If it fails the redraw puts the row back; if it works the redraw takes it away.
+  ridisegnoRimandato = true;
+  muovi(g, async () => {
+    await anima(g.li, [{ transform: `translateX(${g.dx}px)`, opacity: 1 }, { transform: `translateX(${g.li.offsetWidth}px)`, opacity: 0 }], 200, "ease-in");
+    g.li.style.visibility = "hidden";
+    g.binario?.remove();
+    await chiudiSpazio(g.li);
+    await rimozione;
+  });
+}
+
+const tornaRiga = (g) => anima(g.li, [{ transform: `translateX(${g.dx}px)` }, { transform: "translateX(0px)" }], 180, "cubic-bezier(.2,.8,.2,1)");
+
+/** An animation that stays at its end until `fineMovimento`; none with reduced motion. */
+async function anima(nodo, frames, duration, easing) {
+  if (movimentoRidotto() || typeof nodo.animate !== "function") return;
+  await nodo.animate(frames, { duration, easing, fill: "forwards" }).finished.catch(() => {});
+}
+
+/** The rows below climb instead of jumping (SPEC, decision 3). */
+function chiudiSpazio(li) {
+  const stile = getComputedStyle(li);
+  const da = { height: `${li.offsetHeight}px`, paddingBottom: stile.paddingBottom, borderBottomWidth: stile.borderBottomWidth };
+  li.style.overflow = "hidden";
+  return anima(li, [da, { height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" }], 160, "ease-out");
+}
+
+/** The «Togli» button of a row: the same closing of the space, without the exit to the side. */
+async function togliConChiusura(li, voci) {
+  if (rigaInMovimento) return togliRiga(voci);
+  rigaInMovimento = true;
+  const rimozione = togliRiga(voci);
+  await Promise.all([chiudiSpazio(li), rimozione]);
+  rigaInMovimento = false;
+  ridisegnoRimandato = false;
+  ridisegna();
+}
+
+const DISEGNI = {
+  togli: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6",
+  aggiorna: "M4 12a8 8 0 0 1 13.66-5.66 M18 3v4h-4 M20 12a8 8 0 0 1-13.66 5.66 M6 21v-4h4",
+};
+
+function disegno(lato) {
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [nome, valore] of Object.entries({
+    viewBox: "0 0 24 24", width: "24", height: "24", fill: "none", stroke: "currentColor", "stroke-width": "2",
+    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false",
+  })) svg.setAttribute(nome, valore);
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", DISEGNI[lato]);
+  svg.append(path);
+  return el("span", { className: "disegno" }, svg);
+}
+
+/** The track under a dragged row: its size and place, and the two sides (only the uncovered one shows, CSS). */
+function creaBinario(li) {
+  const binario = el("div", { className: "binario" },
+    el("div", { className: "lato togli" }, disegno("togli"), el("span", { className: "parola", textContent: "Togli" })),
+    el("div", { className: "lato aggiorna" }, disegno("aggiorna"), el("span", { className: "parola", textContent: "Aggiorna" })));
+  binario.setAttribute("aria-hidden", "true");
+  Object.assign(binario.style, { top: `${li.offsetTop}px`, left: `${li.offsetLeft}px`, width: `${li.offsetWidth}px`, height: `${li.offsetHeight}px` });
+  return binario;
+}
+
+/** Past the margin the side is lit (circle and word); blocked, only the word and the grey drawing. */
+function accendiLato(binario, { lato, valore, bloccato }) {
+  const nodo = binario.querySelector(`.lato.${lato}`);
+  if (!nodo) return;
+  nodo.classList.toggle("acceso", valore && !bloccato);
+  nodo.classList.toggle("bloccato", valore && bloccato);
+  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? "Aggiorno…" : "Aggiorna";
+}
+
+// A click after a hold or a swipe is not a tap; any other click is another action, and the held title stops (SPEC C3).
+document.addEventListener("click", (evento) => {
+  if (performance.now() < scartaClic) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    scartaClic = 0;
+    return;
+  }
+  fermaTitolo();
+}, true);
 
 /**
  * Where the line of a row's title ends when it stays beside the prices: a little before what
@@ -1914,6 +2152,15 @@ function misuraPresto(tempi) {
 }
 addEventListener("resize", () => misuraPresto(tempiTitoli()));
 document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
+
+/** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
+async function togliRiga(voci) {
+  try {
+    await togliTutte(voci);
+  } catch (e) {
+    avvisa(`La lista non è stata salvata: ${e.message}`, true);
+  }
+}
 
 /** Removes some entries: every platform of a game, or the two editions of one platform. */
 async function togliTutte(voci) {
@@ -2017,9 +2264,14 @@ function creaStrumenti() {
 
 let strumenti = null;
 const testaLista = el("header", { className: "intestazione" });
-const corpoLista = el("div");
+const corpoLista = el("div", { className: "corpo-lista" });
 
 function disegnaLista() {
+  // A row is moving: the list is drawn when it has finished (fineMovimento).
+  if (rigaInMovimento) {
+    ridisegnoRimandato = true;
+    return;
+  }
   const tutti = blocks(lista);
   strumenti.aggiorna(tutti.length);
   if (!lista.length) {
@@ -2043,7 +2295,7 @@ function disegnaLista() {
           return rigaBlocco(sola, true);
         } catch {
           return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-            bottone("quieto", "Togli", () => togliTutte([voce]).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), { fuoco: `togli:${sola.gruppo}|` }));
+            bottone("quieto", "Togli", () => togliRiga([voce]), { fuoco: `togli:${sola.gruppo}|` }));
         }
       });
     }

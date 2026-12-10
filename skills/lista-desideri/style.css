@@ -246,6 +246,8 @@ body[data-vista="scheda"] #cerca { display: none; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre { text-overflow: clip; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
+  /* Held by a finger: the first loop starts without the stop at the beginning (the stop between loops stays, in @keyframes). */
+  .voce .gioco.held .titolo-riga.scorre .nastro { animation-delay: calc(var(--durata, 8s) * -0.15); }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .voce .gioco:hover .titolo-riga.scorre { text-overflow: clip; }
@@ -387,3 +389,40 @@ body[data-vista="scheda"] #cerca { display: none; }
 .filtri-lista[open] summary::before { content: "▾"; content: "▾" / ""; }
 .filtri-lista summary::-webkit-details-marker { display: none; }
 .filtri-lista .filtri { margin-top: 0.25rem; }
+
+/* Swipe on the rows of the list (gesti.js, app.js): to the right removes, to the left updates.
+   The row slides over a track of the accent's tint; the uncovered side shows its sign. */
+.corpo-lista { position: relative; }
+.swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.voce.trascinata {
+  position: relative; z-index: 1; background: #fff; border-radius: 10px;
+  transform: translateX(var(--dx, 0px));
+}
+.binario {
+  position: absolute; z-index: 0; border-radius: 10px; pointer-events: none;
+  background: color-mix(in srgb, var(--gp-accent) 10%, #fff);
+}
+.binario .lato {
+  position: absolute; top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 0.5rem;
+  color: var(--inchiostro); font-weight: 600;
+}
+.binario[data-lato="togli"] .lato.togli, .binario[data-lato="aggiorna"] .lato.aggiorna { display: flex; }
+.binario .lato.togli { left: 16px; }
+.binario .lato.aggiorna { right: 16px; flex-direction: row-reverse; }
+/* The drawing keeps the room of the circle (40 px) lit or not, so it does not jump. */
+.binario .disegno { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--grigio); }
+.binario .disegno svg { display: block; }
+.binario .parola { display: none; }
+.binario .lato:is(.acceso, .bloccato) .parola { display: inline; }
+.binario .lato.acceso .disegno {
+  background: color-mix(in srgb, var(--gp-accent) 80%, var(--inchiostro)); color: var(--testo-cerchio, #fff);
+}
+@keyframes cerchio-entra { from { transform: scale(0.8); } to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .binario .lato.acceso .disegno { animation: cerchio-entra 120ms ease-out; }
+}
+@media (forced-colors: active) {
+  .binario { border: 1px solid CanvasText; }
+  .binario .disegno { color: CanvasText; }
+  .binario .lato.acceso .disegno { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
