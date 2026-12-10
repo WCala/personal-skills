@@ -1999,11 +1999,17 @@ function fineMovimento(g) {
 /** A row has stopped moving: once none is, the list postponed while they moved is drawn now. */
 function liberaLista() {
   righeInMovimento--;
-  if (righeInMovimento === 0 && ridisegnoRimandato) {
+  if (righeInMovimento) return;
+  if (ridisegnoRimandato) {
     ridisegnoRimandato = false;
     ridisegna();
   }
+  for (const fatto of attesaFerme.splice(0)) fatto();
 }
+
+/** Who waits for no row to move (righeFerme). */
+const attesaFerme = [];
+const righeFerme = () => (righeInMovimento ? new Promise((fatto) => attesaFerme.push(fatto)) : Promise.resolve());
 
 /** The row slides right and fades, then closes its space; `togliRiga` starts at once. */
 function togliSwipe(g) {
@@ -2262,27 +2268,35 @@ const postoDi = (li) => righeRimaste().indexOf(li);
 const nonSalvata = (e) => avvisa(`La lista non è stata salvata: ${e.message}`, true);
 
 /**
- * The ids of the entries being removed by `togliRiga`: the list does not draw them until the
- * removal is over, also when it is drawn before (the row stopped at ARCHIVIO_MS, a change from
- * elsewhere). A row taken away never comes back, not even for a frame; one that could not be
- * taken away comes back as it was (cloud review, 10/12/2026).
+ * The entries being removed by `togliRiga`, by id, that the list does not draw: while the removal
+ * runs (Infinity), and once it is over until `lista` comes from a read started after it (the
+ * number of the last read started before: rileggiLista drops them). So a row taken away never
+ * comes back, not even for a frame, also when the list drawn meanwhile was read before the
+ * removal or cannot be read at all; one that could not be taken away comes back as it was (cloud
+ * review and code review, 10/12/2026).
  */
-const inUscita = new Set();
+const inUscita = new Map();
 
 /** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
 async function togliRiga(voci, titolo, chiave, posto) {
-  for (const voce of voci) inUscita.add(voce.id);
+  for (const voce of voci) inUscita.set(voce.id, Infinity);
   try {
     await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto });
-    // The list drawn from now on is the one the archive holds after the removal; if it cannot be
-    // read, the change of the archive draws it.
-    await listaAggiornata().catch(() => {});
   } catch (e) {
-    nonSalvata(e);
-  } finally {
+    // Nothing was taken away: the row comes back as it was.
     for (const voce of voci) inUscita.delete(voce.id);
+    nonSalvata(e);
     ridisegna();
+    return;
   }
+  // Over: hidden until a read started from now on is in `lista`, unless «Annulla» has shown them already.
+  for (const voce of voci) if (inUscita.get(voce.id) === Infinity) inUscita.set(voce.id, letture);
+  try {
+    await rileggiLista();
+  } catch {
+    // The entries stay hidden: the next change of the archive reads the list again.
+  }
+  ridisegna();
 }
 
 /**
@@ -2418,8 +2432,6 @@ async function rimettiTutto() {
   if (!corrente || corrente.rimettendo) return;
   corrente.rimettendo = true;
   const { rim, chiave } = corrente;
-  // Put back right after it went, the row is drawn even if its removal is still reading the list.
-  for (const voce of rim.voci) inUscita.delete(voce.id);
   // `rimetti` does not reject; the notice and the record stay if something failed, to try again.
   const { errori } = await rimetti(rim, { desideri, copertine });
   if (errori.length) {
@@ -2427,15 +2439,19 @@ async function rimettiTutto() {
     nonSalvata(errori[0]);
     return;
   }
+  // Back in the archive: the row is drawn even if its removal is still reading the list.
+  for (const voce of rim.voci) inUscita.delete(voce.id);
   if (annullo === corrente) chiudiAnnulla();
   announceWait(testi(rim).tornato);
-  // The list as it is now, drawn before the focus goes to the row; a read of the change that
-  // overtakes this one does not leave the row out (cloud review, 10/12/2026).
+  // The list as it is now, drawn before the focus goes to the row (cloud review, 10/12/2026).
   try {
-    await listaAggiornata();
+    await rileggiLista();
   } catch {
     // The change of the archive redraws it by itself.
   }
+  // While a row moves (the one that is leaving, another one) the list is not drawn: the row put
+  // back would not be there to take the focus and open its space (code review, 10/12/2026).
+  await righeFerme();
   ridisegna();
   const nellaLista = document.body.dataset.vista === "lista";
   const riga = nellaLista && chiave ? trovaRiga(chiave) : null;
@@ -2702,20 +2718,22 @@ async function keepSheetCover(f, saved) {
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
 let letture = 0;
-/** Reads the list again; false if a later read started meanwhile (that one counts). */
+/** The number of the read `lista` comes from. */
+let letturaInLista = 0;
+/**
+ * Reads the list again. When it ends `lista` comes from this read or from one started after it,
+ * so it holds every change made before the call; false if that is a later one (it counts, and
+ * whoever started it draws the list). Two calls at once never undo each other (code review,
+ * 10/12/2026): before, each read started made the one running not count.
+ */
 async function rileggiLista() {
   const questa = ++letture;
   const nuova = await desideri.list();
-  if (questa !== letture) return false;
+  if (questa < letturaInLista) return false;
   lista = nuova;
+  letturaInLista = questa;
+  for (const [id, prima] of inUscita) if (prima < questa) inUscita.delete(id);
   return true;
-}
-/**
- * Reads the list until a read counts: then `lista` holds every change made before the call. At
- * most five reads: past them a later read, still running, draws the list by itself.
- */
-async function listaAggiornata() {
-  for (let i = 0; i < 5 && !(await rileggiLista()); i++);
 }
 desideri.onChange(async () => {
   try {
