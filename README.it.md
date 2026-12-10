@@ -422,6 +422,7 @@ custodisce i valori: lì il codice della skill non gira.
 | `min`, `max` | Solo per `number`, facoltativi. |
 | `options` | Solo per `choice`, obbligatorie: da 2 a 30 scelte `{ value, label }`, ognuna fino a 60 caratteri. Si salva `value`. |
 | `scope` | Facoltativo, dall'app 0.1.6. Solo `"device"`: il valore resta su questo dispositivo (vedi «Impostazioni del dispositivo» qui sotto). Non per `marks`. |
+| `page` | Facoltativo, dall'app 0.1.6: l'`id` di una delle `settingsPages` (vedi «Pagine» qui sotto). Senza, la voce sta nella pagina principale. |
 | `platformDefault` | Solo con `scope`, facoltativo: un oggetto da piattaforma (`windows`, `linux`, `macos`, `android`) a valore, il predefinito su quella piattaforma al posto di `default`, che resta obbligatorio. Ogni valore passa gli stessi controlli di `default`. |
 
 Al massimo 20 voci. Un manifest con una dichiarazione sbagliata viene rifiutato.
@@ -446,6 +447,29 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
   solo documento (al massimo 256 KB): entrano nel backup, si cancellano con i dati della
   skill, e tra dispositivi vince l'ultima modifica per tutte le voci insieme. Fanno
   eccezione le voci con `scope`: vedi sotto.
+
+**Pagine (`settingsPages`, dall'app 0.1.6).** Quando le voci sono tante, alcune possono stare in
+una pagina a sé. Dichiara le pagine accanto a `settings`, e dai `page` a ogni voce che va lì:
+
+```json
+"settingsPages": [{ "id": "stores", "label": "Stores" }],
+"settings": [
+  { "id": "threshold", "type": "number", "label": "Threshold (€)", "default": 5.99, "min": 0, "max": 50 },
+  { "id": "avoided-sites", "type": "list", "label": "Sites to avoid", "default": [], "page": "stores" }
+]
+```
+
+- Da 1 a 6 pagine, mostrate in quest'ordine; `id` come l'id di una voce, `label` come
+  l'etichetta di una voce (1–60 caratteri). Niente pagine dentro le pagine.
+- L'app rifiuta un manifest con un `id` ripetuto o non valido, una `page` non dichiarata o una
+  pagina senza voci.
+- La pagina principale mostra le voci senza `page`, poi una riga per pagina, poi «Novità», la
+  riga dell'app con gli aggiornamenti registrati su questo dispositivo (ce l'ha ogni skill,
+  anche senza impostazioni). L'utente apre una pagina dalla sua riga, e Indietro torna a quella
+  riga.
+- Per la skill non cambia nulla: `get()` e `set()` vedono tutte le voci, dovunque si mostrino.
+- Su Windows, dove l'app non si può ancora provare, tutte le voci stanno in una pagina, come
+  prima della 0.1.6.
 
 **Impostazioni del dispositivo (`scope`, dall'app 0.1.6).** Per una scelta che appartiene a
 un dispositivo più che all'utente, come i gesti su un telefono, una voce può dire
@@ -725,6 +749,9 @@ metti in `minAppVersion` una versione successiva.
 
 Le app fino alla 0.1.4 leggono solo `index.json` e ignorano `index.signed.json`: per loro un
 catalogo firmato è come gli altri.
+
+Anche `settingsPages` e `page` sono arrivati con la 0.1.6. Un'app prima della 0.1.6 li ignora
+e mostra tutte le voci in una pagina: una skill che li usa lì funziona lo stesso.
 
 `scope` e `platformDefault` sono arrivati con la 0.1.6. Un'app prima della 0.1.6 li ignora, e
 lì la voce è una voce normale. Per questo `scope` vuole `minAppVersion` 0.1.6: le app dalla
