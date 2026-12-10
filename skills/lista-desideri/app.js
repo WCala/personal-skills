@@ -6,6 +6,7 @@
 // the platforms of a game in piattaforme.js, search, filters and order of the list in ordine.js.
 
 import { creaAggiornatore } from "./aggiorna.js";
+import { SECONDI, bottone as testoBottone, daRimettere, pausa, resta, riprendi, rimozione as nuovaRimozione, scaduta, secondi, testi } from "./annulla.js";
 import { backStep } from "./back.js";
 import {
   altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
@@ -234,13 +235,13 @@ let shopIds = new Set();
 // impostazioni della skill, che l'utente vede nelle Impostazioni dell'app), i nomi dei negozi
 // dell'archivio e quali di loro si possono segnare. Se il paese cambia l'app ricarica la
 // skill; un negozio si evita anche da qui, con «Evita».
-let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set(), swipe: false, android: false };
+let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set(), swipe: false, android: false, annullaSecondi: SECONDI };
 
 /** Le impostazioni della skill, come le dà l'app, dentro `contesto`. */
 function usaImpostazioni(valori) {
   const segni = valori.negozi && typeof valori.negozi === "object" ? valori.negozi : {};
   // The default for the platform is the app's: here only what it gives.
-  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]), swipe: valori["swipe-lista"] === true };
+  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]), swipe: valori["swipe-lista"] === true, annullaSecondi: secondi(valori["annulla-secondi"]) };
   document.body.classList.toggle("swipe", contesto.swipe);
 }
 
@@ -1468,7 +1469,9 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       if (put) put.setAttribute("aria-describedby", "nota-lista");
       perLaLista.replaceChildren(
         put,
-        bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
+        bottone("contorno", inLista.remove, () => occupata(() => togliConAnnulla(presenti, {
+          titolo: presenti[0]?.data.titolo ?? gioco.titolo, piattaforma: altrePiattaforme ? breve : null, chiave: null, posto: null,
+        })), { fuoco: "lista" }));
     }
     buttonsOff();
   };
@@ -1774,14 +1777,14 @@ function rigaBlocco(blocco, sola = false) {
       fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
     }),
     // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
-    contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci), {
+    contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci, titolo, fuoco), {
       fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
     }));
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
   const li = el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
-  datiRiga.set(li, { voci, pagine });
+  datiRiga.set(li, { voci, pagine, titolo });
   li.addEventListener("pointerdown", (evento) => iniziaGesto(evento, li));
   // The long press of a finger opens no menu; a drag starts no image drag.
   li.addEventListener("contextmenu", (evento) => { if (gesto?.stato.puntatore === "touch") evento.preventDefault(); });
@@ -1971,7 +1974,8 @@ function fineMovimento(g) {
 
 /** The row slides right and fades, then closes its space; `togliRiga` starts at once. */
 function togliSwipe(g) {
-  const rimozione = togliRiga(datiRiga.get(g.li).voci);
+  const { voci, titolo } = datiRiga.get(g.li);
+  const rimozione = togliRiga(voci, titolo, g.chiave, postoDi(g.li));
   // If it fails the redraw puts the row back; if it works the redraw takes it away.
   ridisegnoRimandato = true;
   muovi(g, async () => {
@@ -2000,10 +2004,11 @@ function chiudiSpazio(li) {
 }
 
 /** The «Togli» button of a row: the same closing of the space, without the exit to the side. */
-async function togliConChiusura(li, voci) {
-  if (rigaInMovimento) return togliRiga(voci);
+async function togliConChiusura(li, voci, titolo, chiave) {
+  const posto = postoDi(li);
+  if (rigaInMovimento) return togliRiga(voci, titolo, chiave, posto);
   rigaInMovimento = true;
-  const rimozione = togliRiga(voci);
+  const rimozione = togliRiga(voci, titolo, chiave, posto);
   await Promise.all([chiudiSpazio(li), rimozione]);
   rigaInMovimento = false;
   ridisegnoRimandato = false;
@@ -2153,31 +2158,190 @@ function misuraPresto(tempi) {
 addEventListener("resize", () => misuraPresto(tempiTitoli()));
 document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
+/** The place of a row among the rows of the list. */
+const postoDi = (li) => [...corpoLista.querySelectorAll(".voce")].indexOf(li);
+
 /** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
-async function togliRiga(voci) {
+async function togliRiga(voci, titolo, chiave, posto) {
   try {
-    await togliTutte(voci);
+    await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto });
   } catch (e) {
     avvisa(`La lista non è stata salvata: ${e.message}`, true);
   }
 }
 
-/** Removes some entries: every platform of a game, or the two editions of one platform. */
+/**
+ * Removes some entries: every platform of a game, or the two editions of one platform.
+ * Returns what it took away, to put it back: the documents and the covers it deleted.
+ */
 async function togliTutte(voci) {
   const gone = new Set(voci.map((v) => v.id));
   await Promise.all(voci.map((v) => desideri.delete(v.id)));
-  for (const voce of voci) dropCover(voce, gone);
+  const copertineTolte = [];
+  await Promise.all(voci.map((voce) => dropCover(voce, gone, copertineTolte)));
+  return { voci: voci.map(({ id, data }) => ({ id, data })), copertine: copertineTolte };
 }
 
 /**
  * The cover of a game this device removed, when no other edition of it stays in the list.
  * Only here: a cover is never deleted because a list from another device has not arrived yet.
+ * Its document is read before it goes and added to `tolte`.
  */
-function dropCover(voce, gone) {
+async function dropCover(voce, gone, tolte) {
   const key = coverKey(voce?.data);
   if (!key || lista.some((v) => !gone.has(v.id) && coverKey(v.data) === key)) return;
   coverRequests?.forget(key);
+  try {
+    const doc = await copertine.get(key);
+    if (doc && !tolte.some((c) => c.key === key)) tolte.push({ key, data: doc.data });
+  } catch {
+    // Without its document the cover goes all the same, and «Annulla» cannot bring it back.
+  }
   copertine.delete(key).catch(() => {});
+}
+
+// ---- L'avviso «Annulla» ------------------------------------------------------
+// One element, made once, outside `#vista`: it stays when the view changes (SPEC B5). The
+// removal it can undo is `annullo`; the time and the texts come from annulla.js.
+
+const avvisoAnnulla = (() => {
+  const testo = el("p", { className: "annulla-testo" });
+  const pulsante = el("button", { type: "button", className: "quieto", textContent: "Annulla" });
+  pulsante.setAttribute("aria-label", "Annulla");
+  const barra = el("div", { className: "annulla-barra" });
+  barra.setAttribute("aria-hidden", "true");
+  const nodo = el("div", { className: "annulla", hidden: true }, testo, pulsante, barra);
+  document.body.append(nodo);
+  return { nodo, testo, pulsante, barra };
+})();
+
+/** The open notice: { rim (the removal, as annulla.js keeps it), chiave, posto, timer, barra, rimettendo }. */
+let annullo = null;
+
+/** The button says the seconds left only with reduced motion; its accessible name is always «Annulla». */
+function scriviBottone() {
+  if (annullo) avvisoAnnulla.pulsante.textContent = movimentoRidotto() ? testoBottone(annullo.rim, performance.now()) : "Annulla";
+}
+
+/** Opens the notice for a removal; a notice open before is replaced (its removal stays). */
+function apriAnnulla(rim, chiave, posto, fuoco) {
+  chiudiAnnulla();
+  const { nodo, testo, barra, pulsante } = avvisoAnnulla;
+  const frasi = testi(rim);
+  testo.textContent = frasi.avviso;
+  annullo = { rim, chiave, posto, timer: 0, barra: null, rimettendo: false };
+  nodo.hidden = false;
+  scriviBottone();
+  document.documentElement.style.setProperty("--annulla-alto", `${nodo.offsetHeight + 12}px`);
+  document.documentElement.classList.add("con-annulla");
+  document.body.classList.add("con-annulla");
+  if (!movimentoRidotto() && typeof nodo.animate === "function") {
+    nodo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+    annullo.barra = barra.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: resta(rim, performance.now()), easing: "linear", fill: "forwards" });
+  }
+  annullo.timer = setInterval(batti, 250);
+  announceWait(frasi.annuncio);
+  // The focus was in the row that is gone: it goes to «Annulla», not nowhere.
+  if (fuoco) pulsante.focus({ preventScroll: true });
+}
+
+function chiudiAnnulla() {
+  if (!annullo) return;
+  clearInterval(annullo.timer);
+  annullo.barra?.cancel();
+  annullo = null;
+  avvisoAnnulla.nodo.hidden = true;
+  document.documentElement.style.removeProperty("--annulla-alto");
+  document.documentElement.classList.remove("con-annulla");
+  document.body.classList.remove("con-annulla");
+}
+
+/** Every 250 ms: the time may be over; with reduced motion the seconds in the button change. */
+function batti() {
+  if (!annullo || annullo.rimettendo) return;
+  if (scaduta(annullo.rim, performance.now())) scadenza();
+  else scriviBottone();
+}
+
+/** The time is over: the removal stays. The focus on «Annulla» goes to a row first, never nowhere. */
+function scadenza() {
+  if (document.activeElement === avvisoAnnulla.pulsante) {
+    const righe = document.body.dataset.vista === "lista" && annullo.posto !== null ? corpoLista.querySelectorAll(".voce") : [];
+    // The row that took the place of the one removed, the one before it if that was the last.
+    const riga = righe[Math.min(annullo.posto, righe.length - 1)];
+    (riga?.querySelector(".gioco") ?? $("testo")).focus();
+  }
+  chiudiAnnulla();
+}
+
+/** Stops or restarts the count for a reason (annulla.js), and the bar with it. */
+function fermaConto(ferma, motivo) {
+  if (!annullo) return;
+  annullo.rim = (ferma ? pausa : riprendi)(annullo.rim, motivo, performance.now());
+  if (annullo.rim.motivi.length) annullo.barra?.pause();
+  else annullo.barra?.play();
+  scriviBottone();
+}
+
+// Only a mouse over the notice and a keyboard focus on the button stop the time; a touch does not.
+avvisoAnnulla.nodo.addEventListener("pointerenter", (evento) => { if (evento.pointerType === "mouse") fermaConto(true, "puntatore"); });
+avvisoAnnulla.nodo.addEventListener("pointerleave", () => fermaConto(false, "puntatore"));
+avvisoAnnulla.pulsante.addEventListener("focus", () => { if (avvisoAnnulla.pulsante.matches(":focus-visible")) fermaConto(true, "fuoco"); });
+avvisoAnnulla.pulsante.addEventListener("blur", () => fermaConto(false, "fuoco"));
+avvisoAnnulla.pulsante.addEventListener("click", () => rimettiTutto());
+
+/** Removes entries and opens the notice that can undo it; whoever calls handles the errors. */
+async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
+  // Before the removal: was the focus inside the row that goes?
+  const fuoco = posto !== null && document.activeElement?.closest?.(".voce") === corpoLista.querySelectorAll(".voce")[posto];
+  const tolte = await togliTutte(voci);
+  apriAnnulla(nuovaRimozione({ ...tolte, titolo, piattaforma, secondi: contesto.annullaSecondi, t: performance.now() }), chiave, posto, fuoco);
+}
+
+/** «Annulla»: puts back what is not back already (a document that came back is never overwritten). */
+async function rimettiTutto() {
+  const corrente = annullo;
+  if (!corrente || corrente.rimettendo) return;
+  corrente.rimettendo = true;
+  const { rim, chiave } = corrente;
+  try {
+    const presenti = { voci: new Set(), copertine: new Set() };
+    for (const v of rim.voci) if (await desideri.get(v.id)) presenti.voci.add(v.id);
+    for (const c of rim.copertine) if (await copertine.get(c.key)) presenti.copertine.add(c.key);
+    const mancano = daRimettere(rim, presenti);
+    await Promise.all(mancano.voci.map((v) => desideri.put(v.id, v.data)));
+    await Promise.all(mancano.copertine.map((c) => copertine.put(c.key, c.data)));
+  } catch (errore) {
+    if (annullo === corrente) chiudiAnnulla();
+    avvisa(`La lista non è stata salvata: ${errore.message}`, true);
+    return;
+  }
+  if (annullo === corrente) chiudiAnnulla();
+  announceWait(testi(rim).tornato);
+  // The list as it is now, drawn before the focus goes to the row.
+  try {
+    const questa = ++letture;
+    const nuova = await desideri.list();
+    if (questa === letture) lista = nuova;
+  } catch {
+    // The change of the archive redraws it by itself.
+  }
+  ridisegna();
+  const nellaLista = document.body.dataset.vista === "lista";
+  const riga = nellaLista && chiave ? trovaRiga(chiave) : null;
+  const dove = (nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo");
+  dove.focus();
+  if (riga) riapriSpazio(riga);
+}
+
+/** The row put back opens its space: the rows below go down instead of jumping (the opposite of chiudiSpazio). */
+async function riapriSpazio(li) {
+  const stile = getComputedStyle(li);
+  const a = { height: `${li.offsetHeight}px`, paddingBottom: stile.paddingBottom, borderBottomWidth: stile.borderBottomWidth };
+  li.style.overflow = "hidden";
+  await anima(li, [{ height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" }, a], 160, "ease-out");
+  for (const animazione of li.getAnimations?.() ?? []) animazione.cancel();
+  li.style.overflow = "";
 }
 
 // Search and filters of the list (ordine.js): they last as long as the skill is open.
@@ -2295,7 +2459,7 @@ function disegnaLista() {
           return rigaBlocco(sola, true);
         } catch {
           return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-            bottone("quieto", "Togli", () => togliRiga([voce]), { fuoco: `togli:${sola.gruppo}|` }));
+            bottone("quieto", "Togli", (evento) => togliRiga([voce], "Una voce", null, postoDi(evento.currentTarget.closest(".voce"))), { fuoco: `togli:${sola.gruppo}|` }));
         }
       });
     }
