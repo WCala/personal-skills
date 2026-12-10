@@ -210,6 +210,9 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 
 The app checks every manifest. An invalid one does not appear in the catalog: at the bottom
 of the list of skills the app says which skills it ignored, and why.
+One exception, from app 0.1.6: a manifest that contains the key
+`$serde_json::private::RawValue`, at any depth, makes the whole index unreadable, and the
+catalog shows an error instead of its skills.
 
 ### The page
 
