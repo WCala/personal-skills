@@ -27,6 +27,12 @@ export const PLATFORMS = [
 /** The short name of a platform (`{ id, nome }`) from its id: «PS5» for «PlayStation 5»; else its own name. */
 export const shortName = (piattaforma) => PLATFORMS.find((p) => p.id === piattaforma?.id)?.breve ?? String(piattaforma?.nome ?? "");
 
+// Shorter names to try when the short name does not fit, longest first, by platform id.
+const SHORTER = { "xbox-series-x": ["Xbox Series", "X|S"] };
+
+/** The names of a platform to try, longest first: its short name, then the shorter ones. */
+export const shortNames = (piattaforma) => [shortName(piattaforma), ...(SHORTER[piattaforma?.id] ?? [])];
+
 /** The full name of a platform, from its id: never the name saved or read from the site. Else its own name. */
 export const platformName = (piattaforma) => PLATFORMS.find((p) => p.id === piattaforma?.id)?.nome ?? String(piattaforma?.nome ?? "");
 
