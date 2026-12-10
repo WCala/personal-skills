@@ -463,10 +463,11 @@ un dispositivo più che all'utente, come i gesti su un telefono, una voce può d
 - Una voce mai cambiata vale il suo `platformDefault` per la piattaforma su cui gira l'app,
   altrimenti il suo `default`.
 - Un manifest con `scope` vuole `minAppVersion` almeno `"0.1.6"`, altrimenti è rifiutato.
-- Se una versione nuova sposta una voce sul dispositivo, o la riporta indietro, il suo valore
-  riparte dal predefinito: l'app toglie la chiave rimasta nell'altro posto, solo quando c'è.
-  Con la sincronizzazione accesa, un dispositivo ancora alla versione di prima perde anche
-  lui quel valore, e una modifica fatta lì e non ancora sincronizzata può essere scavalcata.
+- Se una versione nuova sposta una voce sul dispositivo, lì il suo valore riparte dal
+  predefinito. Il valore di prima resta nelle impostazioni della skill che si sincronizzano,
+  inutilizzato: se una versione successiva riporta la voce a normale, torna a valere. Se una
+  versione riporta una voce dal dispositivo a normale, il valore tenuto sul dispositivo se ne
+  va, e la voce ha il valore sincronizzato di prima, se c'è, altrimenti il predefinito.
 - **Su Windows**, dove l'app non si può ancora provare, una voce con `scope` si comporta da
   voce normale: `platformDefault` si ignora, la nota non c'è, e il valore si sincronizza ed
   entra nel backup.

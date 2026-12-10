@@ -455,10 +455,11 @@ than to the user, such as gestures on a phone, an entry can say `"scope": "devic
 - An entry never changed has its `platformDefault` for the platform the app runs on, otherwise
   its `default`.
 - A manifest with `scope` needs `minAppVersion` at least `"0.1.6"`, otherwise it is rejected.
-- If a new version moves an entry to the device, or back, its value starts again from the
-  default: the app takes away the key left in the other place, only when there is one. With
-  sync on, a device still on the version before loses that value too, and a change made
-  there and not yet synced can be overwritten.
+- If a new version moves an entry to the device, its value starts again from the default
+  there. The value it had before stays in the skill's synced settings, unused: if a later
+  version makes the entry a normal one again, that value counts again. If a version moves an
+  entry from the device back to normal, the value kept on the device goes, and the entry has
+  the synced value from before, if there is one, otherwise the default.
 - **On Windows**, where the app cannot be tried yet, an entry with `scope` behaves as a normal
   one: `platformDefault` is ignored, there is no note, and the value syncs and is in the
   backup.
