@@ -397,6 +397,10 @@ body[data-vista="scheda"] #cerca { display: none; }
 /* Swipe on the rows of the list (gesti.js, app.js): to the right removes, to the left updates.
    The row slides over a track of the accent's tint; the uncovered side shows its sign. */
 .corpo-lista { position: relative; }
+/* While a row is moved aside, leaving or coming back, what passes the edge is cut: no sideways
+   scrolling at 360 px (SPEC 1.2.4, decision 14). A class set by the gesture, not :has(), which
+   WebView 101–104 lack; at rest nothing is cut, so focus rings at the edges stay whole. */
+.corpo-lista.taglia-lato { overflow-x: clip; }
 .swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .voce.trascinata {
   position: relative; z-index: 1; background: #fff; border-radius: 10px;

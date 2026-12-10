@@ -1954,6 +1954,7 @@ function iniziaSwipe(g) {
   g.binario = creaBinario(li);
   corpoLista.append(g.binario);
   li.classList.add("trascinata");
+  corpoLista.classList.add("taglia-lato");
 }
 
 /** Runs the animations of a row and, when they are over, puts it back to rest. */
@@ -1974,6 +1975,7 @@ function fineMovimento(g) {
     g.li.style.removeProperty("--dx");
     for (const animazione of g.li.getAnimations?.() ?? []) animazione.cancel();
   }
+  corpoLista.classList.remove("taglia-lato");
   liberaLista();
 }
 
