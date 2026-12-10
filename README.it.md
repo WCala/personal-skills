@@ -421,6 +421,8 @@ custodisce i valori: lì il codice della skill non gira.
 | `default` | Obbligatorio per ogni tipo tranne `marks` (che non ne ha), e deve essere un valore valido per la voce. Tutti i predefiniti insieme: al massimo 16 KB. |
 | `min`, `max` | Solo per `number`, facoltativi. |
 | `options` | Solo per `choice`, obbligatorie: da 2 a 30 scelte `{ value, label }`, ognuna fino a 60 caratteri. Si salva `value`. |
+| `scope` | Facoltativo, dall'app 0.1.6. Solo `"device"`: il valore resta su questo dispositivo (vedi «Impostazioni del dispositivo» qui sotto). Non per `marks`. |
+| `platformDefault` | Solo con `scope`, facoltativo: un oggetto da piattaforma (`windows`, `linux`, `macos`, `android`) a valore, il predefinito su quella piattaforma al posto di `default`, che resta obbligatorio. Ogni valore passa gli stessi controlli di `default`. |
 
 Al massimo 20 voci. Un manifest con una dichiarazione sbagliata viene rifiutato.
 
@@ -442,7 +444,34 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
   ci scrive: non usarle mai per chiedere password o altri segreti.
 - I valori stanno nell'archivio della skill, nella raccolta riservata `_impostazioni`, in un
   solo documento (al massimo 256 KB): entrano nel backup, si cancellano con i dati della
-  skill, e tra dispositivi vince l'ultima modifica per tutte le voci insieme.
+  skill, e tra dispositivi vince l'ultima modifica per tutte le voci insieme. Fanno
+  eccezione le voci con `scope`: vedi sotto.
+
+**Impostazioni del dispositivo (`scope`, dall'app 0.1.6).** Per una scelta che appartiene a
+un dispositivo più che all'utente, come i gesti su un telefono, una voce può dire
+`"scope": "device"`:
+
+```json
+{ "id": "swipe", "type": "boolean", "label": "Swipe on rows", "default": false,
+  "scope": "device", "platformDefault": { "android": true } }
+```
+
+- Il valore resta su questo dispositivo: non si sincronizza, non entra nel backup, e
+  importare o ripristinare un backup non lo cambia. Sotto la voce l'app scrive «Vale solo su
+  questo dispositivo.».
+- `get()` e `set()` non cambiano: la skill legge e scrive la voce come ogni altra.
+- Una voce mai cambiata vale il suo `platformDefault` per la piattaforma su cui gira l'app,
+  altrimenti il suo `default`.
+- Un manifest con `scope` vuole `minAppVersion` almeno `"0.1.6"`, altrimenti è rifiutato.
+- Se una versione nuova sposta una voce sul dispositivo, o la riporta indietro, il suo valore
+  riparte dal predefinito: l'app toglie la chiave rimasta nell'altro posto, solo quando c'è.
+  Con la sincronizzazione accesa, un dispositivo ancora alla versione di prima perde anche
+  lui quel valore, e una modifica fatta lì e non ancora sincronizzata può essere scavalcata.
+- **Su Windows**, dove l'app non si può ancora provare, una voce con `scope` si comporta da
+  voce normale: `platformDefault` si ignora, la nota non c'è, e il valore si sincronizza ed
+  entra nel backup.
+- Cancellare i dati della skill («Elimina anche i dati», o un azzeramento chiesto da una
+  versione nuova) cancella anche questi valori.
 
 **Segni a tre stati (`marks`, dall'app 0.1.4).** Per un elenco di cose che l'utente segna una
 per una, quando l'elenco non si conosce mentre scrivi il manifest (i negozi nominati da una
@@ -695,6 +724,11 @@ metti in `minAppVersion` una versione successiva.
 
 Le app fino alla 0.1.4 leggono solo `index.json` e ignorano `index.signed.json`: per loro un
 catalogo firmato è come gli altri.
+
+`scope` e `platformDefault` sono arrivati con la 0.1.6. Un'app prima della 0.1.6 li ignora, e
+lì la voce è una voce normale. Per questo `scope` vuole `minAppVersion` 0.1.6: le app dalla
+0.1.4 alla 0.1.5 non installano quella versione. Le app fino alla 0.1.3 ignorano anche
+`minAppVersion`: per loro la voce è normale, si sincronizza ed entra nel backup.
 
 ## Che cosa una skill non può fare, e perché
 

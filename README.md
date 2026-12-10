@@ -415,6 +415,8 @@ values: the skill's code does not run there.
 | `default` | Required for every type but `marks` (which has none), and must be a valid value for the entry. All defaults together: at most 16 KB. |
 | `min`, `max` | `number` only, optional. |
 | `options` | `choice` only, required: 2 to 30 choices `{ value, label }`, each up to 60 characters. `value` is what is saved. |
+| `scope` | Optional, from app 0.1.6. Only `"device"`: the value stays on this device (see «Device settings» below). Not for `marks`. |
+| `platformDefault` | Only with `scope`, optional: an object from platform (`windows`, `linux`, `macos`, `android`) to value, the default on that platform in place of `default`, which stays required. Each value passes the same checks as `default`. |
 
 At most 20 entries. A manifest with a wrong declaration is rejected.
 
@@ -436,6 +438,32 @@ await personal.settings.set("avoided-sites", [...values["avoided-sites"], "EXAMP
 - The values live in the skill's storage, in the reserved collection `_impostazioni`, as a
   single document (256 KB at most): they are in the backup, they are deleted with the
   skill's data, and between devices the last change wins for all the entries together.
+  Entries with `scope` are the exception: see below.
+
+**Device settings (`scope`, from app 0.1.6).** For a choice that belongs to a device rather
+than to the user, such as gestures on a phone, an entry can say `"scope": "device"`:
+
+```json
+{ "id": "swipe", "type": "boolean", "label": "Swipe on rows", "default": false,
+  "scope": "device", "platformDefault": { "android": true } }
+```
+
+- The value stays on this device: it does not sync, it is not in the backup, and importing or
+  restoring a backup does not change it. Under the entry the app says «Vale solo su questo
+  dispositivo.».
+- `get()` and `set()` do not change: the skill reads and writes the entry like any other.
+- An entry never changed has its `platformDefault` for the platform the app runs on, otherwise
+  its `default`.
+- A manifest with `scope` needs `minAppVersion` at least `"0.1.6"`, otherwise it is rejected.
+- If a new version moves an entry to the device, or back, its value starts again from the
+  default: the app takes away the key left in the other place, only when there is one. With
+  sync on, a device still on the version before loses that value too, and a change made
+  there and not yet synced can be overwritten.
+- **On Windows**, where the app cannot be tried yet, an entry with `scope` behaves as a normal
+  one: `platformDefault` is ignored, there is no note, and the value syncs and is in the
+  backup.
+- Deleting the skill's data («Elimina anche i dati», or a reset asked by a new version)
+  deletes these values too.
 
 **Three-state marks (`marks`, from app 0.1.4).** For a list of things the user marks one by
 one, when the list is not known while you write the manifest (the stores a page mentions, the
@@ -683,6 +711,11 @@ go only to public addresses, since 0.1.3. If a version of your skill must not ru
 
 The apps up to 0.1.4 read only `index.json` and ignore `index.signed.json`: for them a signed
 catalog is like any other.
+
+`scope` and `platformDefault` arrived with 0.1.6. An app before 0.1.6 ignores them, and there
+the entry is a normal one. That is why `scope` needs `minAppVersion` 0.1.6: the apps from 0.1.4
+to 0.1.5 do not install that version. The apps up to 0.1.3 ignore `minAppVersion` too: on them
+the entry is a normal one, which syncs and is in the backup.
 
 ## What a skill cannot do, and why
 
