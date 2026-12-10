@@ -25,7 +25,7 @@ import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName } from "./piattaforme.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName, shortNames } from "./piattaforme.js";
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
@@ -1662,12 +1662,22 @@ function sealInSaving(data) {
 /** The focus key of a price of the list that opens its platform: the sheet comes back to it. */
 const fuocoPrezzo = (voce) => `apri:prezzo:${voce.id}|`;
 
+/** The name of a platform beside its price: the one shown (misuraNomi) and the full one for readers. */
+function nomePiattaforma(piattaforma) {
+  const nomi = shortNames(piattaforma);
+  // The visible name is the one misuraNomi picks; the full one is always there for the readers.
+  const nome = el("span", { className: "nome", textContent: nomi[0] });
+  nome.setAttribute("aria-hidden", "true");
+  nome.dataset.nomi = JSON.stringify(nomi);
+  return [nome, el("span", { className: "solo-lettori", textContent: shortName(piattaforma) })];
+}
+
 /**
  * The prices of a block in the list row, in a column on the right: one per platform, the
  * lowest first and bigger, each with its shop, «N% in meno di …» and its labels under it
  * (activation, language, «In arrivo», «da riaggiornare»); with one platform the bar of the
- * saving too. With more platforms every price is a button that opens the sheet on its platform
- * (Cala, 09/12/2026), named with the game (`titolo`), and the one that counts in the cost of the
+ * saving too. Every price is a button that opens the sheet on its platform
+ * (Cala, 09/12/2026; with one platform too), named with the game (`titolo`), and the one that counts in the cost of the
  * list says so (costo.js, `contato`).
  */
 function prezziDelBlocco(voci, contato, titolo, fuoco) {
@@ -1679,11 +1689,9 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
     const arrivo = data.inArrivo === true;
     const classe = i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo";
     // A button holds only spans: the CSS lays them out as lines.
-    const blocco = piu
-      ? bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
-        [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) })
-      : el("div", { className: classe });
-    if (piu) blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
+    const blocco = bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
+      [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) });
+    blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
     if (!piu && !data.migliore) {
       blocco.append(el("span", { className: "nota-prezzo", textContent: arrivo ? "In arrivo" : noKeyText(stale, tipiDellaVoce(data)) }));
       if (stale) blocco.append(el("span", { className: "segni" }, el("span", { className: "da-rileggere", textContent: stale })));
@@ -1691,7 +1699,7 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
       continue;
     }
     blocco.append(el("span", { className: "cifra-riga" }, el("span", { className: "valore" },
-      piu ? el("span", { className: "nome", textContent: shortName(data.piattaforma) }) : "",
+      ...(piu ? nomePiattaforma(data.piattaforma) : []),
       data.migliore
         ? el("b", { textContent: prezzoTesto(data.migliore.centesimi) })
         : el("span", { className: "senza", textContent: arrivo ? "In arrivo" : "nessuna offerta" }))));
@@ -1700,8 +1708,8 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
       const r = risparmio(data.migliore, data.ufficiale);
       if (r && r.centesimi > 0) {
         if (!piu) {
-          // Only in a row of one platform, whose price is a div: the bar keeps its divs.
-          const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
+          // Only in a row of one platform; spans only, as it is inside a button.
+          const barra = el("span", { className: "barra" }, el("span", { className: "barra-piena" }));
           barra.firstChild.style.width = `${100 - r.percento}%`;
           blocco.append(barra);
         }
@@ -1773,13 +1781,14 @@ function rigaBlocco(blocco, sola = false) {
     textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
   });
   const piede = el("div", { className: "piede" }, situazione,
-    bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
-      fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
-    }),
-    // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
-    contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci, titolo, fuoco), {
-      fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
-    }));
+    el("div", { className: "azioni-riga" },
+      bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
+        fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
+      }),
+      // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
+      contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci, titolo, fuoco), {
+        fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
+      })));
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
@@ -2083,6 +2092,33 @@ function titleEnd(row, cell, gap) {
 }
 
 /**
+ * The platform names of the rows with more platforms: each shows the longest of its names (the
+ * `data-nomi` list) that stays on the line of its price, else the shortest. All start with the
+ * longest, then only those that wrap step down: at most three rounds for the whole list.
+ */
+function misuraNomi() {
+  const nomi = [...corpoLista.querySelectorAll(".scala-riga .valore .nome[data-nomi]")];
+  const liste = nomi.map((nome) => JSON.parse(nome.dataset.nomi));
+  const indice = nomi.map(() => 0);
+  nomi.forEach((nome, i) => { nome.textContent = liste[i][0]; });
+  const maxGiri = Math.max(0, ...liste.map((l) => l.length - 1));
+  for (let giro = 0; giro < maxGiri; giro++) {
+    const sopra = nomi.map((nome) => {
+      const prezzo = nome.parentElement.querySelector("b, .senza");
+      return Boolean(prezzo) && prezzo.getBoundingClientRect().top >= nome.getBoundingClientRect().bottom - 1;
+    });
+    let cambiato = false;
+    nomi.forEach((nome, i) => {
+      if (!sopra[i] || indice[i] >= liste[i].length - 1) return;
+      indice[i] += 1;
+      nome.textContent = liste[i][indice[i]];
+      cambiato = true;
+    });
+    if (!cambiato) break;
+  }
+}
+
+/**
  * Measures the titles of the list: which go on a line of their own (`sotto` on the row), how wide
  * each line is (`--largo`) and which do not fit even so (`scorre`, with the distance and the time
  * of their loop). Every row is measured with its prices beside the title, then placed: all before
@@ -2090,6 +2126,8 @@ function titleEnd(row, cell, gap) {
  * keeps the point its loop had reached (`tempi`, by game).
  */
 function misuraTitoli(tempi = new Map()) {
+  // First the names: the width of the prices' column changes the room of the titles.
+  misuraNomi();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const titles = [...corpoLista.querySelectorAll(".titolo-riga")];
   // The rows on screen as they are seen now: if a row changes place (a title grown longer, a

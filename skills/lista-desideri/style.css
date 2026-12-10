@@ -222,6 +222,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .prezzo-riga .negozio, .prezzo-riga .nota-prezzo, .prezzo-riga .da-rileggere { display: block; color: var(--grigio); font-size: 0.875rem; }
 .prezzo-riga .nota-prezzo { padding-top: 0.15rem; }
 .prezzo-riga .barra { height: 0.375rem; margin: 0.35rem 0 0.2rem; }
+/* The bar is made of spans, as it is inside a button. */
+.prezzo-riga .barra, .prezzo-riga .barra-piena { display: block; }
 .piattaforma-prezzo + .piattaforma-prezzo { margin-top: 0.4rem; }
 .piattaforma-prezzo .segni { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2rem 0.3rem; margin-top: 0.2rem; }
 .piattaforma-prezzo .segni .etichetta { margin-left: 0; }
@@ -254,11 +256,13 @@ body[data-vista="scheda"] #cerca { display: none; }
   .voce .gioco:hover .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
   .voce .gioco:hover .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
 }
-.piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
+.piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .piede span { margin-right: auto; }
+/* «Aggiorna» with «Togli» under it, on the right. */
+.azioni-riga { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
 .piede .errore { color: #a4282c; }
 /* Sotto il nome del gioco: chi fa convenire un prezzo, per esteso. */
-.etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding: 0 0 0.35rem 4.4rem; font-size: 0.875rem; color: var(--grigio); }
+.etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding: 0 0 0.35rem 0.25rem; font-size: 0.875rem; color: var(--grigio); }
 .etichette .etichetta { margin-left: 0; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
 .filtro input { width: 1.1rem; height: 1.1rem; accent-color: var(--gp-accent); }
