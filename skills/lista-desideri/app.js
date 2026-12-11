@@ -1824,16 +1824,14 @@ function rigaBlocco(blocco, sola = false) {
 }
 
 /**
- * A row can be refreshed by hand only when every page of it can (SPEC 1.2.5, decision 5 bis): none
- * is already refreshed by hand, waited for by the sheet or on its way. Else «Aggiorna» and the swipe
- * add nothing.
+ * The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. It asks only
+ * the pages `rowRefresh` gives: not those read less than 60 s ago, and nothing when one of the
+ * others is already by hand, awaited by the sheet or on its way (SPEC 1.2.5, decisions 5 bis and 14).
  */
-const rowRefreshable = (pagine) => pagine.every((p) => aggiornatore.refreshable(p));
-
-/** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
 function aggiornaRiga(pagine) {
-  if (!rowRefreshable(pagine)) return;
-  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { byHand: true }))));
+  const { pages } = aggiornatore.rowRefresh(pagine);
+  if (!pages.length) return;
+  aggiorna(Promise.all(pages.map((p) => aggiornatore.aggiornaPagina(p, { byHand: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1902,6 +1900,7 @@ function iniziaGesto(evento, riga) {
   const chiave = riga.querySelector(".gioco")?.dataset.fuoco;
   const dati = datiRiga.get(riga);
   if (!chiave || !dati) return;
+  const { blocked } = aggiornatore.rowRefresh(dati.pagine);
   const { stato, azioni } = inizia({
     puntatore: mouse ? "mouse" : "touch",
     bersaglio: evento.target.closest(".gioco") ? "gioco" : "riga",
@@ -1910,11 +1909,12 @@ function iniziaGesto(evento, riga) {
     t: performance.now(),
     larghezza: riga.offsetWidth,
     swipe: contesto.swipe,
-    // As the row's «Aggiorna»: allowed only while every one of its pages can be refreshed (SPEC 1.2.5,
-    // decision 5 bis).
-    aggiornabile: rowRefreshable(dati.pagine),
+    // As the row's «Aggiorna»: allowed only when it would ask a page (SPEC 1.2.5, decisions 5 bis
+    // and 14).
+    aggiornabile: !blocked,
   });
-  const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false };
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false,
+    blockedWord: blocked === "updated" ? "Aggiornato" : "Aggiorno…" };
   gesto = g;
   const ascolta = (tipo, fatto) => {
     const ascoltatore = (e) => {
@@ -2018,7 +2018,7 @@ function eseguiAzione(g, azione) {
       }
       break;
     case "oltre":
-      if (g.binario) accendiLato(g.binario, azione);
+      if (g.binario) accendiLato(g.binario, azione, g.blockedWord);
       break;
     case "togli":
       if (g.li) togliSwipe(g);
@@ -2206,13 +2206,16 @@ function creaBinario(li) {
   return binario;
 }
 
-/** Past the margin the side is lit (circle and word); blocked, only the word and the grey drawing. */
-function accendiLato(binario, { lato, valore, bloccato }) {
+/**
+ * Past the margin the side is lit (circle and word); blocked, only the word (`parola`, for the
+ * «aggiorna» side) and the grey drawing.
+ */
+function accendiLato(binario, { lato, valore, bloccato }, parola = "Aggiorno…") {
   const nodo = binario.querySelector(`.lato.${lato}`);
   if (!nodo) return;
   nodo.classList.toggle("acceso", valore && !bloccato);
   nodo.classList.toggle("bloccato", valore && bloccato);
-  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? "Aggiorno…" : "Aggiorna";
+  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? parola : "Aggiorna";
 }
 
 // Only the click that closes a hold or a swipe is discarded: it comes after the release and before

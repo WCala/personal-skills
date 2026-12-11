@@ -15,6 +15,12 @@ import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDell
 const stopsRound = (error) => !error?.soloQuestaPagina && error?.code !== "rate";
 
 /**
+ * Prices read from the site less than this long ago are not asked again by hand (SPEC 1.2.5,
+ * decision 14).
+ */
+export const JUST_READ_MS = 60_000;
+
+/**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
  * - `scarica(url, { byHand, utile, onQueued, onDepart })`: il testo della pagina, o
  *   `undefined` se al suo turno `utile()` ha detto che non serviva più (`onQueued(promote)` and
@@ -62,6 +68,19 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
 
   /** Whether somebody still waits for the page of `job` on screen. */
   const waitedFor = (job) => job.waiters.some((wanted) => wanted());
+  const canRefresh = (pagina) => {
+    const job = lavori.get(pagina);
+    return !job || (!job.byHand && !waitedFor(job) && !job.departed);
+  };
+  // Every entry of the page has prices that came from the site less than JUST_READ_MS ago: a
+  // missing, unreadable or future date does not count.
+  const justRead = (pagina) => {
+    const entries = diPagina(pagina);
+    return entries.length > 0 && entries.every((v) => {
+      const age = adesso().getTime() - Date.parse(v.data.aggiornato);
+      return age >= 0 && age < JUST_READ_MS;
+    });
+  };
 
   /**
    * Aggiorna le voci di una pagina.
@@ -177,9 +196,17 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
      * it is asked by hand already, awaited by the user on screen, or on its way (SPEC 1.2.5,
      * decision 5 bis).
      */
-    refreshable(pagina) {
-      const job = lavori.get(pagina);
-      return !job || (!job.byHand && !waitedFor(job) && !job.departed);
+    refreshable: canRefresh,
+    /**
+     * What a refresh by hand of a row asks (SPEC 1.2.5, decisions 5 bis and 14): the pages not just
+     * read, when every one of them is refreshable. Else none, and `blocked` says why: `"updated"`
+     * (all just read) or `"updating"` (one is already by hand, awaited by the sheet or on its way).
+     */
+    rowRefresh(pagine) {
+      const toAsk = pagine.filter((p) => !justRead(p));
+      if (!toAsk.length) return { pages: [], blocked: "updated" };
+      if (!toAsk.every(canRefresh)) return { pages: [], blocked: "updating" };
+      return { pages: toAsk, blocked: null };
     },
     occupato: () => lavori.size > 0,
     /** Whether the background updates stopped after an error (the covers stop with them). */
