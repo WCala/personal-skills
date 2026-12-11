@@ -149,8 +149,8 @@ export function sheetCoverStep({ page, saved, source, memory }) {
 }
 
 /**
- * How many search covers stay in memory: past it, the oldest goes and is not asked again, so
- * a result that far back shows the empty frame when the list is drawn again.
+ * How many search covers stay in memory: past it, the oldest goes, and a result that shows it
+ * again asks for it once more.
  */
 export const SEARCH_COVERS_MAX = 120;
 
@@ -159,8 +159,9 @@ export const SEARCH_COVERS_MAX = 120;
  * personal.net.image (the app checks them, and its pace does not cover the images' host), kept
  * in memory from one search to the next for as long as the skill is open, at most
  * `SEARCH_COVERS_MAX` (past it the oldest goes). A cover already downloaded or already asked
- * is not asked again, and one that fails is not retried. Nothing is saved. `onLoad(key, url)`
- * when one arrives (SPEC 1.2.5, decision 6).
+ * is not asked again; one pushed out by the cap is asked again, once, when a result shows it
+ * again; one that fails is not retried until the skill is reopened. Nothing is saved.
+ * `onLoad(key, url)` when one arrives (SPEC 1.2.5, decision 6).
  */
 export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
   const loaded = new Map();
@@ -188,7 +189,12 @@ export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
             if (typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
             loaded.set(key, img.dataUrl);
             // A Map keeps the order of arrival: the first key is the oldest.
-            if (loaded.size > SEARCH_COVERS_MAX) loaded.delete(loaded.keys().next().value);
+            if (loaded.size > SEARCH_COVERS_MAX) {
+              const oldest = loaded.keys().next().value;
+              loaded.delete(oldest);
+              // Out of `asked` too, so a result that shows it again asks for it (once: it is back in `asked`).
+              asked.delete(oldest);
+            }
             onLoad(key, img.dataUrl);
           })
           .catch(() => {});
