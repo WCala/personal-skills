@@ -608,8 +608,9 @@ const resultRow = (r) => {
 
 /**
  * Covers of the open search (copertine.js, createSearchCovers): all together, in memory only,
- * dropped by a new search; only from the CDN (a blog image is on www and would take the pages'
- * turns). Older apps have no net.image: the results keep their empty frame.
+ * kept from one search to the next while the skill is open (SPEC 1.2.5, decision 6); only from
+ * the CDN (a blog image is on www and would take the pages' turns). Older apps have no
+ * net.image: the results keep their empty frame.
  */
 const searchCovers =
   typeof personal.net.image === "function"
@@ -716,7 +717,6 @@ function cerca(testo) {
     disegnaFiltri();
     salvaImpostazioni({ elenchi, filtri: scelti }).catch(() => {});
     ultimaRicerca = { testo, filtri: scelti, ...ricerca };
-    searchCovers?.reset();
     mostraRisultati();
     searchCovers?.load(ultimaRicerca.risultati);
   });
