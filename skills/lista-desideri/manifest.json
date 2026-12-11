@@ -1,7 +1,7 @@
 {
   "id": "lista-desideri",
   "name": "Lista desideri",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "minAppVersion": "0.1.6",
   "resetDataBelow": "1.2.0",
   "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
