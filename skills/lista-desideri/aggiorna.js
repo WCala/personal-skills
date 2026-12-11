@@ -8,6 +8,13 @@
 import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDellaVoce } from "./aks.js";
 
 /**
+ * Whether a failed request to www stops the round (SPEC 1.2.5, decision 13): any error of the
+ * site or the network, except a page that is gone (`soloQuestaPagina`) and the app's own pace
+ * (`code: "rate"`).
+ */
+const stopsRound = (error) => !error?.soloQuestaPagina && error?.code !== "rate";
+
+/**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
  * - `scarica(url, { byHand, utile, onQueued, onDepart })`: il testo della pagina, o
  *   `undefined` se al suo turno `utile()` ha detto che non serviva più (`onQueued(promote)` and
@@ -76,15 +83,23 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     job.promise = (async () => {
       try {
         const utile = () => diPagina(pagina).length > 0 && (job.byHand || waitedFor(job) || !fermo);
-        const html = await scarica(pagina, {
-          byHand: job.byHand,
-          utile,
-          onQueued: (p) => { job.promote = p; },
-          onDepart: () => {
-            job.departed = true;
-            for (const f of job.departListeners.splice(0)) f();
-          },
-        });
+        let html;
+        try {
+          html = await scarica(pagina, {
+            byHand: job.byHand,
+            utile,
+            onQueued: (p) => { job.promote = p; },
+            onDepart: () => {
+              job.departed = true;
+              for (const f of job.departListeners.splice(0)) f();
+            },
+          });
+        } catch (errore) {
+          // A refresh by hand stops the round only if the request failed (decision 13); what
+          // comes after (reading, saving) is not the site's fault.
+          if (!fromRound && stopsRound(errore)) fermo = true;
+          throw errore;
+        }
         resolveText(html);
         if (html !== undefined) {
           const prodotto = leggiProdotto(html);
@@ -108,6 +123,14 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
   return {
     registra,
     aggiornaPagina,
+    /**
+     * A request to www made outside the updater (sheet, chip, search) failed: if it is the
+     * site's or the network's fault the round stops, as when a page of the round fails
+     * (SPEC 1.2.5, decision 13). Not for a page that is gone, nor for the app's own pace.
+     */
+    requestFailed(error) {
+      if (stopsRound(error)) fermo = true;
+    },
     /**
      * The text of a page whose update is queued or on its way, for who needs the same page (the
      * sheet, SPEC 1.2.5 decision 7): a promise of the text, `undefined` if the update ends without

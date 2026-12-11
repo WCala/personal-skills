@@ -188,17 +188,24 @@ async function pagina(url, { priorita = false, byHand = false, anche404 = false,
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
-  const risposta = await coda.accoda(() => {
-    onDepart?.();
-    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
-  }, { priorita, byHand, utile, onQueued });
-  if (risposta === undefined) return undefined;
-  if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
-  if (!risposta.ok && risposta.status !== 404) {
-    throw new Error(`Allkeyshop ha risposto con un errore (${risposta.status}). Riprova tra poco.`);
+  // A page the user waits for (sheet, chip, search) that fails for the site or the network
+  // stops the round too (SPEC 1.2.5, decision 13). By hand and the round are the updater's.
+  try {
+    // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
+    const risposta = await coda.accoda(() => {
+      onDepart?.();
+      return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
+    }, { priorita, byHand, utile, onQueued });
+    if (risposta === undefined) return undefined;
+    if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
+    if (!risposta.ok && risposta.status !== 404) {
+      throw new Error(`Allkeyshop ha risposto con un errore (${risposta.status}). Riprova tra poco.`);
+    }
+    return risposta.text();
+  } catch (errore) {
+    if (priorita) aggiornatore.requestFailed(errore);
+    throw errore;
   }
-  return risposta.text();
 }
 
 let impostazioni;
