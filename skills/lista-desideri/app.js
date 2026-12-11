@@ -179,9 +179,10 @@ function announceWait(testo) {
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
  * al suo turno `utile()` dice che non serve più. Una ricerca senza risultati arriva come
  * 404 con la pagina completa: con `anche404` la si legge lo stesso. `onDepart()`: called when
- * the request leaves, after its wait in the queue.
+ * the request leaves, after its wait in the queue. `byHand`: asked by hand (the queue's second
+ * class); `onQueued(promote)`: gets the function that moves the waiting request up a class.
  */
-async function pagina(url, { priorita = false, anche404 = false, utile = null, onDepart = null } = {}) {
+async function pagina(url, { priorita = false, byHand = false, anche404 = false, utile = null, onDepart = null, onQueued = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
   // sia una pagina che la skill può leggere. Un errore che riguarda solo questa pagina non
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
@@ -190,8 +191,8 @@ async function pagina(url, { priorita = false, anche404 = false, utile = null, o
   // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
   const risposta = await coda.accoda(() => {
     onDepart?.();
-    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
-  }, { priorita, utile });
+    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita || byHand }); });
+  }, { priorita, byHand, utile, onQueued });
   if (risposta === undefined) return undefined;
   if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
   if (!risposta.ok && risposta.status !== 404) {
@@ -953,7 +954,16 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
   f.falliti.delete(key);
   if (foglio === f) ridisegna();
   try {
-    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
+    // An update of the list has this page queued or on its way: the sheet waits for it instead
+    // of asking again, and the update saves its prices (SPEC 1.2.5, decision 7). Without it, or
+    // if it ends without the page, the sheet asks as before.
+    const inCoda = aggiornatore.testoDi(gioco.pagina, { onDepart: onStart });
+    let html = inCoda ? await inCoda : undefined;
+    const dallaLista = html !== undefined;
+    if (!dallaLista) {
+      if (inCoda && !utile()) return null;
+      html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
+    }
     if (html === undefined) return null;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
@@ -965,7 +975,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     // The shops not seen before go to the archive, so the prices know their names; if the
     // game is in the list, the prices just read update it too.
     await keepShops(prodotto);
-    aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
+    if (!dallaLista) aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
     // The cover, once the page of its product arrived (the others say nothing about it).
     if (foglio === f && coverKey({ prodotto: id }) === f.copertina) askSheetCover(f);
@@ -1805,7 +1815,7 @@ function rigaBlocco(blocco, sola = false) {
 
 /** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
 function aggiornaRiga(pagine) {
-  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true }))));
+  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { aMano: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
