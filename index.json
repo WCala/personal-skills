@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-11T16:45:55.308Z",
+  "generatedAt": "2026-12-11T16:50:30.019Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -158,8 +158,8 @@
         },
         {
           "path": "aggiorna.js",
-          "sha256": "b460ca1ad9826a6b6ce57583380bcdaa41d43c15eb6d9d27a5f5f1aa2b4583d0",
-          "size": 8310
+          "sha256": "4b6b75e74995e2a697f5c8b4924c80333d98e1e36b1b4b94a56167c5b014f7ef",
+          "size": 7929
         },
         {
           "path": "aks.js",
@@ -173,8 +173,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "3611441e4ef71ff3f5d249e3e9a2c18a94760fb1403ba1a94065b27c57276fd2",
-          "size": 147171
+          "sha256": "c22935bbdc1913a8560e449dfec78e0fa43733563cc3224ec9b5bf276e4379c1",
+          "size": 147700
         },
         {
           "path": "avvisi.js",
@@ -188,8 +188,8 @@
         },
         {
           "path": "coda.js",
-          "sha256": "cdc8b5bd73212e95795f445c1ec92ad56e926828cf647e1f065a897ff1cdae34",
-          "size": 9198
+          "sha256": "d7c764349cf7bd0b6e6d744100772e2ca705a3f4348d12c2393eb951bf4b1f9c",
+          "size": 9220
         },
         {
           "path": "contrasto.js",

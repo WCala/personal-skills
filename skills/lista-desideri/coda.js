@@ -27,16 +27,23 @@ export function creaCoda({
   ultimaFa = null,
 } = {}) {
   // One array per class: the head is the first of the user's, else of the by-hand, else automatic.
-  const users = [];
-  const byHandQueue = [];
-  const automatic = [];
-  const firstWaiting = () => users[0] ?? byHandQueue[0] ?? automatic[0];
-  const queueOf = (kind) => (kind === "user" ? users : kind === "byHand" ? byHandQueue : automatic);
+  const queues = { user: [], byHand: [], automatic: [] };
+  const firstWaiting = () => queues.user[0] ?? queues.byHand[0] ?? queues.automatic[0];
   /** Takes the head out of its own array. */
   const takeHead = () => {
     const head = firstWaiting();
-    queueOf(head.kind).shift();
+    queues[head.kind].shift();
     return head;
+  };
+  /**
+   * Puts a request in its class: the user's last asked goes first, the others in order of
+   * arrival.
+   */
+  const insert = (voce) => {
+    if (voce.kind === "user") {
+      voce.gap = undefined;
+      queues.user.unshift(voce);
+    } else queues[voce.kind].push(voce);
   };
   let attiva = false;
   // Until the app says when this device last asked the site (`ultimaFa`), the count starts
@@ -76,12 +83,12 @@ export function creaCoda({
         const head = firstWaiting();
         // A request held by `keep` goes back to its class when the condition no longer holds.
         if (head.keep && !head.keep()) {
-          users.shift();
+          queues.user.shift();
           head.kind = head.fallback;
           head.keep = null;
           head.fallback = null;
           head.gap = undefined;
-          queueOf(head.kind).unshift(head);
+          queues[head.kind].unshift(head);
           continue;
         }
         // The random wait is drawn once per request, even if another one goes ahead of it.
@@ -136,11 +143,10 @@ export function creaCoda({
     accoda(lavoro, { priorita = false, byHand = false, utile = null, onQueued = null } = {}) {
       return new Promise((riuscita, fallita) => {
         const voce = { lavoro, riuscita, fallita, utile, kind: priorita ? "user" : byHand ? "byHand" : "automatic" };
-        if (voce.kind === "user") users.unshift(voce);
-        else queueOf(voce.kind).push(voce);
+        insert(voce);
         if (voce.kind !== "automatic") wake?.();
         onQueued?.((kind, keep = null) => {
-          const from = queueOf(voce.kind);
+          const from = queues[voce.kind];
           const index = from.indexOf(voce);
           if (index < 0 || !Object.hasOwn(RANK, kind)) return false;
           if (voce.keep && kind === "byHand") {
@@ -155,10 +161,7 @@ export function creaCoda({
             voce.keep = keep;
           }
           voce.kind = kind;
-          if (kind === "user") {
-            voce.gap = undefined;
-            users.unshift(voce);
-          } else byHandQueue.push(voce);
+          insert(voce);
           wake?.();
           return true;
         });
@@ -170,8 +173,9 @@ export function creaCoda({
 
 /**
  * A refusal of the app's pace (`code: "rate"`, app 0.1.3: the site's turn is too far away)
- * said with what to do; any other error unchanged. Without `countdown` (an automatic request,
- * whose message stays on a row) it says no number of seconds, which would go stale.
+ * said with what to do; any other error unchanged. Without `countdown` (a price refresh,
+ * automatic or asked by hand, whose message stays on a row) it says no number of seconds,
+ * which would go stale.
  */
 export function explainPace(error, { countdown = true } = {}) {
   if (error?.code !== "rate") return error;

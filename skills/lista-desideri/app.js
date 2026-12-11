@@ -191,7 +191,7 @@ async function pagina(url, { priorita = false, byHand = false, anche404 = false,
   // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
   const risposta = await coda.accoda(() => {
     onDepart?.();
-    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita || byHand }); });
+    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
   }, { priorita, byHand, utile, onQueued });
   if (risposta === undefined) return undefined;
   if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
@@ -464,6 +464,9 @@ function cambiaVista(nomeVista, comeRidisegnare) {
   moreObserver = null;
   document.body.dataset.vista = nomeVista;
   ridisegna = comeRidisegnare;
+  // A list redraw postponed for a finger or a moving row is moot now: apriLista draws the list
+  // when it comes back, and the new view must not be drawn again for it (SPEC 1.2.5, decision 4).
+  ridisegnoRimandato = false;
 }
 
 const conFuoco = (chiave) => [...vista.querySelectorAll("[data-fuoco]")].find((nodo) => nodo.dataset.fuoco.startsWith(chiave));
@@ -1858,8 +1861,10 @@ let gesto = null;
 let clickWait = 0;
 /** How long a list held by a finger waits for the click of the release before it is drawn. */
 const CLICK_WAIT_MS = 300;
+/** A gesture still open: its finger, or its mouse button, is still down. */
+const gestoAperto = () => Boolean(gesto && !gesto.finito);
 /** A gesture still open, or the wait for its click: the list is not drawn under the finger. */
-const listHeld = () => Boolean(gesto && !gesto.finito) || clickWait !== 0;
+const listHeld = () => gestoAperto() || clickWait !== 0;
 // What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
 const datiRiga = new WeakMap();
 
@@ -1977,7 +1982,7 @@ function smetti(g) {
 function releaseList() {
   clearTimeout(clickWait);
   clickWait = 0;
-  if (!ridisegnoRimandato || righeInMovimento || (gesto && !gesto.finito)) return;
+  if (!ridisegnoRimandato || righeInMovimento || listHeld()) return;
   ridisegnoRimandato = false;
   ridisegna();
 }
@@ -2213,7 +2218,7 @@ function accendiLato(binario, { lato, valore, bloccato }) {
 // 1.2.5, decisions 1 and 2).
 document.addEventListener("pointerdown", (evento) => {
   scartaClic = false;
-  if (gesto && !gesto.finito && evento.isPrimary) passa(gesto, { tipo: "annulla", t: performance.now() });
+  if (gestoAperto() && evento.isPrimary) passa(gesto, { tipo: "annulla", t: performance.now() });
 }, true);
 document.addEventListener("click", (evento) => {
   // The list held by a finger is drawn after this click has reached its button (decision 4).
@@ -2675,12 +2680,18 @@ let strumenti = null;
 const testaLista = el("header", { className: "intestazione" });
 const corpoLista = el("div", { className: "corpo-lista" });
 
+/**
+ * Whether the list must wait: a row moves or a finger holds it (SPEC 1.2.5, decision 1). It is
+ * drawn when they finish (liberaLista, smetti, releaseList).
+ */
+function postponeList() {
+  if (!righeInMovimento && !listHeld()) return false;
+  ridisegnoRimandato = true;
+  return true;
+}
+
 function disegnaLista() {
-  // A row is moving, or a finger rests on the list: the list is drawn when it has finished (fineMovimento, smetti; SPEC 1.2.5 decision 1).
-  if (righeInMovimento || listHeld()) {
-    ridisegnoRimandato = true;
-    return;
-  }
+  if (postponeList()) return;
   // The entries of a row being removed are not drawn (togliRiga).
   const visibili = inUscita.size ? lista.filter((voce) => !inUscita.has(voce.id)) : lista;
   const tutti = blocks(visibili);
@@ -2734,7 +2745,10 @@ function disegnaLista() {
 /** Va alla lista (navigazione): da qui in poi le risposte di ricerche e schede non servono più. */
 function apriLista() {
   richiesta++;
-  cambiaVista("lista", () => conIlFuoco(disegnaLista));
+  // A postponed list is not measured either: conIlFuoco reads every row's place (layout).
+  cambiaVista("lista", () => {
+    if (!postponeList()) conIlFuoco(disegnaLista);
+  });
   avvisa("");
   strumenti ??= creaStrumenti();
   vista.replaceChildren(testaLista, strumenti.nodo, corpoLista);

@@ -9,7 +9,7 @@ import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDell
 
 /**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
- * - `scarica(url, { priorita, byHand, utile, onQueued, onDepart })`: il testo della pagina, o
+ * - `scarica(url, { byHand, utile, onQueued, onDepart })`: il testo della pagina, o
  *   `undefined` se al suo turno `utile()` ha detto che non serviva più (`onQueued(promote)` and
  *   `onDepart()` as in coda.js and in `pagina` of app.js);
  * - `salva(id, dati)`: scrive il documento di una voce;
@@ -19,12 +19,11 @@ import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDell
  * - `cambiato()`: called when a page of a round is done, so the count on screen moves.
  */
 export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async () => {}, cambiato = () => {}, adesso = () => new Date() }) {
-  // page → job of the update in progress: `{ promise, text, byUser, byHand, departed, promote,
-  // departListeners, waiters }` (`byUser`: the user waits for it on screen; `byHand`: asked by
-  // hand; `departed`: the request has left; `promote`: from the queue; `departListeners`: to call
-  // when it leaves; `waiters`: functions `wanted()`, one for each who waits for the page on screen
-  // and whether it still does; `text`: the text of the page, `undefined` if the job ends without
-  // it, never rejects).
+  // page → job of the update in progress: `{ promise, text, byHand, departed, promote,
+  // departListeners, waiters }` (`byHand`: asked by hand; `departed`: the request has left;
+  // `promote`: from the queue; `departListeners`: to call when it leaves; `waiters`: functions
+  // `wanted()`, one for each who waits for the page on screen and whether it still does; `text`:
+  // the text of the page, `undefined` if the job ends without it, never rejects).
   const lavori = new Map();
   const errori = new Map(); // id della voce → perché l'ultimo aggiornamento non è riuscito
   // Dopo un errore gli aggiornamenti di sfondo si fermano: se il sito non risponde, o ci
@@ -57,33 +56,27 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
   /** Whether somebody still waits for the page of `job` on screen. */
   const waitedFor = (job) => job.waiters.some((wanted) => wanted());
 
-  /** Raises a page still waiting in the queue to the by-hand class. */
-  function raiseByHand(job) {
-    if (job.promote?.("byHand")) job.byHand = true;
-  }
-
   /**
-   * Aggiorna le voci di una pagina. Con `priorita` è una richiesta dell'utente.
+   * Aggiorna le voci di una pagina.
    * With `byHand` it is a refresh asked by hand (the row's «Aggiorna» and the swipe): it raises
    * the page if the round has already queued it.
    */
-  function aggiornaPagina(pagina, { priorita = false, byHand = false } = {}) {
+  function aggiornaPagina(pagina, { byHand = false } = {}) {
     const existing = lavori.get(pagina);
     if (existing) {
-      if (byHand && !priorita) raiseByHand(existing);
+      if (byHand && existing.promote?.("byHand")) existing.byHand = true;
       return existing.promise;
     }
-    const job = { promise: null, text: null, byUser: priorita, byHand: byHand && !priorita, departed: false, promote: null, departListeners: [], waiters: [] };
+    const job = { promise: null, text: null, byHand, departed: false, promote: null, departListeners: [], waiters: [] };
     // The class is fixed when the job is born: an error of a page of the round stops the round,
     // even if the page was raised meanwhile.
-    const fromRound = !priorita && !byHand;
+    const fromRound = !byHand;
     let resolveText;
     job.text = new Promise((fatto) => { resolveText = fatto; });
     job.promise = (async () => {
       try {
-        const utile = () => diPagina(pagina).length > 0 && (job.byUser || job.byHand || waitedFor(job) || !fermo);
+        const utile = () => diPagina(pagina).length > 0 && (job.byHand || waitedFor(job) || !fermo);
         const html = await scarica(pagina, {
-          priorita: job.byUser,
           byHand: job.byHand,
           utile,
           onQueued: (p) => { job.promote = p; },
@@ -163,7 +156,7 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
      */
     refreshable(pagina) {
       const job = lavori.get(pagina);
-      return !job || (!job.byHand && !job.byUser && !waitedFor(job) && !job.departed);
+      return !job || (!job.byHand && !waitedFor(job) && !job.departed);
     },
     occupato: () => lavori.size > 0,
     /** Whether the background updates stopped after an error (the covers stop with them). */
