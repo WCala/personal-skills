@@ -30,7 +30,7 @@ export function margine(larghezza) {
 }
 
 export function inizia({ puntatore, bersaglio, x, y, t, larghezza, swipe, aggiornabile }) {
-  const titolo = puntatore === "touch" && bersaglio === "titolo";
+  const titolo = puntatore === "touch" && bersaglio === "gioco";
   const stato = {
     nome: "premuto",
     puntatore,
@@ -58,10 +58,11 @@ export function passo(gesto, fatto) {
 const ferma = (gesto) => (gesto.titolo ? [{ tipo: "ferma-titolo" }] : []);
 const finisce = (azioni) => (gesto) => ({ stato: { ...gesto, nome: "finito" }, azioni });
 
-// A hold counts only from the title or the cover: a finger on a button of the row («Aggiorna»,
-// «Togli», a price) that does not become a swipe makes it act at the release, however long.
+// A hold counts only from the game button (cover, title, edition line): a finger on another
+// button of the row («Aggiorna», «Togli», a price) that does not become a swipe makes it act at
+// the release, however long.
 function lunga(gesto, t) {
-  return gesto.puntatore === "touch" && gesto.bersaglio === "titolo" && t - gesto.t0 >= TOCCO_MS;
+  return gesto.puntatore === "touch" && gesto.bersaglio === "gioco" && t - gesto.t0 >= TOCCO_MS;
 }
 
 // Updates dx, side and margin flag; returns the new state and the actions

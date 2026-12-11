@@ -1866,7 +1866,7 @@ function iniziaGesto(evento, riga) {
   if (!chiave || !dati) return;
   const { stato, azioni } = inizia({
     puntatore: mouse ? "mouse" : "touch",
-    bersaglio: evento.target.closest(".titolo-riga, .copertina") ? "titolo" : "riga",
+    bersaglio: evento.target.closest(".gioco") ? "gioco" : "riga",
     x: evento.clientX,
     y: evento.clientY,
     t: performance.now(),
