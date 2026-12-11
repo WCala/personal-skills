@@ -127,8 +127,10 @@ Switch 2.
   Tocca un prezzo per aprire la scheda su quella piattaforma; il titolo la apre sulla più
   economica. Con una piattaforma sola anche il prezzo apre la scheda.
 - Un titolo che non ci sta scorre quando ci passi sopra con il mouse, o quando lo tieni con il
-  dito: parte subito e continua a dito alzato, finché non fai un'altra cosa. Un tocco breve apre
-  la scheda. Con «Riduci il movimento» del sistema non scorre.
+  dito: parte quando la skill capisce che lo stai tenendo (dopo circa mezzo secondo fermo) e
+  continua a dito alzato, finché non fai un'altra cosa. Un tocco breve apre la scheda e non lo
+  muove, e nemmeno uno swipe o uno scorrimento della lista. Con «Riduci il movimento» del sistema
+  non scorre.
 - **«Togli» e «Annulla».** «Togli» della riga toglie il gioco con tutte le piattaforme che la
   riga mostra. Dopo ogni rimozione (dalla riga, dalla scheda o con lo swipe) in basso c'è
   «Annulla» per qualche secondo, 5 all'inizio (vedi «Le impostazioni»): rimette il gioco com'era,
@@ -137,7 +139,10 @@ Switch 2.
   precedente, e chiudere la skill anche.
 - **Swipe** (se acceso nelle impostazioni; all'inizio acceso su Android, spento altrove): una
   riga trascinata verso destra oltre il segno si toglie, verso sinistra si aggiorna. Conta solo
-  dove lasci la riga: tornata sotto il segno, non succede nulla. Su Android, con lo swipe acceso,
+  dove lasci la riga: tornata sotto il segno, non succede nulla. Verso sinistra è lo stesso
+  «Aggiorna» della riga: su una riga che aspetta il suo turno in «Aggiorna tutto» la fa passare
+  avanti; se la riga si sta già aggiornando il lato dice «Aggiorno…» e non succede nulla. Su
+  Android, con lo swipe acceso,
   la riga non ha «Togli» (resta nella scheda) e tiene «Aggiorna». Su Android uno swipe che parte a meno di circa 30 px dal
   bordo dello schermo è il gesto «Indietro» del sistema, e la riga non lo riceve.
 - Ricerca, ordine e filtri compaiono da due giochi in su.
@@ -206,7 +211,8 @@ prezzo migliore, la voce è segnata: «Conviene l'ufficiale: Steam 34,99 €, so
 più di GAMESEAL», «Conviene: K4G, solo 2,50 € in più di GAMESEAL». Se il prezzo migliore è già
 di un preferito: «Conviene: K4G, 3,00 € meno di Steam». A parità di prezzo tra
 ufficiale e preferito vale l'ufficiale. Nella lista, accanto al negozio che conviene c'è il
-segno dell'affare: una stella con il simbolo di percentuale.
+segno dell'affare: una stella con il simbolo di percentuale; la frase sta sotto la riga, a
+destra.
 
 ## Le impostazioni
 
@@ -239,7 +245,12 @@ vedi sotto). Per questo una ricerca fatta subito dopo un'altra aspetta qualche s
 e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
 Le richieste che partono da sole (l'aggiornamento dei prezzi, la copertina di un gioco che
 apri) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
-anche il telefono e il computer di casa chiedono allo stesso sito. Dall'app 0.1.3 anche l'app
+anche il telefono e il computer di casa chiedono allo stesso sito. Lo stesso vale per i prezzi
+di una riga che aggiorni tu («Aggiorna» o lo swipe), che però passano davanti a quelli
+automatici, nell'ordine in cui li chiedi, e la riga dice «Aggiorno…»; restano a 5 secondi, e
+passano davanti a tutto, solo le pagine che aspetti sullo schermo: la scheda di un gioco, i
+bottoni delle sue piattaforme, la ricerca. Se apri un gioco la cui pagina è già in coda per
+l'aggiornamento, la scheda aspetta quella invece di chiederla di nuovo. Dall'app 0.1.3 anche l'app
 tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
 
 La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che le controlla.
@@ -248,9 +259,10 @@ lista: una volta, e di nuovo solo se la pagina del gioco indica un'altra immagin
 (al massimo 320 px sul lato più lungo) e la salva se il gioco è in lista; se esci dalla scheda
 di un gioco che non è in lista prima che arrivi, non la chiede più. Aggiungendo un gioco dalla
 ricerca salva la copertina arrivata con i risultati, senza chiederla di nuovo. Quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
-(che non aspetta i 5 secondi: è fuori da `net.pace`) e restano solo finché la ricerca è
-aperta, senza salvarle, al massimo 120: oltre, le più vecchie escono e quei risultati
-tornano al riquadro vuoto. Un risultato con la copertina sulle pagine del blog resta con il
+(che non aspetta i 5 secondi: è fuori da `net.pace`) e restano in memoria da una ricerca
+all'altra finché la skill è aperta, senza salvarle: rifacendo una ricerca non si chiedono di
+nuovo. Al massimo 120: oltre, le più vecchie escono, e quei risultati restano con il riquadro
+vuoto fino alla prossima apertura della skill. Un risultato con la copertina sulle pagine del blog resta con il
 riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia della 0.1.3 le copertine non ci sono.
 
 ## Dove finiscono i dati

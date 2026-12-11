@@ -1,10 +1,16 @@
 // Coda delle richieste verso il sito: una alla volta e mai due a meno di
 // `intervallo` millisecondi (il sito chiede 5 secondi tra una richiesta e l'altra).
-// Requests that start by themselves (no `priorita`: the price refresh, the covers) leave at
-// least `automaticInterval` plus a random wait up to `jitter` instead: the site blocks the home
-// network, and phone and PC each count only their own requests.
+// Three classes, in this order: the user's (`priorita`: pages the user waits for on screen,
+// `intervallo`), the ones asked by hand (`byHand`: a price refresh of one row) and the automatic
+// ones (the price refresh round, the covers). The last two leave at least `automaticInterval`
+// plus a random wait up to `jitter`: the site blocks the home network, and phone and PC each
+// count only their own requests. A waiting request can be promoted to a higher class (`promote`).
 
 const pausa = (ms) => new Promise((fatto) => setTimeout(fatto, ms));
+
+// The classes from the lowest to the highest: a request is promoted upwards; one held by `keep`
+// goes back down to the class it came from.
+const RANK = { automatic: 0, byHand: 1, user: 2 };
 
 /**
  * `ultimaFa`: how many milliseconds ago this device made its last request to the site
@@ -20,7 +26,25 @@ export function creaCoda({
   attendi = pausa,
   ultimaFa = null,
 } = {}) {
-  const inAttesa = [];
+  // One array per class: the head is the first of the user's, else of the by-hand, else automatic.
+  const queues = { user: [], byHand: [], automatic: [] };
+  const firstWaiting = () => queues.user[0] ?? queues.byHand[0] ?? queues.automatic[0];
+  /** Takes the head out of its own array. */
+  const takeHead = () => {
+    const head = firstWaiting();
+    queues[head.kind].shift();
+    return head;
+  };
+  /**
+   * Puts a request in its class: the user's last asked goes first, the others in order of
+   * arrival.
+   */
+  const insert = (voce) => {
+    if (voce.kind === "user") {
+      voce.gap = undefined;
+      queues.user.unshift(voce);
+    } else queues[voce.kind].push(voce);
+  };
   let attiva = false;
   // Until the app says when this device last asked the site (`ultimaFa`), the count starts
   // at the opening: without it the first request waits a whole interval.
@@ -47,7 +71,7 @@ export function creaCoda({
 
   /** Toglie dalla testa della coda le richieste che non servono più: non consumano il turno. */
   function scartaInutili() {
-    while (inAttesa.length && inAttesa[0].utile && !inAttesa[0].utile()) inAttesa.shift().riuscita(undefined);
+    for (let head = firstWaiting(); head?.utile && !head.utile(); head = firstWaiting()) takeHead().riuscita(undefined);
   }
 
   async function avanza() {
@@ -55,10 +79,20 @@ export function creaCoda({
     attiva = true;
     try {
       if (ultimaFa) await (pronta ??= leggiUltima());
-      for (scartaInutili(); inAttesa.length; scartaInutili()) {
+      for (scartaInutili(); firstWaiting(); scartaInutili()) {
+        const head = firstWaiting();
+        // A request held by `keep` goes back to its class when the condition no longer holds.
+        if (head.keep && !head.keep()) {
+          queues.user.shift();
+          head.kind = head.fallback;
+          head.keep = null;
+          head.fallback = null;
+          head.gap = undefined;
+          queues[head.kind].unshift(head);
+          continue;
+        }
         // The random wait is drawn once per request, even if another one goes ahead of it.
-        const head = inAttesa[0];
-        head.gap ??= head.automatic ? automaticInterval + random() * jitter : intervallo;
+        head.gap ??= head.kind === "user" ? intervallo : automaticInterval + random() * jitter;
         const manca = ultimaPartenza + head.gap - adesso();
         if (manca > 0) {
           await waitOrWake(manca);
@@ -67,7 +101,7 @@ export function creaCoda({
           // frattempo passa davanti, una diventata inutile viene scartata.
           continue;
         }
-        const { lavoro, riuscita, fallita } = inAttesa.shift();
+        const { lavoro, riuscita, fallita } = takeHead();
         ultimaPartenza = adesso();
         try {
           riuscita(await lavoro());
@@ -91,18 +125,46 @@ export function creaCoda({
       return Math.max(0, ultimaPartenza + intervallo - adesso());
     },
     /**
-     * Esegue `lavoro` quando è il suo turno. Con `priorita` passa davanti a chi aspetta
-     * (tra due richieste con priorità, prima l'ultima arrivata). A request with `priorita` is
-     * the user's and waits `intervallo`; one without is automatic and waits longer (above). Se al suo turno `utile()`
-     * dice di no, il lavoro non parte e la promessa si risolve con `undefined`.
+     * Esegue `lavoro` quando è il suo turno. Three classes: with `priorita` it is the user's
+     * (waits `intervallo`, goes ahead of everything; between two of them the last one goes
+     * first, and `priorita` wins over `byHand`); with `byHand` it waits like an automatic one
+     * but goes ahead of the automatic ones, in order of arrival; otherwise it is automatic.
+     * Se al suo turno `utile()` dice di no, il lavoro non parte e la promessa si risolve con
+     * `undefined`. If `onQueued` is given it is called at once with `promote(kind, keep)`: while
+     * the request waits, `"byHand"` moves an automatic one behind the by-hand ones, `"user"` moves
+     * an automatic or by-hand one ahead of all, with the wait of the user's. It returns `true`
+     * if it moved the request, `false` otherwise (already started or dropped, already in that
+     * class or a higher one, unknown kind). With `"user"` and a `keep` function the request is
+     * held there only while `keep()` is true: just before it would leave, if `keep()` is false it
+     * goes back to the head of the class it came from, with that class's wait. A held request
+     * asked `"byHand"` stays among the user's, and goes back as a by-hand one if it came from
+     * a lower class (`true` then).
      */
-    accoda(lavoro, { priorita = false, utile = null } = {}) {
+    accoda(lavoro, { priorita = false, byHand = false, utile = null, onQueued = null } = {}) {
       return new Promise((riuscita, fallita) => {
-        const voce = { lavoro, riuscita, fallita, utile, automatic: !priorita };
-        if (priorita) {
-          inAttesa.unshift(voce);
+        const voce = { lavoro, riuscita, fallita, utile, kind: priorita ? "user" : byHand ? "byHand" : "automatic" };
+        insert(voce);
+        if (voce.kind !== "automatic") wake?.();
+        onQueued?.((kind, keep = null) => {
+          const from = queues[voce.kind];
+          const index = from.indexOf(voce);
+          if (index < 0 || !Object.hasOwn(RANK, kind)) return false;
+          if (voce.keep && kind === "byHand") {
+            if (RANK[voce.fallback] >= RANK.byHand) return false;
+            voce.fallback = "byHand";
+            return true;
+          }
+          if (RANK[kind] <= RANK[voce.kind]) return false;
+          from.splice(index, 1);
+          if (kind === "user" && keep) {
+            voce.fallback = voce.kind;
+            voce.keep = keep;
+          }
+          voce.kind = kind;
+          insert(voce);
           wake?.();
-        } else inAttesa.push(voce);
+          return true;
+        });
         avanza();
       });
     },
@@ -111,8 +173,9 @@ export function creaCoda({
 
 /**
  * A refusal of the app's pace (`code: "rate"`, app 0.1.3: the site's turn is too far away)
- * said with what to do; any other error unchanged. Without `countdown` (an automatic request,
- * whose message stays on a row) it says no number of seconds, which would go stale.
+ * said with what to do; any other error unchanged. Without `countdown` (a price refresh,
+ * automatic or asked by hand, whose message stays on a row) it says no number of seconds,
+ * which would go stale.
  */
 export function explainPace(error, { countdown = true } = {}) {
   if (error?.code !== "rate") return error;

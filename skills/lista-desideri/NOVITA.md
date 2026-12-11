@@ -1,5 +1,27 @@
 # Novità della Lista desideri
 
+## 1.2.5
+
+### Cosa cambia per te
+
+- I gesti sulle righe non smettono più di rispondere. Se la lista si aggiorna mentre tieni il
+  dito su una riga, si ridisegna quando lo alzi.
+- Tenendo il dito su un titolo lungo, il titolo comincia a scorrere dopo circa mezzo secondo,
+  e non più appena lo tocchi. Un tocco breve apre la scheda senza muoverlo.
+- Lo swipe verso sinistra fa sempre come «Aggiorna»: su una riga che aspetta il suo turno in
+  «Aggiorna tutto» la fa passare avanti.
+- «Aggiorna» su una riga e lo swipe aspettano tra una pagina e l'altra quanto l'aggiornamento
+  automatico (circa 10 secondi), ma gli passano davanti. La riga dice «Aggiorno…».
+- Aprendo un gioco la cui pagina si sta già aggiornando, la scheda aspetta quella invece di
+  chiederla di nuovo al sito.
+- Rifacendo una ricerca, le copertine dei risultati sono già lì.
+- Se il sito non risponde mentre apri un gioco, cerchi o aggiorni una riga, si ferma anche
+  l'aggiornamento automatico della lista: riparte con «Aggiorna tutto» o la prossima volta che
+  apri la lista.
+- Una riga aggiornata da meno di un minuto non si chiede di nuovo al sito: «Aggiorna» non fa
+  nulla e lo swipe verso sinistra dice «Aggiornato».
+- La frase che dice perché un negozio conviene è allineata a destra.
+
 ## 1.2.4
 
 ### Cosa cambia per te

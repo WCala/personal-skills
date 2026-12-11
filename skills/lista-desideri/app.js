@@ -16,7 +16,7 @@ import {
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { mixColors, textOn } from "./contrasto.js";
-import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS } from "./gesti.js";
+import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS, idleLimit } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -179,25 +179,33 @@ function announceWait(testo) {
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
  * al suo turno `utile()` dice che non serve più. Una ricerca senza risultati arriva come
  * 404 con la pagina completa: con `anche404` la si legge lo stesso. `onDepart()`: called when
- * the request leaves, after its wait in the queue.
+ * the request leaves, after its wait in the queue. `byHand`: asked by hand (the queue's second
+ * class); `onQueued(promote)`: gets the function that moves the waiting request up a class.
  */
-async function pagina(url, { priorita = false, anche404 = false, utile = null, onDepart = null } = {}) {
+async function pagina(url, { priorita = false, byHand = false, anche404 = false, utile = null, onDepart = null, onQueued = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
   // sia una pagina che la skill può leggere. Un errore che riguarda solo questa pagina non
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
-  const risposta = await coda.accoda(() => {
-    onDepart?.();
-    return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
-  }, { priorita, utile });
-  if (risposta === undefined) return undefined;
-  if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
-  if (!risposta.ok && risposta.status !== 404) {
-    throw new Error(`Allkeyshop ha risposto con un errore (${risposta.status}). Riprova tra poco.`);
+  // A page the user waits for (sheet, chip, search) that fails for the site or the network
+  // stops the round too (SPEC 1.2.5, decision 13). By hand and the round are the updater's.
+  try {
+    // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
+    const risposta = await coda.accoda(() => {
+      onDepart?.();
+      return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
+    }, { priorita, byHand, utile, onQueued });
+    if (risposta === undefined) return undefined;
+    if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
+    if (!risposta.ok && risposta.status !== 404) {
+      throw new Error(`Allkeyshop ha risposto con un errore (${risposta.status}). Riprova tra poco.`);
+    }
+    return risposta.text();
+  } catch (errore) {
+    if (priorita) aggiornatore.requestFailed(errore);
+    throw errore;
   }
-  return risposta.text();
 }
 
 let impostazioni;
@@ -463,6 +471,9 @@ function cambiaVista(nomeVista, comeRidisegnare) {
   moreObserver = null;
   document.body.dataset.vista = nomeVista;
   ridisegna = comeRidisegnare;
+  // A list redraw postponed for a finger or a moving row is moot now: apriLista draws the list
+  // when it comes back, and the new view must not be drawn again for it (SPEC 1.2.5, decision 4).
+  ridisegnoRimandato = false;
 }
 
 const conFuoco = (chiave) => [...vista.querySelectorAll("[data-fuoco]")].find((nodo) => nodo.dataset.fuoco.startsWith(chiave));
@@ -607,8 +618,9 @@ const resultRow = (r) => {
 
 /**
  * Covers of the open search (copertine.js, createSearchCovers): all together, in memory only,
- * dropped by a new search; only from the CDN (a blog image is on www and would take the pages'
- * turns). Older apps have no net.image: the results keep their empty frame.
+ * kept from one search to the next while the skill is open (SPEC 1.2.5, decision 6); only from
+ * the CDN (a blog image is on www and would take the pages' turns). Older apps have no
+ * net.image: the results keep their empty frame.
  */
 const searchCovers =
   typeof personal.net.image === "function"
@@ -715,7 +727,6 @@ function cerca(testo) {
     disegnaFiltri();
     salvaImpostazioni({ elenchi, filtri: scelti }).catch(() => {});
     ultimaRicerca = { testo, filtri: scelti, ...ricerca };
-    searchCovers?.reset();
     mostraRisultati();
     searchCovers?.load(ultimaRicerca.risultati);
   });
@@ -953,7 +964,16 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
   f.falliti.delete(key);
   if (foglio === f) ridisegna();
   try {
-    const html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
+    // An update of the list has this page queued or on its way: the sheet waits for it instead
+    // of asking again, and the update saves its prices (SPEC 1.2.5, decision 7). Without it, or
+    // if it ends without the page, the sheet asks as before.
+    const queued = aggiornatore.waitForPage(gioco.pagina, { onDepart: onStart, wanted: utile });
+    let html = queued ? await queued : undefined;
+    const fromList = html !== undefined;
+    if (!fromList) {
+      if (queued && !utile()) return null;
+      html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
+    }
     if (html === undefined) return null;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
@@ -965,7 +985,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     // The shops not seen before go to the archive, so the prices know their names; if the
     // game is in the list, the prices just read update it too.
     await keepShops(prodotto);
-    aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
+    if (!fromList) aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
     // The cover, once the page of its product arrived (the others say nothing about it).
     if (foglio === f && coverKey({ prodotto: id }) === f.copertina) askSheetCover(f);
@@ -1803,9 +1823,15 @@ function rigaBlocco(blocco, sola = false) {
   return li;
 }
 
-/** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
+/**
+ * The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. It asks only
+ * the pages `rowRefresh` gives: not those read less than 60 s ago, and nothing when one of the
+ * others is already by hand, awaited by the sheet or on its way (SPEC 1.2.5, decisions 5 bis and 14).
+ */
 function aggiornaRiga(pagine) {
-  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true }))));
+  const { pages } = aggiornatore.rowRefresh(pagine);
+  if (!pages.length) return;
+  aggiorna(Promise.all(pages.map((p) => aggiornatore.aggiornaPagina(p, { byHand: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1813,10 +1839,11 @@ function aggiornaRiga(pagine) {
 // a line of its own, as wide as the row, with the prices starting under it (`sotto` on the row,
 // titleLayout; Cala, 09/12/2026). When it does not fit even there it ends with «…» and runs right
 // to left, in a loop with a short stop, only while it is looked at: the pointer over the row
-// (where there is one), a finger holding the row, the keyboard focus on it (Cala, 08/12/2026:
-// before, it ran by itself and stopped under the pointer). Left, it is still at its start again.
-// A row held down does not open the sheet, select its text or open the system menu (the click after a hold is discarded); a short tap
-// opens it. With reduced motion it never runs (CSS).
+// (where there is one), a finger holding the row (from the hold, 0.4 s, not from the contact), the
+// keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the pointer).
+// Left, it is still at its start again. A row held down does not open the sheet, select its text
+// or open the system menu (the click after a hold is discarded); a short tap opens it. With
+// reduced motion it never runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
@@ -1834,6 +1861,15 @@ let titoloTenuto = null;
 let scartaClic = false;
 // The gesture in progress, if any (iniziaGesto).
 let gesto = null;
+// The list waited for a finger and is drawn after the click of the release (decision 4): the
+// timer that draws it if no click comes.
+let clickWait = 0;
+/** How long a list held by a finger waits for the click of the release before it is drawn. */
+const CLICK_WAIT_MS = 300;
+/** A gesture still open: its finger, or its mouse button, is still down. */
+const gestoAperto = () => Boolean(gesto && !gesto.finito);
+/** A gesture still open, or the wait for its click: the list is not drawn under the finger. */
+const listHeld = () => gestoAperto() || clickWait !== 0;
 // What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
 const datiRiga = new WeakMap();
 
@@ -1855,15 +1891,16 @@ function tieniTitolo(chiave) {
 
 /** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
 function iniziaGesto(evento, riga) {
-  // The same pointer goes down again: the release of the gesture before was lost (a mouse
-  // released outside the frame). That gesture is cancelled, as the system would do.
-  if (gesto?.id === evento.pointerId) passa(gesto, { tipo: "annulla", t: performance.now() });
+  // A second finger while the first is down changes nothing; a finished gesture is still closing
+  // its animations (at most ARCHIVIO_MS); an open gesture under a new primary pointer has already
+  // been cancelled by the capturing listener on `document`.
   if (gesto) return;
   const mouse = evento.pointerType === "mouse";
   if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
   const chiave = riga.querySelector(".gioco")?.dataset.fuoco;
   const dati = datiRiga.get(riga);
   if (!chiave || !dati) return;
+  const { blocked } = aggiornatore.rowRefresh(dati.pagine);
   const { stato, azioni } = inizia({
     puntatore: mouse ? "mouse" : "touch",
     bersaglio: evento.target.closest(".gioco") ? "gioco" : "riga",
@@ -1872,11 +1909,13 @@ function iniziaGesto(evento, riga) {
     t: performance.now(),
     larghezza: riga.offsetWidth,
     swipe: contesto.swipe,
-    aggiornabile: !dati.pagine.some((p) => aggiornatore.inCorso(p)),
+    // As the row's «Aggiorna»: allowed only when it would ask a page (SPEC 1.2.5, decisions 5 bis
+    // and 14).
+    aggiornabile: !blocked,
   });
-  const g = { id: evento.pointerId, chiave, stato, timer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0 };
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false,
+    blockedWord: blocked === "updated" ? "Aggiornato" : "Aggiorno…" };
   gesto = g;
-  for (const azione of azioni) eseguiAzione(g, azione);
   const ascolta = (tipo, fatto) => {
     const ascoltatore = (e) => {
       if (e.pointerId !== g.id) return;
@@ -1891,24 +1930,68 @@ function iniziaGesto(evento, riga) {
   ascolta("pointerup", "su");
   ascolta("pointercancel", "annulla");
   g.timer = setTimeout(() => passa(g, { tipo: "tempo", t: performance.now() }), TOCCO_MS);
+  watchIdle(g);
+  try {
+    for (const azione of azioni) eseguiAzione(g, azione);
+  } catch {
+    closeOnError(g);
+  }
 }
 
 function passa(g, fatto) {
   if (gesto !== g) return;
-  const { stato, azioni } = passo(g.stato, fatto);
-  g.stato = stato;
-  for (const azione of azioni) eseguiAzione(g, azione);
+  let stato;
+  try {
+    let azioni;
+    ({ stato, azioni } = passo(g.stato, fatto));
+    g.stato = stato;
+    for (const azione of azioni) eseguiAzione(g, azione);
+  } catch {
+    // An error never leaves a gesture open (SPEC 1.2.5, decision 1).
+    closeOnError(g);
+    return;
+  }
   // A lost gesture has no more to say once the system cancels it; it ends there, not at a `su` that may not come.
   if (stato.nome === "finito" || (stato.nome === "perso" && fatto.tipo === "annulla")) smetti(g);
+  else watchIdle(g);
+}
+
+/** A gesture that hears nothing from its pointer for idleLimit (gesti.js) is cancelled (decision 3). */
+function watchIdle(g) {
+  clearTimeout(g.idleTimer);
+  const limite = idleLimit(g.stato);
+  g.idleTimer = limite ? setTimeout(() => passa(g, { tipo: "annulla", t: performance.now() }), limite) : 0;
+}
+
+/** An error inside a gesture: the gesture ends, the title stops, a moving row goes back to rest. */
+function closeOnError(g) {
+  smetti(g);
+  fermaTitolo();
+  if (!g.inCorso) fineMovimento(g);
 }
 
 /** The gesture has nothing more to listen to; it ends for good when its animations have too. */
 function smetti(g) {
   clearTimeout(g.timer);
+  clearTimeout(g.idleTimer);
   for (const [tipo, ascoltatore] of g.ascolti) document.removeEventListener(tipo, ascoltatore);
   g.ascolti = [];
   g.finito = true;
   libera(g);
+  // The list waited for this finger: it is drawn after the click of the release (decision 4).
+  if (ridisegnoRimandato) {
+    clearTimeout(clickWait);
+    clickWait = setTimeout(releaseList, CLICK_WAIT_MS);
+  }
+}
+
+/** The list held by a finger is drawn, unless a row moves or another gesture holds it again. */
+function releaseList() {
+  clearTimeout(clickWait);
+  clickWait = 0;
+  if (!ridisegnoRimandato || righeInMovimento || listHeld()) return;
+  ridisegnoRimandato = false;
+  ridisegna();
 }
 
 function libera(g) {
@@ -1935,7 +2018,7 @@ function eseguiAzione(g, azione) {
       }
       break;
     case "oltre":
-      if (g.binario) accendiLato(g.binario, azione);
+      if (g.binario) accendiLato(g.binario, azione, g.blockedWord);
       break;
     case "togli":
       if (g.li) togliSwipe(g);
@@ -1962,6 +2045,7 @@ function iniziaSwipe(g) {
   if (!li) return;
   g.li = li;
   righeInMovimento++;
+  g.moved = true;
   try {
     // Not at the pointerdown: the click of a button would go to the row.
     li.setPointerCapture(g.id);
@@ -1977,14 +2061,22 @@ function iniziaSwipe(g) {
 /** Runs the animations of a row and, when they are over, puts it back to rest. */
 function muovi(g, lavoro) {
   g.inCorso++;
-  lavoro().finally(() => {
-    fineMovimento(g);
-    g.inCorso--;
-    libera(g);
+  // A synchronous error in `lavoro` becomes a rejection, and an error at the end still frees the
+  // gesture (SPEC 1.2.5, decision 1).
+  new Promise((fatto) => fatto(lavoro())).finally(() => {
+    try {
+      fineMovimento(g);
+    } finally {
+      g.inCorso--;
+      libera(g);
+    }
   });
 }
 
 function fineMovimento(g) {
+  // The count goes down once, even if closeOnError and an animation both arrive here.
+  if (!g.moved) return;
+  g.moved = false;
   g.binario?.remove();
   g.binario = null;
   if (g.li) {
@@ -2114,21 +2206,33 @@ function creaBinario(li) {
   return binario;
 }
 
-/** Past the margin the side is lit (circle and word); blocked, only the word and the grey drawing. */
-function accendiLato(binario, { lato, valore, bloccato }) {
+/**
+ * Past the margin the side is lit (circle and word); blocked, only the word (`parola`, for the
+ * «aggiorna» side) and the grey drawing.
+ */
+function accendiLato(binario, { lato, valore, bloccato }, parola = "Aggiorno…") {
   const nodo = binario.querySelector(`.lato.${lato}`);
   if (!nodo) return;
   nodo.classList.toggle("acceso", valore && !bloccato);
   nodo.classList.toggle("bloccato", valore && bloccato);
-  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? "Aggiorno…" : "Aggiorna";
+  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? parola : "Aggiorna";
 }
 
 // Only the click that closes a hold or a swipe is discarded: it comes after the release and before
 // any other press. A touch makes none after a swipe, so the next press disarms it, and the first
 // tap after a gesture always acts, «Annulla» too (cloud review, 10/12/2026). A keyboard click
 // (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
-document.addEventListener("pointerdown", () => { scartaClic = false; }, true);
+// A gesture still open when a primary pointer goes down anywhere has lost its release (the list
+// drawn under a finger, a mouse released outside the frame): it is cancelled, as the system would
+// do, and its row goes back to rest. A second finger (`isPrimary` false) changes nothing (SPEC
+// 1.2.5, decisions 1 and 2).
+document.addEventListener("pointerdown", (evento) => {
+  scartaClic = false;
+  if (gestoAperto() && evento.isPrimary) passa(gesto, { tipo: "annulla", t: performance.now() });
+}, true);
 document.addEventListener("click", (evento) => {
+  // The list held by a finger is drawn after this click has reached its button (decision 4).
+  if (clickWait) setTimeout(releaseList, 0);
   const chiude = scartaClic && evento.detail > 0;
   scartaClic = false;
   if (chiude) {
@@ -2586,12 +2690,18 @@ let strumenti = null;
 const testaLista = el("header", { className: "intestazione" });
 const corpoLista = el("div", { className: "corpo-lista" });
 
+/**
+ * Whether the list must wait: a row moves or a finger holds it (SPEC 1.2.5, decision 1). It is
+ * drawn when they finish (liberaLista, smetti, releaseList).
+ */
+function postponeList() {
+  if (!righeInMovimento && !listHeld()) return false;
+  ridisegnoRimandato = true;
+  return true;
+}
+
 function disegnaLista() {
-  // A row is moving: the list is drawn when it has finished (fineMovimento).
-  if (righeInMovimento) {
-    ridisegnoRimandato = true;
-    return;
-  }
+  if (postponeList()) return;
   // The entries of a row being removed are not drawn (togliRiga).
   const visibili = inUscita.size ? lista.filter((voce) => !inUscita.has(voce.id)) : lista;
   const tutti = blocks(visibili);
@@ -2645,7 +2755,10 @@ function disegnaLista() {
 /** Va alla lista (navigazione): da qui in poi le risposte di ricerche e schede non servono più. */
 function apriLista() {
   richiesta++;
-  cambiaVista("lista", () => conIlFuoco(disegnaLista));
+  // A postponed list is not measured either: conIlFuoco reads every row's place (layout).
+  cambiaVista("lista", () => {
+    if (!postponeList()) conIlFuoco(disegnaLista);
+  });
   avvisa("");
   strumenti ??= creaStrumenti();
   vista.replaceChildren(testaLista, strumenti.nodo, corpoLista);

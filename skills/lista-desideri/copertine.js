@@ -149,43 +149,52 @@ export function sheetCoverStep({ page, saved, source, memory }) {
 }
 
 /**
- * How many search covers stay in memory: past it, the oldest goes and is not asked again, so
- * a result that far back shows the empty frame when the list is drawn again.
+ * How many search covers stay in memory: past it, the oldest goes, and a result that shows it
+ * again asks for it once more.
  */
 export const SEARCH_COVERS_MAX = 120;
 
 /**
- * The covers of the results of the open search (the user's choice, 01/12/2026): asked all
- * together with personal.net.image (the app checks them, and its pace does not cover the
- * images' host), kept in memory only for this search and its next pages; `reset()` (a new
- * search) drops them, and an answer that arrives after it is ignored. A cover that fails is
- * not asked again. Nothing is saved. `onLoad(key, url)` when one arrives.
+ * The covers of the search results (the user's choice, 01/12/2026): asked all together with
+ * personal.net.image (the app checks them, and its pace does not cover the images' host), kept
+ * in memory from one search to the next for as long as the skill is open, at most
+ * `SEARCH_COVERS_MAX` (past it the oldest goes). A cover already downloaded or already asked
+ * is not asked again; one pushed out by the cap is asked again, once, when a result shows it
+ * again; one that fails is not retried until the skill is reopened. Nothing is saved.
+ * `onLoad(key, url)` when one arrives (SPEC 1.2.5, decision 6).
  */
 export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
-  let loaded = new Map();
-  let asked = new Set();
-  let search = 0;
+  const loaded = new Map();
+  const asked = new Set();
   return {
-    reset() {
-      loaded = new Map();
-      asked = new Set();
-      search++;
-    },
     get: (key) => loaded.get(key),
     load(results) {
-      const mine = search;
       for (const result of results) {
         const key = coverKey({ prodotto: result?.id });
         const url = trusted(result?.immagine);
-        if (!key || !url || asked.has(key)) continue;
+        if (!key || !url) continue;
+        if (loaded.has(key)) {
+          // A cover shown again counts as the newest, so the open search keeps its own when
+          // the cap pushes one out.
+          const kept = loaded.get(key);
+          loaded.delete(key);
+          loaded.set(key, kept);
+          continue;
+        }
+        if (asked.has(key)) continue;
         asked.add(key);
         // `new Promise` turns a synchronous throw of `image` into a rejection, and calls it now.
         new Promise((ok) => ok(image(url)))
           .then((img) => {
-            if (mine !== search || typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
+            if (typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
             loaded.set(key, img.dataUrl);
             // A Map keeps the order of arrival: the first key is the oldest.
-            if (loaded.size > SEARCH_COVERS_MAX) loaded.delete(loaded.keys().next().value);
+            if (loaded.size > SEARCH_COVERS_MAX) {
+              const oldest = loaded.keys().next().value;
+              loaded.delete(oldest);
+              // Out of `asked` too, so a result that shows it again asks for it (once: it is back in `asked`).
+              asked.delete(oldest);
+            }
             onLoad(key, img.dataUrl);
           })
           .catch(() => {});

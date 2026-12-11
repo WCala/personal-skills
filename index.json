@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-11T01:13:19.374Z",
+  "generatedAt": "2026-12-11T18:02:38.431Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "minAppVersion": "0.1.6",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
@@ -148,18 +148,18 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "3bbd51319063ee9d481b75c43a997567a1c12b5a434e7d4bcde227052d4c213f",
-          "size": 8133
+          "sha256": "de70d4a1f3e72f1fd16b38359f21fdca7879737d4a8fa3edcc4b2c90960c472f",
+          "size": 9420
         },
         {
           "path": "README.md",
-          "sha256": "8623255e6efad3344a32aa6564a80bed6d3e28b733669927643b412fb1bb968b",
-          "size": 26059
+          "sha256": "694166793ea325a916cca5555c6101bb32a187d5ff4a42be278ebc0f51880d3f",
+          "size": 27057
         },
         {
           "path": "aggiorna.js",
-          "sha256": "c62ce57e46da7be6db8deffa67cc5ebbbc8e6e28be1ac2c9b53a95b0ff369577",
-          "size": 4988
+          "sha256": "0c694b7a7614d323095e4f607365c66f56c13cceb25e132b28dd715e777b118a",
+          "size": 10114
         },
         {
           "path": "aks.js",
@@ -173,8 +173,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "d488c7007edfceb1c870cf8be662660a85b34c7a78f9d1ca9f2b7236b92edc0e",
-          "size": 143145
+          "sha256": "dea1a728ba823f23c66363a509d95ef619c3855dc03f00ad0471a755196cdd1e",
+          "size": 148132
         },
         {
           "path": "avvisi.js",
@@ -188,8 +188,8 @@
         },
         {
           "path": "coda.js",
-          "sha256": "b52f18a5b1e24d663ee6ad22aa326472df99f7f6eca0fd6083ec160611b33864",
-          "size": 6099
+          "sha256": "d7c764349cf7bd0b6e6d744100772e2ca705a3f4348d12c2393eb951bf4b1f9c",
+          "size": 9220
         },
         {
           "path": "contrasto.js",
@@ -198,8 +198,8 @@
         },
         {
           "path": "copertine.js",
-          "sha256": "03da19360d7aabe5ceda260bc6870fb68b166172de21af8ce37592a7c8531633",
-          "size": 9233
+          "sha256": "455d1926a461bda4cfa22fa58302bb0819b75a7dcb2aa344ac5083c8a04a692e",
+          "size": 9741
         },
         {
           "path": "costo.js",
@@ -233,8 +233,8 @@
         },
         {
           "path": "gesti.js",
-          "sha256": "1f621c12c5af75860dc198f85c4e7034a304754d6f2b95bea7f6650846f94738",
-          "size": 5650
+          "sha256": "2fac0a8356fea1c01494a197350fff85f20abce67f04a491d3f3cba7e5fc8065",
+          "size": 6258
         },
         {
           "path": "gettoni.js",
@@ -253,7 +253,7 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "d79fe69074b9bd15b632fa798fd198cb774c58c87fd8daf0d4f1c9a822c32e96",
+          "sha256": "651286fa853945ecf75dcd3be8edfa15ee311d4de9d7a473adc6d7ebb0e82a56",
           "size": 1874
         },
         {
@@ -288,8 +288,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "dd0c1c1fc0691a55df3a7e1b0a234669cc7c4deacb8c5486f443245237363232",
-          "size": 28336
+          "sha256": "ffd7bf0b8bb07e13409f16e353e5d03a9f68a6245e642980936343c616dee367",
+          "size": 28474
         },
         {
           "path": "tipi.js",
