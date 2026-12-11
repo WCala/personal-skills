@@ -18,6 +18,8 @@
   --inchiostro: #14232b;
   --grigio: #55646c;
   --linea: #e2e8eb;
+  /* The circle of a swipe and the bar of «Annulla»; mixColors(…, 0.8) in app.js mirrors it. */
+  --accento-scuro: color-mix(in srgb, var(--gp-accent) 80%, var(--inchiostro));
   --titoli: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
   --testo: "Figtree", system-ui, sans-serif;
   color-scheme: light;
@@ -222,6 +224,8 @@ body[data-vista="scheda"] #cerca { display: none; }
 .prezzo-riga .negozio, .prezzo-riga .nota-prezzo, .prezzo-riga .da-rileggere { display: block; color: var(--grigio); font-size: 0.875rem; }
 .prezzo-riga .nota-prezzo { padding-top: 0.15rem; }
 .prezzo-riga .barra { height: 0.375rem; margin: 0.35rem 0 0.2rem; }
+/* The bar is made of spans, as it is inside a button. */
+.prezzo-riga .barra, .prezzo-riga .barra-piena { display: block; }
 .piattaforma-prezzo + .piattaforma-prezzo { margin-top: 0.4rem; }
 .piattaforma-prezzo .segni { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2rem 0.3rem; margin-top: 0.2rem; }
 .piattaforma-prezzo .segni .etichetta { margin-left: 0; }
@@ -246,17 +250,21 @@ body[data-vista="scheda"] #cerca { display: none; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre { text-overflow: clip; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
   .voce .gioco:is(:focus-visible, .held) .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
+  /* Held by a finger: the first loop starts without the stop at the beginning (the stop between loops stays, in @keyframes). */
+  .voce .gioco.held .titolo-riga.scorre .nastro { animation-delay: calc(var(--durata, 8s) * -0.15); }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .voce .gioco:hover .titolo-riga.scorre { text-overflow: clip; }
   .voce .gioco:hover .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
   .voce .gioco:hover .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
 }
-.piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
+.piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
 .piede span { margin-right: auto; }
+/* «Aggiorna» with «Togli» under it, on the right. */
+.azioni-riga { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
 .piede .errore { color: #a4282c; }
 /* Sotto il nome del gioco: chi fa convenire un prezzo, per esteso. */
-.etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding: 0 0 0.35rem 4.4rem; font-size: 0.875rem; color: var(--grigio); }
+.etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; padding: 0 0 0.35rem 0.25rem; font-size: 0.875rem; color: var(--grigio); }
 .etichette .etichetta { margin-left: 0; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
 .filtro input { width: 1.1rem; height: 1.1rem; accent-color: var(--gp-accent); }
@@ -387,3 +395,83 @@ body[data-vista="scheda"] #cerca { display: none; }
 .filtri-lista[open] summary::before { content: "▾"; content: "▾" / ""; }
 .filtri-lista summary::-webkit-details-marker { display: none; }
 .filtri-lista .filtri { margin-top: 0.25rem; }
+
+/* Swipe on the rows of the list (gesti.js, app.js): to the right removes, to the left updates.
+   The row slides over a track of the accent's tint; the uncovered side shows its sign. */
+.corpo-lista { position: relative; }
+/* While a row is moved aside, leaving or coming back, what passes the edge is cut: no sideways
+   scrolling at 360 px (SPEC 1.2.4, decision 14). A class set by the gesture, not :has(), which
+   WebView 101–104 lack; at rest nothing is cut, so focus rings at the edges stay whole. */
+.corpo-lista.taglia-lato { overflow-x: clip; }
+.swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* Tab scrolls a button of a row just into view: room for its focus ring (3 + 2 px) under it too. */
+.voce button { scroll-margin-block: 8px; }
+/* A row that is leaving takes no pointer: no second removal, no sheet of a game just gone. */
+.voce.uscente, .voce.uscente * { pointer-events: none; }
+.voce.trascinata {
+  position: relative; z-index: 1; background: #fff; border-radius: 10px;
+  transform: translateX(var(--dx, 0px));
+}
+.binario {
+  position: absolute; z-index: 0; border-radius: 10px; pointer-events: none;
+  background: color-mix(in srgb, var(--gp-accent) 10%, #fff);
+}
+.binario .lato {
+  position: absolute; top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 0.5rem;
+  color: var(--inchiostro); font-weight: 600;
+}
+.binario[data-lato="togli"] .lato.togli, .binario[data-lato="aggiorna"] .lato.aggiorna { display: flex; }
+.binario .lato.togli { left: 16px; }
+.binario .lato.aggiorna { right: 16px; flex-direction: row-reverse; }
+/* The drawing keeps the room of the circle (40 px) lit or not, so it does not jump. */
+.binario .disegno { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--grigio); }
+.binario .disegno svg { display: block; }
+.binario .parola { display: none; }
+.binario .lato:is(.acceso, .bloccato) .parola { display: inline; }
+.binario .lato.acceso .disegno {
+  background: var(--accento-scuro); color: var(--testo-cerchio, #fff);
+}
+@keyframes cerchio-entra { from { transform: scale(0.8); } to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .binario .lato.acceso .disegno { animation: cerchio-entra 120ms ease-out; }
+}
+@media (forced-colors: active) {
+  .binario { border: 1px solid CanvasText; }
+  .binario .disegno { color: CanvasText; }
+  .binario .lato.acceso .disegno { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
+
+/* L'avviso «Annulla» dopo una rimozione (annulla.js): fuori dalla vista, resta passando a ricerca o scheda. */
+.annulla {
+  position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: min(100% - 24px, 28rem);
+  display: flex; align-items: center; gap: 0.75rem; overflow: hidden;
+  padding: 12px 12px 14px 16px;
+  background: #fff; border: 1.5px solid var(--linea); border-radius: 14px;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--inchiostro) 14%, transparent);
+}
+.annulla[hidden] { display: none; }
+.annulla-testo {
+  flex: 1; margin: 0; font: 400 15px/1.35 var(--testo); color: var(--inchiostro);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.annulla .quieto {
+  flex: none; margin: 0; min-height: 44px; min-width: 44px;
+  color: color-mix(in srgb, var(--gp-accent) 62%, var(--inchiostro));
+}
+.annulla-barra {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 4px; transform-origin: left;
+  background: var(--accento-scuro);
+}
+/* The last row and its buttons stay reachable, also with Tab (2.4.11): room under the list and under the scroll. */
+.con-annulla main { padding-bottom: var(--annulla-alto); }
+html.con-annulla { scroll-padding-bottom: var(--annulla-alto); }
+@media (prefers-reduced-motion: reduce) {
+  .annulla-barra { display: none; }
+}
+@media (forced-colors: active) {
+  .annulla { border-color: CanvasText; }
+  .annulla-barra { background: Highlight; forced-color-adjust: none; }
+  .annulla .quieto { border: 1px solid ButtonText; }
+}

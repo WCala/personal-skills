@@ -6,7 +6,7 @@ il negozio ufficiale e con i negozi che preferisci.
 
 **La 1.2.0 riparte da zero.** Aggiornando da una versione precedente la lista, le copertine
 e le impostazioni della skill si azzerano: l'app te lo chiede prima di aggiornare, e finché
-non dici di sì resta la versione che hai. Serve Personal 0.1.4 o più recente.
+non dici di sì resta la versione che hai. Serve Personal 0.1.6 o più recente.
 
 ## Cosa fa
 
@@ -88,15 +88,15 @@ Switch 2.
 
 - Un gioco su più piattaforme è **un gioco solo**: una riga nella lista, con il prezzo di
   ogni piattaforma e il più basso in cima. Se le piattaforme hanno edizioni diverse, sotto il
-  titolo c'è una riga per edizione, nell'ordine dei prezzi: «Standard: PC, PS5» e, sotto,
-  «Deluxe Edition: Switch». Lo aggiungi una piattaforma alla volta («Aggiungi
+  titolo c'è una riga per edizione, nell'ordine dei prezzi: «Standard, PC, PS5» e, sotto,
+  «Deluxe Edition, Switch». Lo aggiungi una piattaforma alla volta («Aggiungi
   PS5 alla lista»); nella scheda togli una piattaforma («Togli PS5 dalla lista»), nella lista
   «Togli» toglie il gioco intero.
 - I tipi di offerta valgono per piattaforma: «Aggiorna la lista» li cambia solo per quella del
   prezzo grande. Nella scheda i bottoni dei tipi sono quelli della piattaforma del prezzo
   grande; in «Piattaforme» ogni piattaforma in lista ha il prezzo dei suoi tipi, scritti in
   piccolo se sono diversi da quelli premuti. Nella lista una riga per ogni edizione e tipi:
-  «Standard: PC» e, sotto, «Standard, chiavi e account: PS5».
+  «Standard, PC» e, sotto, «Standard: chiavi e account, PS5».
 - Per ogni piattaforma in lista c'è un'edizione sola. Scegliere un'altra edizione dal menu
   cambia solo ciò che la scheda mostra. Quando l'edizione o i tipi premuti sono diversi da quelli
   in lista, sotto il prezzo la skill ricorda che cosa hai in lista («In lista per PC hai
@@ -122,9 +122,24 @@ Switch 2.
 - **Filtri**: tipo di offerta, negozio del prezzo migliore, piattaforma ed edizione (solo
   quelli che ci sono nella lista), e «Solo quelle che convengono». Ricerca e filtri valgono
   finché la skill è aperta.
-- Un gioco su più piattaforme ha una riga sola, con i prezzi uno sotto l'altro: sotto ognuno
-  il negozio e quanto risparmi sull'ufficiale. Tocca un prezzo per aprire la scheda su quella
-  piattaforma; il titolo la apre sulla più economica.
+- Un gioco su più piattaforme ha una riga sola, con i prezzi uno sotto l'altro e il nome della
+  piattaforma a sinistra di ciascuno: sotto ognuno il negozio e quanto risparmi sull'ufficiale.
+  Tocca un prezzo per aprire la scheda su quella piattaforma; il titolo la apre sulla più
+  economica. Con una piattaforma sola anche il prezzo apre la scheda.
+- Un titolo che non ci sta scorre quando ci passi sopra con il mouse, o quando lo tieni con il
+  dito: parte subito e continua a dito alzato, finché non fai un'altra cosa. Un tocco breve apre
+  la scheda. Con «Riduci il movimento» del sistema non scorre.
+- **«Togli» e «Annulla».** «Togli» della riga toglie il gioco con tutte le piattaforme che la
+  riga mostra. Dopo ogni rimozione (dalla riga, dalla scheda o con lo swipe) in basso c'è
+  «Annulla» per qualche secondo, 5 all'inizio (vedi «Le impostazioni»): rimette il gioco com'era,
+  copertina compresa, senza richieste al sito. Il tempo si ferma finché il puntatore sta
+  sull'avviso o il fuoco della tastiera è su «Annulla». Una nuova rimozione rende definitiva la
+  precedente, e chiudere la skill anche.
+- **Swipe** (se acceso nelle impostazioni; all'inizio acceso su Android, spento altrove): una
+  riga trascinata verso destra oltre il segno si toglie, verso sinistra si aggiorna. Conta solo
+  dove lasci la riga: tornata sotto il segno, non succede nulla. Su Android, con lo swipe acceso,
+  la riga non ha «Togli» (resta nella scheda) e tiene «Aggiorna». Su Android uno swipe che parte a meno di circa 30 px dal
+  bordo dello schermo è il gesto «Indietro» del sistema, e la riga non lo riceve.
 - Ricerca, ordine e filtri compaiono da due giochi in su.
 - «Aggiorna tutto» e l'aggiornamento automatico seguono l'ordine della lista, deciso quando
   partono; in alto la skill dice a che punto è («Aggiorno 12 di 90»).
@@ -188,8 +203,8 @@ segnarli:
 
 **«Conviene».** Se il negozio ufficiale o un preferito costa al massimo la soglia in più del
 prezzo migliore, la voce è segnata: «Conviene l'ufficiale: Steam 34,99 €, solo 4,11 € in
-più», «Conviene: K4G (preferito), solo 2,50 € in più». Se il prezzo migliore è già di un
-preferito: «Conviene: K4G (preferito), 3,00 € meno di Steam». A parità di prezzo tra
+più di GAMESEAL», «Conviene: K4G, solo 2,50 € in più di GAMESEAL». Se il prezzo migliore è già
+di un preferito: «Conviene: K4G, 3,00 € meno di Steam». A parità di prezzo tra
 ufficiale e preferito vale l'ufficiale. Nella lista, accanto al negozio che conviene c'è il
 segno dell'affare: una stella con il simbolo di percentuale.
 
@@ -197,12 +212,17 @@ segno dell'affare: una stella con il simbolo di percentuale.
 
 Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
 
-- **Negozi**: in cima i negozi ufficiali delle console (fissi), poi quelli per PC e i negozi
-  di chiavi, da segnare con la spunta o con la x (vedi «I negozi»). Al massimo 500 voci in
-  tutto: se la skill ha incontrato più di 492 negozi di chiavi, si possono segnare i primi
-  in ordine alfabetico.
 - **Soglia per l'ufficiale (€)**: se il negozio ufficiale o un preferito costa al massimo
   questa cifra in più del prezzo migliore, il gioco è segnato «Conviene». All'inizio 5,99 €.
+- **Secondi per annullare una rimozione**: quanto resta «Annulla» dopo una rimozione, da 3 a
+  99. All'inizio 5.
+- **Swipe sulle righe della lista**: acceso, una riga si toglie o si aggiorna trascinandola (su
+  Android senza «Togli» nella riga). Vale solo per il dispositivo su cui lo cambi: non va sugli altri e non
+  entra nel backup. All'inizio acceso su Android, spento altrove.
+- **Negozi**, in una pagina sua: in cima i negozi ufficiali delle console (fissi), poi quelli
+  per PC e i negozi di chiavi, da segnare con la spunta o con la x (vedi «I negozi»). Al
+  massimo 500 voci in tutto: se la skill ha incontrato più di 492 negozi di chiavi, si possono
+  segnare i primi in ordine alfabetico.
 
 ## Perché chiede la rete
 
@@ -319,10 +339,15 @@ prima (`dal`, `ufficialeCentesimi`).
 - `ordine.js`: la lista com'è mostrata: un blocco per gioco, ricerca, filtri e ordine.
 - `costo.js`: il costo della lista, una piattaforma per gioco, e la scelta «Nel totale».
 - `back.js`: dove porta «Indietro» dentro la skill.
+- `gesti.js`: tocco, presa e swipe su una riga della lista, a stati, senza DOM.
+- `annulla.js`: la rimozione da annullare: il tempo che resta, le pause, i testi, che cosa rimettere.
+- `titolo.js`: dove sta il titolo di una riga, di fianco ai prezzi o sopra, e se scorre.
 - `app.js`: l'interfaccia.
 
-Serve Personal 0.1.4 (`minAppVersion` nel manifest), per l'impostazione a segni
-(`personal.settings.setOptions`): su una versione precedente la skill lo dice e si ferma.
+Serve Personal 0.1.6 (`minAppVersion` nel manifest), per l'impostazione a segni
+(`personal.settings.setOptions`, dalla 0.1.4), l'impostazione del dispositivo
+(`"scope": "device"` di `swipe-lista`) e la pagina «Negozi» (`settingsPages`): un'app più
+vecchia non installa e non aggiorna la 1.2.4, e tiene la versione che ha.
 
 Se il sito cambia la forma delle sue pagine, la skill lo dice («La pagina di Allkeyshop è
 cambiata») e la lista conserva gli ultimi prezzi letti.

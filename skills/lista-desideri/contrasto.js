@@ -34,3 +34,19 @@ export function textOn(background, texts) {
   }
   return chosen;
 }
+
+/** Mixes two `#rrggbb` colours channel by channel in sRGB, like `color-mix(in srgb, a share%, b)`; `share` (0 to 1) is the part of `a`. Returns a lowercase `#rrggbb`, or `null` if either colour is not in that form. */
+export function mixColors(a, b, share) {
+  if (typeof a !== "string" || typeof b !== "string") return null;
+  if (!HEX_COLOR.test(a) || !HEX_COLOR.test(b)) return null;
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const ca = parseInt(a.slice(i, i + 2), 16);
+        const cb = parseInt(b.slice(i, i + 2), 16);
+        return Math.round(ca * share + cb * (1 - share)).toString(16).padStart(2, "0");
+      })
+      .join("")
+  );
+}

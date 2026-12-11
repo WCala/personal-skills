@@ -5,8 +5,8 @@ import { shortName } from "./piattaforme.js";
 import { onlyType, sameTypes, typesLabel } from "./tipi.js";
 
 /**
- * Lines «<edition>: <platforms>» for a row, one per (edition, types) pair in order of
- * appearance; the types are named unless they are only the keys («<edition>, <types>: …»).
+ * Lines «<edition>, <platforms>» for a row, one per (edition, types) pair in order of
+ * appearance; the types are named unless they are only the keys («<edition>: <types>, <platforms>»).
  * `voci` come lowest price first. Returns null when there is a single pair.
  */
 export function editionLines(voci) {
@@ -19,8 +19,8 @@ export function editionLines(voci) {
   }
   if (groups.size <= 1) return null;
   return [...groups.values()].map(({ name, types, platforms }) => {
-    const head = onlyType(types, "chiavi") ? name : `${name}, ${typesLabel(types)}`;
-    return `${head}: ${platforms.join(", ")}`;
+    const head = onlyType(types, "chiavi") ? name : `${name}: ${typesLabel(types)}`;
+    return `${head}, ${platforms.join(", ")}`;
   });
 }
 

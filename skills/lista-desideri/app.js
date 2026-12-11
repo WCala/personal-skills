@@ -6,6 +6,7 @@
 // the platforms of a game in piattaforme.js, search, filters and order of the list in ordine.js.
 
 import { creaAggiornatore } from "./aggiorna.js";
+import { SECONDI, bottone as testoBottone, pausa, resta, riprendi, rimetti, rimozione as nuovaRimozione, scaduta, secondi, testi, togli } from "./annulla.js";
 import { backStep } from "./back.js";
 import {
   altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
@@ -14,7 +15,8 @@ import {
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
-import { textOn } from "./contrasto.js";
+import { mixColors, textOn } from "./contrasto.js";
+import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -23,7 +25,7 @@ import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName } from "./piattaforme.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName, shortNames } from "./piattaforme.js";
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
@@ -233,12 +235,14 @@ let shopIds = new Set();
 // impostazioni della skill, che l'utente vede nelle Impostazioni dell'app), i nomi dei negozi
 // dell'archivio e quali di loro si possono segnare. Se il paese cambia l'app ricarica la
 // skill; un negozio si evita anche da qui, con «Evita».
-let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set() };
+let contesto = { paese: "IT", soglia: 0, segni: {}, nomi: new Map(), segnabili: new Set(), swipe: false, android: false, annullaSecondi: SECONDI };
 
 /** Le impostazioni della skill, come le dà l'app, dentro `contesto`. */
 function usaImpostazioni(valori) {
   const segni = valori.negozi && typeof valori.negozi === "object" ? valori.negozi : {};
-  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]) };
+  // The default for the platform is the app's: here only what it gives.
+  contesto = { ...contesto, segni, soglia: sogliaInCentesimi(valori["soglia-ufficiale"]), swipe: valori["swipe-lista"] === true, annullaSecondi: secondi(valori["annulla-secondi"]) };
+  document.body.classList.toggle("swipe", contesto.swipe);
 }
 
 /** The shops of the archive as they are used: a numeric id and a name the app would show. */
@@ -287,21 +291,30 @@ async function keepShops(prodotto) {
   return true;
 }
 
+/** The skill's --inchiostro (style.css): the two change together. */
+const INCHIOSTRO = "#14232b";
+
 /**
  * The text on a pressed platform chip, whose background is the accent: the app's ink or the
  * skill's, whichever stands out more (contrasto.js; SPEC 1.2.2, decision 1). Invalid colours
  * leave the app's ink of the stylesheet.
  */
 function inkForChips(theme) {
-  // "#14232b" is the skill's --inchiostro (style.css): the two change together.
-  const testo = textOn(theme?.accent, [theme?.accentInk, "#14232b"]);
+  const testo = textOn(theme?.accent, [theme?.accentInk, INCHIOSTRO]);
   // An accent that is not #rrggbb: the chips fall back to --gp-accent-ink, not to an old ink.
   if (testo) document.documentElement.style.setProperty("--testo-gettone", testo);
   else document.documentElement.style.removeProperty("--testo-gettone");
+  // The drawing in the circle of a swipe: on the accent darkened as the CSS does (80% accent, 20% ink).
+  const cerchio = mixColors(theme?.accent, INCHIOSTRO, 0.8);
+  const testoCerchio = cerchio && textOn(cerchio, ["#ffffff", INCHIOSTRO]);
+  if (testoCerchio) document.documentElement.style.setProperty("--testo-cerchio", testoCerchio);
+  else document.documentElement.style.removeProperty("--testo-cerchio");
 }
 
 try {
-  inkForChips((await personal.ready())?.theme);
+  const ctx = await personal.ready();
+  contesto = { ...contesto, android: ctx?.platform === "android" };
+  inkForChips(ctx?.theme);
   personal.app.onThemeChange?.(inkForChips);
   if (typeof personal.settings?.setOptions !== "function" || typeof personal.app.paese !== "function") {
     throw new Error("serve una versione più recente di Personal. Aggiorna l'app e riapri la Lista desideri.");
@@ -440,6 +453,7 @@ let asking = 0;
 let ridisegna = () => {};
 
 function cambiaVista(nomeVista, comeRidisegnare) {
+  fermaTitolo();
   // Leaving the results: their observer (and with it the old list) goes, and so does the countdown.
   stopCountdown();
   // Leaving a game's sheet: the pages of its other platforms still on their way are no longer
@@ -1457,7 +1471,9 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       if (put) put.setAttribute("aria-describedby", "nota-lista");
       perLaLista.replaceChildren(
         put,
-        bottone("contorno", inLista.remove, () => occupata(() => togliTutte(presenti)), { fuoco: "lista" }));
+        bottone("contorno", inLista.remove, () => occupata(() => togliConAnnulla(presenti, {
+          titolo: presenti[0]?.data.titolo ?? gioco.titolo, piattaforma: altrePiattaforme ? breve : null, chiave: null, posto: null,
+        })), { fuoco: "lista" }));
     }
     buttonsOff();
   };
@@ -1648,12 +1664,22 @@ function sealInSaving(data) {
 /** The focus key of a price of the list that opens its platform: the sheet comes back to it. */
 const fuocoPrezzo = (voce) => `apri:prezzo:${voce.id}|`;
 
+/** The name of a platform beside its price: the one shown (misuraNomi) and the full one for readers. */
+function nomePiattaforma(piattaforma) {
+  const nomi = shortNames(piattaforma);
+  // The visible name is the one misuraNomi picks; the full one is always there for the readers.
+  const nome = el("span", { className: "nome", textContent: nomi[0] });
+  nome.setAttribute("aria-hidden", "true");
+  nome.dataset.nomi = JSON.stringify(nomi);
+  return [nome, el("span", { className: "solo-lettori", textContent: shortName(piattaforma) })];
+}
+
 /**
  * The prices of a block in the list row, in a column on the right: one per platform, the
  * lowest first and bigger, each with its shop, «N% in meno di …» and its labels under it
  * (activation, language, «In arrivo», «da riaggiornare»); with one platform the bar of the
- * saving too. With more platforms every price is a button that opens the sheet on its platform
- * (Cala, 09/12/2026), named with the game (`titolo`), and the one that counts in the cost of the
+ * saving too. Every price is a button that opens the sheet on its platform
+ * (Cala, 09/12/2026; with one platform too), named with the game (`titolo`), and the one that counts in the cost of the
  * list says so (costo.js, `contato`).
  */
 function prezziDelBlocco(voci, contato, titolo, fuoco) {
@@ -1665,11 +1691,9 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
     const arrivo = data.inArrivo === true;
     const classe = i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo";
     // A button holds only spans: the CSS lays them out as lines.
-    const blocco = piu
-      ? bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
-        [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) })
-      : el("div", { className: classe });
-    if (piu) blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
+    const blocco = bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
+      [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) });
+    blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
     if (!piu && !data.migliore) {
       blocco.append(el("span", { className: "nota-prezzo", textContent: arrivo ? "In arrivo" : noKeyText(stale, tipiDellaVoce(data)) }));
       if (stale) blocco.append(el("span", { className: "segni" }, el("span", { className: "da-rileggere", textContent: stale })));
@@ -1677,7 +1701,7 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
       continue;
     }
     blocco.append(el("span", { className: "cifra-riga" }, el("span", { className: "valore" },
-      piu ? el("span", { className: "nome", textContent: shortName(data.piattaforma) }) : "",
+      ...(piu ? nomePiattaforma(data.piattaforma) : []),
       data.migliore
         ? el("b", { textContent: prezzoTesto(data.migliore.centesimi) })
         : el("span", { className: "senza", textContent: arrivo ? "In arrivo" : "nessuna offerta" }))));
@@ -1686,8 +1710,8 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
       const r = risparmio(data.migliore, data.ufficiale);
       if (r && r.centesimi > 0) {
         if (!piu) {
-          // Only in a row of one platform, whose price is a div: the bar keeps its divs.
-          const barra = el("div", { className: "barra" }, el("div", { className: "barra-piena" }));
+          // Only in a row of one platform; spans only, as it is inside a button.
+          const barra = el("span", { className: "barra" }, el("span", { className: "barra-piena" }));
           barra.firstChild.style.width = `${100 - r.percento}%`;
           blocco.append(barra);
         }
@@ -1732,13 +1756,12 @@ function rigaBlocco(blocco, sola = false) {
   const titolo = copertina.titolo ?? "";
   const gioco = rigaGioco(
     { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio, nastro: true },
-    () => {
-      // A row held down does not open the sheet (holdRow).
-      if (!(presaLunga.fuoco === fuoco && Date.now() < presaLunga.fino)) apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco);
-    },
+    // The click after a hold or a swipe never gets here (the click listener of the gesture).
+    () => apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco),
     fuoco,
   );
-  holdRow(gioco);
+  gioco.querySelector(".copertina").draggable = false;
+  if (titoloTenuto === fuoco) gioco.classList.add("held");
   gioco.querySelector(".titolo-riga").dataset.gruppo = blocco.gruppo;
 
   // Under the title, the long sentence of «Conviene»: who makes it worth it, with the seal after
@@ -1760,16 +1783,29 @@ function rigaBlocco(blocco, sola = false) {
     textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
   });
   const piede = el("div", { className: "piede" }, situazione,
-    bottone("quieto", "Aggiorna", () => aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true })))), {
-      fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
-    }),
-    bottone("quieto", "Togli", () => togliTutte(voci).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), {
-      fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
-    }));
+    el("div", { className: "azioni-riga" },
+      bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
+        fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
+      }),
+      // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
+      contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci, titolo, fuoco), {
+        fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
+      })));
   // «Nel totale» only where more platforms are shown: a game on one platform counts with it.
   const contato = piu && intero.voci.length > 1 ? counted(intero.voci) : null;
   // With no price on any platform the game adds nothing: no platform is «Nel totale».
-  return el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
+  const li = el("li", { className: "voce" }, gioco, prezziDelBlocco(voci, priced(contato?.voce) ? contato : null, titolo, fuoco), etichette.childNodes.length ? etichette : "", piede);
+  datiRiga.set(li, { voci, pagine, titolo });
+  li.addEventListener("pointerdown", (evento) => iniziaGesto(evento, li));
+  // The long press of a finger opens no menu; a drag starts no image drag.
+  li.addEventListener("contextmenu", (evento) => { if (gesto?.stato.puntatore === "touch") evento.preventDefault(); });
+  li.addEventListener("dragstart", (evento) => evento.preventDefault());
+  return li;
+}
+
+/** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
+function aggiornaRiga(pagine) {
+  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { priorita: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1779,64 +1815,373 @@ function rigaBlocco(blocco, sola = false) {
 // to left, in a loop with a short stop, only while it is looked at: the pointer over the row
 // (where there is one), a finger holding the row, the keyboard focus on it (Cala, 08/12/2026:
 // before, it ran by itself and stopped under the pointer). Left, it is still at its start again.
-// A row held down does not open the sheet, select its text or open the system menu; a short tap
+// A row held down does not open the sheet, select its text or open the system menu (the click after a hold is discarded); a short tap
 // opens it. With reduced motion it never runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
-// How long a press must last to be a hold, not a tap.
-const PRESA_MS = 450;
-// The row a finger holds now (`fuoco`), and the row just held: until `fino` its click is not a tap.
-let presa = null;
-let presaLunga = { fuoco: null, fino: 0 };
+/**
+ * How many rows are moving (a swipe, a «Togli» closing its space, a row put back opening it):
+ * the list is drawn again once none is (disegnaLista). A count, not a flag: the first movement
+ * that ends must not redraw the list under one still running.
+ */
+let righeInMovimento = 0;
+let ridisegnoRimandato = false;
+/** The title a finger holds: the focus key of its row, which has `held` (CSS). */
+let titoloTenuto = null;
+// The click that closes a hold or a swipe is not a tap: armed at its release, disarmed by the next
+// press (see the listeners at the end of the gestures).
+let scartaClic = false;
+// The gesture in progress, if any (iniziaGesto).
+let gesto = null;
+// What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
+const datiRiga = new WeakMap();
 
-/** The row held by a finger: `held` once the press is a hold (its title runs, CSS). */
-function holdRow(riga) {
-  riga.addEventListener("pointerdown", (evento) => {
-    if (evento.pointerType === "mouse") return;
-    lasciaPresa();
-    const timer = setTimeout(() => {
-      if (!presa) return;
-      presa.lunga = true;
-      // The row as it is now: the list may have been drawn again meanwhile.
-      corpoLista.querySelector(`.gioco[data-fuoco="${CSS.escape(presa.fuoco)}"]`)?.classList.add("held");
-    }, PRESA_MS);
-    presa = { fuoco: riga.dataset.fuoco, lunga: false, timer };
+const movimentoRidottoQuery = matchMedia("(prefers-reduced-motion: reduce)");
+const movimentoRidotto = () => movimentoRidottoQuery.matches;
+/** The row as it is now: the list may have been drawn again since the finger went down. */
+const trovaRiga = (chiave) => corpoLista.querySelector(`.gioco[data-fuoco="${CSS.escape(chiave)}"]`)?.closest(".voce") ?? null;
+
+function fermaTitolo() {
+  titoloTenuto = null;
+  for (const riga of corpoLista.querySelectorAll(".gioco.held")) riga.classList.remove("held");
+}
+
+function tieniTitolo(chiave) {
+  fermaTitolo();
+  titoloTenuto = chiave;
+  trovaRiga(chiave)?.querySelector(".gioco")?.classList.add("held");
+}
+
+/** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
+function iniziaGesto(evento, riga) {
+  // The same pointer goes down again: the release of the gesture before was lost (a mouse
+  // released outside the frame). That gesture is cancelled, as the system would do.
+  if (gesto?.id === evento.pointerId) passa(gesto, { tipo: "annulla", t: performance.now() });
+  if (gesto) return;
+  const mouse = evento.pointerType === "mouse";
+  if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
+  const chiave = riga.querySelector(".gioco")?.dataset.fuoco;
+  const dati = datiRiga.get(riga);
+  if (!chiave || !dati) return;
+  const { stato, azioni } = inizia({
+    puntatore: mouse ? "mouse" : "touch",
+    bersaglio: evento.target.closest(".gioco") ? "gioco" : "riga",
+    x: evento.clientX,
+    y: evento.clientY,
+    t: performance.now(),
+    larghezza: riga.offsetWidth,
+    swipe: contesto.swipe,
+    aggiornabile: !dati.pagine.some((p) => aggiornatore.inCorso(p)),
   });
-  // The long press of a touch opens no menu and selects nothing.
-  riga.addEventListener("contextmenu", (evento) => { if (presa) evento.preventDefault(); });
-  // A row drawn again while the finger holds it keeps running.
-  if (presa?.lunga && presa.fuoco === riga.dataset.fuoco) riga.classList.add("held");
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0 };
+  gesto = g;
+  for (const azione of azioni) eseguiAzione(g, azione);
+  const ascolta = (tipo, fatto) => {
+    const ascoltatore = (e) => {
+      if (e.pointerId !== g.id) return;
+      // A mouse that moves with no button down was released where the frame does not hear it.
+      const perso = fatto === "muovi" && e.pointerType === "mouse" && e.buttons === 0;
+      passa(g, { tipo: perso ? "annulla" : fatto, x: e.clientX, y: e.clientY, t: performance.now() });
+    };
+    g.ascolti.push([tipo, ascoltatore]);
+    document.addEventListener(tipo, ascoltatore);
+  };
+  ascolta("pointermove", "muovi");
+  ascolta("pointerup", "su");
+  ascolta("pointercancel", "annulla");
+  g.timer = setTimeout(() => passa(g, { tipo: "tempo", t: performance.now() }), TOCCO_MS);
 }
 
-function lasciaPresa() {
-  if (!presa) return;
-  clearTimeout(presa.timer);
-  // The click that follows the end of a hold is not a tap.
-  if (presa.lunga) presaLunga = { fuoco: presa.fuoco, fino: Date.now() + 600 };
-  presa = null;
-  for (const riga of document.querySelectorAll(".gioco.held")) riga.classList.remove("held");
+function passa(g, fatto) {
+  if (gesto !== g) return;
+  const { stato, azioni } = passo(g.stato, fatto);
+  g.stato = stato;
+  for (const azione of azioni) eseguiAzione(g, azione);
+  // A lost gesture has no more to say once the system cancels it; it ends there, not at a `su` that may not come.
+  if (stato.nome === "finito" || (stato.nome === "perso" && fatto.tipo === "annulla")) smetti(g);
 }
-for (const tipo of ["pointerup", "pointercancel"]) document.addEventListener(tipo, lasciaPresa, true);
+
+/** The gesture has nothing more to listen to; it ends for good when its animations have too. */
+function smetti(g) {
+  clearTimeout(g.timer);
+  for (const [tipo, ascoltatore] of g.ascolti) document.removeEventListener(tipo, ascoltatore);
+  g.ascolti = [];
+  g.finito = true;
+  libera(g);
+}
+
+function libera(g) {
+  if (g.finito && g.inCorso === 0 && gesto === g) gesto = null;
+}
+
+function eseguiAzione(g, azione) {
+  switch (azione.tipo) {
+    case "scorri-titolo":
+      tieniTitolo(g.chiave);
+      break;
+    case "ferma-titolo":
+      fermaTitolo();
+      break;
+    case "inizia-swipe":
+      iniziaSwipe(g);
+      break;
+    case "segui":
+      g.dx = azione.dx;
+      g.li?.style.setProperty("--dx", `${azione.dx}px`);
+      if (g.binario) {
+        const lato = azione.dx > 0 ? "togli" : azione.dx < 0 ? "aggiorna" : "";
+        if (g.binario.dataset.lato !== lato) g.binario.dataset.lato = lato;
+      }
+      break;
+    case "oltre":
+      if (g.binario) accendiLato(g.binario, azione);
+      break;
+    case "togli":
+      if (g.li) togliSwipe(g);
+      break;
+    case "aggiorna":
+      if (g.li) {
+        aggiornaRiga(datiRiga.get(g.li).pagine);
+        muovi(g, () => tornaRiga(g));
+      }
+      break;
+    case "torna":
+      if (g.li) muovi(g, () => tornaRiga(g));
+      break;
+    case "niente-clic":
+      scartaClic = true;
+      break;
+    // "tocco": nothing, the click arrives by itself.
+  }
+}
+
+function iniziaSwipe(g) {
+  fermaTitolo();
+  const li = trovaRiga(g.chiave);
+  if (!li) return;
+  g.li = li;
+  righeInMovimento++;
+  try {
+    // Not at the pointerdown: the click of a button would go to the row.
+    li.setPointerCapture(g.id);
+  } catch {
+    // The pointer is gone already: the events stop and the gesture ends with `annulla`.
+  }
+  g.binario = creaBinario(li);
+  corpoLista.append(g.binario);
+  li.classList.add("trascinata");
+  corpoLista.classList.add("taglia-lato");
+}
+
+/** Runs the animations of a row and, when they are over, puts it back to rest. */
+function muovi(g, lavoro) {
+  g.inCorso++;
+  lavoro().finally(() => {
+    fineMovimento(g);
+    g.inCorso--;
+    libera(g);
+  });
+}
+
+function fineMovimento(g) {
+  g.binario?.remove();
+  g.binario = null;
+  if (g.li) {
+    g.li.classList.remove("trascinata");
+    g.li.style.removeProperty("--dx");
+    fermaAnimazioni(g.li);
+  }
+  corpoLista.classList.remove("taglia-lato");
+  liberaLista();
+}
+
+/** A row has stopped moving: once none is, the list postponed while they moved is drawn now. */
+function liberaLista() {
+  righeInMovimento--;
+  if (righeInMovimento) return;
+  if (ridisegnoRimandato) {
+    ridisegnoRimandato = false;
+    ridisegna();
+  }
+  for (const fatto of attesaFerme.splice(0)) fatto();
+}
+
+/** Who waits for no row to move (righeFerme). */
+const attesaFerme = [];
+const righeFerme = () => (righeInMovimento ? new Promise((fatto) => attesaFerme.push(fatto)) : Promise.resolve());
+
+/** The row slides right and fades, then closes its space; `togliRiga` starts at once. */
+function togliSwipe(g) {
+  const { voci, titolo } = datiRiga.get(g.li);
+  const rimozione = togliRiga(voci, titolo, g.chiave, postoDi(g.li));
+  // After the call: its first step still counts this row to find the focus. Next removals skip it.
+  g.li.classList.add("uscente");
+  // If it fails the redraw puts the row back; if it works the redraw takes it away.
+  ridisegnoRimandato = true;
+  muovi(g, async () => {
+    await anima(g.li, [{ transform: `translateX(${g.dx}px)`, opacity: 1 }, { transform: `translateX(${g.li.offsetWidth}px)`, opacity: 0 }], 200, "ease-in");
+    g.li.style.visibility = "hidden";
+    g.binario?.remove();
+    await chiudiSpazio(g.li);
+    await attesaArchivio(rimozione);
+  });
+}
+
+/** A removal waited on by a moving row: at most ARCHIVIO_MS (gesti.js), then the row stops all the same. */
+const attesaArchivio = (rimozione) => entro(rimozione, new Promise((fatto) => setTimeout(fatto, ARCHIVIO_MS)));
+
+const tornaRiga = (g) => anima(g.li, [{ transform: `translateX(${g.dx}px)` }, { transform: "translateX(0px)" }], 180, "cubic-bezier(.2,.8,.2,1)");
 
 /**
- * Where the line of a row's title ends when it stays beside the prices: a little before what
- * stands at its right on that line (the first price, or the note of a row with no price; with
- * more platforms the button of the first price, past its tint and its focus ring, Cala,
- * 09/12/2026); the end of the game's column (`cell`) when nothing does.
+ * An animation that stays at its end until `fineMovimento`; none with reduced motion. It is over
+ * at its end or at its duration plus MARGINE_MS (gesti.js), the first of the two: what follows it
+ * never waits for an animation that does not end. Reduced motion takes the same path, at once.
+ */
+async function anima(nodo, frames, duration, easing) {
+  const animazione = movimentoRidotto() || typeof nodo.animate !== "function"
+    ? null
+    : nodo.animate(frames, { duration, easing, fill: "forwards" });
+  await entro(animazione?.finished, new Promise((fatto) => setTimeout(fatto, duration + MARGINE_MS)));
+}
+
+const fermaAnimazioni = (nodo) => {
+  for (const animazione of nodo.getAnimations?.() ?? []) animazione.cancel();
+};
+
+/** A row as tall as it is now, and closed: the two ends of chiudiSpazio and riapriSpazio. */
+function altezzaPiena(li) {
+  const stile = getComputedStyle(li);
+  return { height: `${li.offsetHeight}px`, paddingBottom: stile.paddingBottom, borderBottomWidth: stile.borderBottomWidth };
+}
+const CHIUSA = { height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" };
+
+/** The rows below climb instead of jumping (SPEC, decision 3). */
+function chiudiSpazio(li) {
+  const da = altezzaPiena(li);
+  li.style.overflow = "hidden";
+  return anima(li, [da, CHIUSA], 160, "ease-out");
+}
+
+/** A row moves while `lavoro` runs: the list is drawn when it, and any other movement, is over. */
+async function inMovimento(lavoro) {
+  righeInMovimento++;
+  try {
+    return await lavoro();
+  } finally {
+    ridisegnoRimandato = true;
+    liberaLista();
+  }
+}
+
+/** The «Togli» button of a row: the same closing of the space, without the exit to the side. */
+async function togliConChiusura(li, voci, titolo, chiave) {
+  // A second Enter on the button: the row is leaving already (a pointer cannot reach it, CSS).
+  if (li.classList.contains("uscente")) return;
+  const rimozione = togliRiga(voci, titolo, chiave, postoDi(li));
+  li.classList.add("uscente"); // after the call: its first step still counts this row (postoDi)
+  // Another row is moving (a swipe): the space closes at the redraw, not under its track. The row
+  // counts as moving all the same, so that the list is drawn again once its removal is over,
+  // whether it worked or not.
+  if (righeInMovimento) return inMovimento(() => attesaArchivio(rimozione));
+  await inMovimento(() => Promise.all([chiudiSpazio(li), attesaArchivio(rimozione)]));
+}
+
+const DISEGNI = {
+  togli: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6",
+  aggiorna: "M4 12a8 8 0 0 1 13.66-5.66 M18 3v4h-4 M20 12a8 8 0 0 1-13.66 5.66 M6 21v-4h4",
+};
+
+function disegno(lato) {
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [nome, valore] of Object.entries({
+    viewBox: "0 0 24 24", width: "24", height: "24", fill: "none", stroke: "currentColor", "stroke-width": "2",
+    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false",
+  })) svg.setAttribute(nome, valore);
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", DISEGNI[lato]);
+  svg.append(path);
+  return el("span", { className: "disegno" }, svg);
+}
+
+/** The track under a dragged row: its size and place, and the two sides (only the uncovered one shows, CSS). */
+function creaBinario(li) {
+  const binario = el("div", { className: "binario" },
+    el("div", { className: "lato togli" }, disegno("togli"), el("span", { className: "parola", textContent: "Togli" })),
+    el("div", { className: "lato aggiorna" }, disegno("aggiorna"), el("span", { className: "parola", textContent: "Aggiorna" })));
+  binario.setAttribute("aria-hidden", "true");
+  Object.assign(binario.style, { top: `${li.offsetTop}px`, left: `${li.offsetLeft}px`, width: `${li.offsetWidth}px`, height: `${li.offsetHeight}px` });
+  return binario;
+}
+
+/** Past the margin the side is lit (circle and word); blocked, only the word and the grey drawing. */
+function accendiLato(binario, { lato, valore, bloccato }) {
+  const nodo = binario.querySelector(`.lato.${lato}`);
+  if (!nodo) return;
+  nodo.classList.toggle("acceso", valore && !bloccato);
+  nodo.classList.toggle("bloccato", valore && bloccato);
+  if (lato === "aggiorna") nodo.querySelector(".parola").textContent = bloccato ? "Aggiorno…" : "Aggiorna";
+}
+
+// Only the click that closes a hold or a swipe is discarded: it comes after the release and before
+// any other press. A touch makes none after a swipe, so the next press disarms it, and the first
+// tap after a gesture always acts, «Annulla» too (cloud review, 10/12/2026). A keyboard click
+// (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
+document.addEventListener("pointerdown", () => { scartaClic = false; }, true);
+document.addEventListener("click", (evento) => {
+  const chiude = scartaClic && evento.detail > 0;
+  scartaClic = false;
+  if (chiude) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    return;
+  }
+  fermaTitolo();
+}, true);
+
+/**
+ * Where the line of a row's title ends when it stays beside the prices: a little before the
+ * button of the first price, past its tint and its focus ring (every price is a button, also the
+ * note of a row with no price, Cala, 09/12/2026); the end of the game's column (`cell`) when the
+ * row has none.
  */
 function titleEnd(row, cell, gap) {
   const first = row.querySelector(".prezzo-riga .primo");
-  if (!first) return cell.right;
-  const edge = first.tagName === "BUTTON" ? first : first.querySelector(".valore");
-  if (edge) return edge.getBoundingClientRect().left - gap;
-  const note = first.querySelector(".nota-prezzo");
-  if (!note) return cell.right;
-  // A note aligned right: where its text starts on the lines next to the title.
-  const range = document.createRange();
-  range.selectNodeContents(note);
-  const edges = [...range.getClientRects()].filter((r) => r.top < cell.bottom).map((r) => r.left);
-  return edges.length ? Math.min(...edges) - gap : cell.right;
+  return first ? first.getBoundingClientRect().left - gap : cell.right;
+}
+
+/**
+ * The platform names of the rows with more platforms: each shows the longest of its names (the
+ * `data-nomi` list) that stays on the line of its price, else the shortest. All start with the
+ * longest, then only those that wrap step down: at most three rounds for the whole list.
+ */
+function misuraNomi() {
+  const nomi = [];
+  const liste = [];
+  for (const nome of corpoLista.querySelectorAll(".scala-riga .valore .nome[data-nomi]")) {
+    const lista = JSON.parse(nome.dataset.nomi);
+    if (lista.length < 2) continue; // one name: nothing to choose
+    nomi.push(nome);
+    liste.push(lista);
+    if (nome.textContent !== lista[0]) nome.textContent = lista[0];
+  }
+  if (!nomi.length) return;
+  const indice = nomi.map(() => 0);
+  const maxGiri = Math.max(0, ...liste.map((l) => l.length - 1));
+  for (let giro = 0; giro < maxGiri; giro++) {
+    const sopra = nomi.map((nome) => {
+      const prezzo = nome.parentElement.querySelector("b, .senza");
+      return Boolean(prezzo) && prezzo.getBoundingClientRect().top >= nome.getBoundingClientRect().bottom - 1;
+    });
+    let cambiato = false;
+    nomi.forEach((nome, i) => {
+      if (!sopra[i] || indice[i] >= liste[i].length - 1) return;
+      indice[i] += 1;
+      nome.textContent = liste[i][indice[i]];
+      cambiato = true;
+    });
+    if (!cambiato) break;
+  }
 }
 
 /**
@@ -1847,6 +2192,8 @@ function titleEnd(row, cell, gap) {
  * keeps the point its loop had reached (`tempi`, by game).
  */
 function misuraTitoli(tempi = new Map()) {
+  // First the names: the width of the prices' column changes the room of the titles.
+  misuraNomi();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const titles = [...corpoLista.querySelectorAll(".titolo-riga")];
   // The rows on screen as they are seen now: if a row changes place (a title grown longer, a
@@ -1915,22 +2262,242 @@ function misuraPresto(tempi) {
 addEventListener("resize", () => misuraPresto(tempiTitoli()));
 document.fonts?.ready.then(() => misuraPresto(tempiTitoli()));
 
-/** Removes some entries: every platform of a game, or the two editions of one platform. */
-async function togliTutte(voci) {
-  const gone = new Set(voci.map((v) => v.id));
-  await Promise.all(voci.map((v) => desideri.delete(v.id)));
-  for (const voce of voci) dropCover(voce, gone);
+/** The place of a row among the rows of the list that are not leaving it (`uscente`). */
+const righeRimaste = () => [...corpoLista.querySelectorAll(".voce:not(.uscente)")];
+const postoDi = (li) => righeRimaste().indexOf(li);
+const nonSalvata = (e) => avvisa(`La lista non è stata salvata: ${e.message}`, true);
+
+/**
+ * The entries being removed by `togliRiga`, by id, that the list does not draw: while the removal
+ * runs (Infinity), and once it is over until `lista` comes from a read started after it (the
+ * number of the last read started before: rileggiLista drops them). So a row taken away never
+ * comes back, not even for a frame, also when the list drawn meanwhile was read before the
+ * removal or cannot be read at all; one that could not be taken away comes back as it was (cloud
+ * review and code review, 10/12/2026). «Annulla» holds the entries it puts back here (Infinity),
+ * from before it writes them until its own redraw (second code review, 11/12/2026).
+ */
+const inUscita = new Map();
+
+/** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
+async function togliRiga(voci, titolo, chiave, posto) {
+  for (const voce of voci) inUscita.set(voce.id, Infinity);
+  let tolte;
+  try {
+    tolte = new Set((await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto })).map((voce) => voce.id));
+  } catch (e) {
+    // Nothing was taken away: the row comes back as it was.
+    for (const voce of voci) inUscita.delete(voce.id);
+    nonSalvata(e);
+    ridisegna();
+    return;
+  }
+  // Over: those taken away hidden until a read started from now on is in `lista`, unless «Annulla»
+  // has them already; those that could not be taken away come back now (second code review).
+  for (const voce of voci) {
+    if (inUscita.get(voce.id) !== Infinity) continue;
+    if (tolte.has(voce.id)) inUscita.set(voce.id, letture);
+    else inUscita.delete(voce.id);
+  }
+  try {
+    await rileggiLista();
+  } catch {
+    // The entries stay hidden: the next change of the archive reads the list again.
+  }
+  ridisegna();
 }
 
 /**
- * The cover of a game this device removed, when no other edition of it stays in the list.
- * Only here: a cover is never deleted because a list from another device has not arrived yet.
+ * Removes some entries: every platform of a game, or the two editions of one platform.
+ * Returns what it took away, to put it back (togli, annulla.js): the documents and the covers
+ * it deleted, the keys of the covers nobody uses and the errors. A cover stays when a document
+ * of the list as the archive holds it after the deletions still has its key: so a list from
+ * another device that arrived meanwhile keeps its covers, and one not arrived yet is not known.
  */
-function dropCover(voce, gone) {
-  const key = coverKey(voce?.data);
-  if (!key || lista.some((v) => !gone.has(v.id) && coverKey(v.data) === key)) return;
-  coverRequests?.forget(key);
-  copertine.delete(key).catch(() => {});
+async function togliTutte(voci) {
+  const tolte = await togli(voci, { desideri, copertine, chiaveCopertina: coverKey });
+  for (const key of tolte.libere) coverRequests?.forget(key);
+  return tolte;
+}
+
+// ---- L'avviso «Annulla» ------------------------------------------------------
+// One element, made once, outside `#vista`: it stays when the view changes (SPEC B5). The
+// removal it can undo is `annullo`; the time and the texts come from annulla.js.
+
+const avvisoAnnulla = (() => {
+  const testo = el("p", { className: "annulla-testo" });
+  const pulsante = bottone("quieto", "Annulla", () => rimettiTutto(), { etichetta: "Annulla" });
+  const barra = el("div", { className: "annulla-barra" });
+  barra.setAttribute("aria-hidden", "true");
+  const nodo = el("div", { className: "annulla", hidden: true }, testo, pulsante, barra);
+  document.body.append(nodo);
+  return { nodo, testo, pulsante, barra };
+})();
+
+/** The open notice: { rim (the removal, as annulla.js keeps it), chiave, posto, timer, barra, rimettendo }. */
+let annullo = null;
+/** Counts the removals: only the last one opens a notice, an earlier one stays final. */
+let ultimaRimozione = 0;
+
+/** The button says the seconds left only with reduced motion; its accessible name is always «Annulla». */
+function scriviBottone() {
+  if (!annullo) return;
+  const testo = movimentoRidotto() ? testoBottone(annullo.rim, performance.now()) : "Annulla";
+  // The text node changes in place, and only when the text does: in WebKitGTK a text node
+  // replaced between press and release of the mouse cancels the click on «Annulla».
+  const scritta = avvisoAnnulla.pulsante.firstChild;
+  if (scritta.data !== testo) scritta.data = testo;
+}
+
+/** Opens the notice for a removal; a notice open before is replaced (its removal stays). */
+function apriAnnulla(rim, chiave, posto, fuoco) {
+  chiudiAnnulla();
+  const { nodo, testo, barra, pulsante } = avvisoAnnulla;
+  const frasi = testi(rim);
+  testo.textContent = frasi.avviso;
+  annullo = { rim, chiave, posto, timer: 0, barra: null, rimettendo: false };
+  nodo.hidden = false;
+  scriviBottone();
+  document.documentElement.style.setProperty("--annulla-alto", `${nodo.offsetHeight + 12}px`);
+  document.documentElement.classList.add("con-annulla");
+  if (!movimentoRidotto() && typeof nodo.animate === "function") {
+    // An appearance that does not end is taken away: the notice never stays transparent.
+    anima(nodo, [{ opacity: 0 }, { opacity: 1 }], 120, "ease-out").then(() => fermaAnimazioni(nodo));
+    annullo.barra = barra.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: resta(rim, performance.now()), easing: "linear", fill: "forwards" });
+  }
+  annullo.timer = setInterval(batti, 250);
+  announceWait(frasi.annuncio);
+  // The focus was in the row that is gone: it goes to «Annulla», not nowhere.
+  if (fuoco) pulsante.focus({ preventScroll: true });
+  // A notice that replaces another while the keyboard focus is already on the button gets no
+  // `focus` event: the time must stop all the same (SPEC, decision 8).
+  if (document.activeElement === pulsante && pulsante.matches(":focus-visible")) fermaConto(true, "fuoco");
+}
+
+function chiudiAnnulla() {
+  if (!annullo) return;
+  clearInterval(annullo.timer);
+  annullo.barra?.cancel();
+  annullo = null;
+  avvisoAnnulla.nodo.hidden = true;
+  document.documentElement.style.removeProperty("--annulla-alto");
+  document.documentElement.classList.remove("con-annulla");
+}
+
+/** Every 250 ms: the time may be over; with reduced motion the seconds in the button change. */
+function batti() {
+  if (!annullo || annullo.rimettendo) return;
+  if (scaduta(annullo.rim, performance.now())) scadenza();
+  else scriviBottone();
+}
+
+/** The time is over: the removal stays. The focus on «Annulla» goes to a row first, never nowhere. */
+function scadenza() {
+  if (document.activeElement === avvisoAnnulla.pulsante) {
+    const righe = document.body.dataset.vista === "lista" && annullo.posto !== null ? righeRimaste() : [];
+    // The row that took the place of the one removed, the one before it if that was the last.
+    const riga = righe[Math.min(annullo.posto, righe.length - 1)];
+    (riga?.querySelector(".gioco") ?? $("testo")).focus();
+  }
+  chiudiAnnulla();
+}
+
+/** Stops or restarts the count for a reason (annulla.js), and the bar with it. */
+function fermaConto(ferma, motivo) {
+  if (!annullo) return;
+  annullo.rim = (ferma ? pausa : riprendi)(annullo.rim, motivo, performance.now());
+  if (annullo.rim.motivi.length) annullo.barra?.pause();
+  else annullo.barra?.play();
+  scriviBottone();
+}
+
+// Only a mouse over the notice and a keyboard focus on the button stop the time; a touch does not.
+avvisoAnnulla.nodo.addEventListener("pointerenter", (evento) => { if (evento.pointerType === "mouse") fermaConto(true, "puntatore"); });
+avvisoAnnulla.nodo.addEventListener("pointerleave", () => fermaConto(false, "puntatore"));
+avvisoAnnulla.pulsante.addEventListener("focus", () => { if (avvisoAnnulla.pulsante.matches(":focus-visible")) fermaConto(true, "fuoco"); });
+avvisoAnnulla.pulsante.addEventListener("blur", () => fermaConto(false, "fuoco"));
+
+/** Removes entries and opens the notice that can undo it; whoever calls handles the errors. Returns the entries taken away. */
+async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
+  // Before the removal: was the focus inside the row that goes?
+  const mia = ++ultimaRimozione;
+  const fuoco = posto !== null && document.activeElement?.closest?.(".voce") === righeRimaste()[posto];
+  // A cover that could not be deleted (`erroriCopertine`) says nothing: the entries are gone, and
+  // the notice and its announcement stay (cloud review, 10/12/2026).
+  const { errori, ...tolte } = await togliTutte(voci);
+  // Nothing was taken away and something failed: the caller shows the error.
+  if (tolte.voci.length === 0 && errori.length) throw errori[0];
+  // A removal started after this one: this stays final, without a notice.
+  if (tolte.voci.length && mia === ultimaRimozione) {
+    apriAnnulla(nuovaRimozione({ voci: tolte.voci, copertine: tolte.copertine, titolo, piattaforma, secondi: contesto.annullaSecondi, t: performance.now() }), chiave, posto, fuoco);
+  }
+  if (errori.length) nonSalvata(errori[0]);
+  return tolte.voci;
+}
+
+/** «Annulla»: puts back what is not back already (a document that came back is never overwritten). */
+async function rimettiTutto() {
+  const corrente = annullo;
+  if (!corrente || corrente.rimettendo) return;
+  corrente.rimettendo = true;
+  const { rim, chiave } = corrente;
+  // The entries put back are drawn only by the redraw below, once no row moves: a read started by
+  // the change of the archive (the entries are written before the covers) would draw the row whole
+  // before it opens its space (second code review, 11/12/2026). If something fails they go back
+  // as they were.
+  const prima = rim.voci.map((voce) => [voce.id, inUscita.get(voce.id)]);
+  for (const voce of rim.voci) inUscita.set(voce.id, Infinity);
+  // `rimetti` does not reject; the notice and the record stay if something failed, to try again.
+  const { errori } = await rimetti(rim, { desideri, copertine });
+  if (errori.length) {
+    // As rileggiLista would have left them: a read newer than their removal is in `lista` already.
+    for (const [id, era] of prima) {
+      if (era === undefined || era < letturaInLista) inUscita.delete(id);
+      else inUscita.set(id, era);
+    }
+    corrente.rimettendo = false;
+    nonSalvata(errori[0]);
+    // Those that did go back show, as the list read meanwhile has them.
+    ridisegna();
+    return;
+  }
+  try {
+    if (annullo === corrente) chiudiAnnulla();
+    announceWait(testi(rim).tornato);
+    // The list as it is now, drawn before the focus goes to the row (cloud review, 10/12/2026).
+    try {
+      await rileggiLista();
+    } catch {
+      // The change of the archive reads it again.
+    }
+    // While a row moves (the one that is leaving, another one) the list is not drawn: the row put
+    // back would not be there to take the focus and open its space (code review, 10/12/2026).
+    await righeFerme();
+  } finally {
+    for (const voce of rim.voci) inUscita.delete(voce.id);
+  }
+  ridisegna();
+  const nellaLista = document.body.dataset.vista === "lista";
+  const riga = nellaLista && chiave ? trovaRiga(chiave) : null;
+  // The button that had the focus is hidden: the focus goes to the row only if it is still
+  // nowhere, not if the user put it somewhere while the rows moved (second code review), nor if
+  // it is on the «Annulla» of a notice opened meanwhile by another removal (last code review).
+  const nascosto = document.activeElement === avvisoAnnulla.pulsante && avvisoAnnulla.nodo.hidden;
+  const altrove = document.activeElement && document.activeElement !== document.body && !nascosto;
+  if (!altrove) ((nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo")).focus();
+  if (riga) riapriSpazio(riga);
+}
+
+/** The row put back opens its space: the rows below go down instead of jumping (the opposite of chiudiSpazio). */
+function riapriSpazio(li) {
+  const a = altezzaPiena(li);
+  // The change of the archive made by «Annulla» arrives after this redraw: while the row opens
+  // the list is not drawn again, or the row would be replaced by one already open.
+  return inMovimento(async () => {
+    li.style.overflow = "hidden";
+    await anima(li, [CHIUSA, a], 160, "ease-out");
+    fermaAnimazioni(li);
+    li.style.overflow = "";
+  });
 }
 
 // Search and filters of the list (ordine.js): they last as long as the skill is open.
@@ -2017,19 +2584,26 @@ function creaStrumenti() {
 
 let strumenti = null;
 const testaLista = el("header", { className: "intestazione" });
-const corpoLista = el("div");
+const corpoLista = el("div", { className: "corpo-lista" });
 
 function disegnaLista() {
-  const tutti = blocks(lista);
+  // A row is moving: the list is drawn when it has finished (fineMovimento).
+  if (righeInMovimento) {
+    ridisegnoRimandato = true;
+    return;
+  }
+  // The entries of a row being removed are not drawn (togliRiga).
+  const visibili = inUscita.size ? lista.filter((voce) => !inUscita.has(voce.id)) : lista;
+  const tutti = blocks(visibili);
   strumenti.aggiorna(tutti.length);
-  if (!lista.length) {
+  if (!visibili.length) {
     testaLista.replaceChildren();
     corpoLista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
     return;
   }
   const tempi = tempiTitoli();
   const sotto = righeSotto();
-  const occasioni = soloOccasioni ? lista.filter((voce) => convieneOra(voce.data)) : lista;
+  const occasioni = soloOccasioni ? visibili.filter((voce) => convieneOra(voce.data)) : visibili;
   const mostrati = shownBlocks(occasioni, ordineLista, filtriLista, convieneOra);
   const righe = mostrati.flatMap((blocco) => {
     try {
@@ -2043,7 +2617,7 @@ function disegnaLista() {
           return rigaBlocco(sola, true);
         } catch {
           return el("li", { className: "voce" }, el("span", { textContent: "Una voce della lista non è leggibile." }),
-            bottone("quieto", "Togli", () => togliTutte([voce]).catch((e) => avvisa(`La lista non è stata salvata: ${e.message}`, true)), { fuoco: `togli:${sola.gruppo}|` }));
+            bottone("quieto", "Togli", (evento) => togliRiga([voce], "Un elemento", null, postoDi(evento.currentTarget.closest(".voce"))), { fuoco: `togli:${sola.gruppo}|` }));
         }
       });
     }
@@ -2171,13 +2745,26 @@ async function keepSheetCover(f, saved) {
 
 // A ogni cambiamento della lista (anche da un altro dispositivo) si rilegge e si ridisegna.
 let letture = 0;
-desideri.onChange(async () => {
+/** The number of the read `lista` comes from. */
+let letturaInLista = 0;
+/**
+ * Reads the list again. When it ends `lista` comes from this read or from one started after it,
+ * so it holds every change made before the call; false if that is a later one (it counts, and
+ * whoever started it draws the list). Two calls at once never undo each other (code review,
+ * 10/12/2026): before, each read started made the one running not count.
+ */
+async function rileggiLista() {
   const questa = ++letture;
+  const nuova = await desideri.list();
+  if (questa < letturaInLista) return false;
+  lista = nuova;
+  letturaInLista = questa;
+  for (const [id, prima] of inUscita) if (prima < questa) inUscita.delete(id);
+  return true;
+}
+desideri.onChange(async () => {
   try {
-    const nuova = await desideri.list();
-    if (questa !== letture) return;
-    lista = nuova;
-    ridisegna();
+    if (await rileggiLista()) ridisegna();
   } catch {
     // La lista a schermo resta quella di prima: il prossimo cambiamento la rilegge.
   }

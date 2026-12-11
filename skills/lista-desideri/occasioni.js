@@ -62,9 +62,11 @@ function restoConviene(migliore, ufficiale) {
 /**
  * L'etichetta di un'occasione e il testo che la spiega, dai campi di una voce (`occasione`,
  * `migliore`, `ufficiale`), o `null`:
- * «Conviene l'ufficiale» + «Steam 34,99 €, solo 4,11 € in più»;
- * «Conviene» + «K4G (preferito), 3,00 € meno di Steam», «…, stesso prezzo di Steam»,
- * «K4G (preferito)» senza un ufficiale, «…, solo 2,50 € in più» se non è il prezzo migliore.
+ * «Conviene l'ufficiale» + «Steam 34,99 €, solo 4,11 € in più di GAMESEAL» (o «allo stesso prezzo di …»,
+ * o «Steam 30,88 €, il prezzo più basso» quando il prezzo migliore è il suo);
+ * «Conviene» + «K4G, 3,00 € meno di Steam», «K4G, stesso prezzo di Steam»,
+ * «K4G» senza un ufficiale, «K4G, solo 2,50 € in più di GAMESEAL» se non è il prezzo migliore.
+ * Without `migliore.negozio` the sentence ends before « di …».
  * The sentence starts with the shop's name: `negozio` and `resto` are its two parts (the list
  * puts the seal between them).
  */
@@ -72,12 +74,18 @@ export function testoOccasione({ occasione: scelta, migliore, ufficiale }) {
   // A document written by 1.2.2 can have a deal on a price of 0: no text for it.
   if (!prezzo(scelta) || !Number.isSafeInteger(migliore?.centesimi) || migliore.centesimi <= 0) return null;
   const parti = (etichetta, resto) => ({ etichetta, testo: scelta.negozio + resto, negozio: scelta.negozio, resto });
-  if (scelta.chi === "ufficiale") return parti("Conviene l'ufficiale", restoConviene(migliore, scelta));
-  if (scelta.chi !== "preferito") return null;
+  // The store the price is compared with, when known and not the same store.
+  const di = typeof migliore.negozio === "string" && migliore.negozio && migliore.negozio !== scelta.negozio ? ` di ${migliore.negozio}` : "";
   const inPiu = scelta.centesimi - migliore.centesimi;
-  let resto = " (preferito)";
-  if (inPiu > 0) resto += `, solo ${euro(inPiu)} in più`;
-  else if (prezzo(ufficiale) && ufficiale.centesimi === scelta.centesimi) resto += `, stesso prezzo di ${ufficiale.negozio}`;
-  else if (prezzo(ufficiale) && ufficiale.centesimi > scelta.centesimi) resto += `, ${euro(ufficiale.centesimi - scelta.centesimi)} meno di ${ufficiale.negozio}`;
+  if (scelta.chi === "ufficiale") {
+    // The official store is itself the best price: it is not named twice.
+    if (inPiu === 0 && migliore.negozio === scelta.negozio) return parti("Conviene l'ufficiale", ` ${euro(scelta.centesimi)}, il prezzo più basso`);
+    return parti("Conviene l'ufficiale", restoConviene(migliore, scelta) + (inPiu >= 0 ? di : ""));
+  }
+  if (scelta.chi !== "preferito") return null;
+  let resto = "";
+  if (inPiu > 0) resto = `, solo ${euro(inPiu)} in più${di}`;
+  else if (prezzo(ufficiale) && ufficiale.centesimi === scelta.centesimi) resto = `, stesso prezzo di ${ufficiale.negozio}`;
+  else if (prezzo(ufficiale) && ufficiale.centesimi > scelta.centesimi) resto = `, ${euro(ufficiale.centesimi - scelta.centesimi)} meno di ${ufficiale.negozio}`;
   return parti("Conviene", resto);
 }

@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-09T22:27:42.230Z",
+  "generatedAt": "2026-12-11T01:13:19.374Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,8 +50,8 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.3",
-      "minAppVersion": "0.1.4",
+      "version": "1.2.4",
+      "minAppVersion": "0.1.6",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
@@ -77,11 +77,18 @@
           "description": "I giochi in lista con il prezzo migliore e quello ufficiale, in centesimi di euro"
         }
       ],
+      "settingsPages": [
+        {
+          "id": "negozi",
+          "label": "Negozi"
+        }
+      ],
       "settings": [
         {
           "id": "negozi",
           "type": "marks",
           "label": "Negozi",
+          "page": "negozi",
           "groups": [
             {
               "id": "playstation",
@@ -118,18 +125,36 @@
           "default": 5.99,
           "min": 0,
           "max": 50
+        },
+        {
+          "id": "annulla-secondi",
+          "type": "number",
+          "label": "Secondi per annullare una rimozione",
+          "default": 5,
+          "min": 3,
+          "max": 99
+        },
+        {
+          "id": "swipe-lista",
+          "type": "boolean",
+          "label": "Swipe sulle righe della lista",
+          "default": false,
+          "scope": "device",
+          "platformDefault": {
+            "android": true
+          }
         }
       ],
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "715bda4af3ce1428292252f6f8af32d4a0c5685332779922124be83e3cd9a9c3",
-          "size": 7083
+          "sha256": "3bbd51319063ee9d481b75c43a997567a1c12b5a434e7d4bcde227052d4c213f",
+          "size": 8133
         },
         {
           "path": "README.md",
-          "sha256": "0071f730a8ccbf738e50a3aaf8be7388647d8c735475ec2273f8a2bfb6065f4d",
-          "size": 23836
+          "sha256": "8623255e6efad3344a32aa6564a80bed6d3e28b733669927643b412fb1bb968b",
+          "size": 26059
         },
         {
           "path": "aggiorna.js",
@@ -142,9 +167,14 @@
           "size": 23718
         },
         {
+          "path": "annulla.js",
+          "sha256": "f5190743f28b18881cfb896864b821b3f76923c5807bb7a08896f63f3c208372",
+          "size": 5116
+        },
+        {
           "path": "app.js",
-          "sha256": "d48bcbdb7c532bbdb16963b9e05704b521ba58bcd77653d8456f3a2ef236200e",
-          "size": 116030
+          "sha256": "d488c7007edfceb1c870cf8be662660a85b34c7a78f9d1ca9f2b7236b92edc0e",
+          "size": 143145
         },
         {
           "path": "avvisi.js",
@@ -163,8 +193,8 @@
         },
         {
           "path": "contrasto.js",
-          "sha256": "bc77afdb53185cca358edcd000e5d026f8ec27a461ef452e1a9ee76654cf1bf4",
-          "size": 1505
+          "sha256": "f439482760be4d8494e09643ab2cad1dd4e393dc04da81f5e015ea82c5f8b4bd",
+          "size": 2173
         },
         {
           "path": "copertine.js",
@@ -178,8 +208,8 @@
         },
         {
           "path": "edizioni.js",
-          "sha256": "61c9d0510737d699e0d48a4fca351d8871dca68cb0bfa0995822d2f2c799413d",
-          "size": 2891
+          "sha256": "f65317cf3b4c8a7a692a9b18d0b96b25c08b39dc889cb0467f449a458ab7f520",
+          "size": 2899
         },
         {
           "path": "fonts/LICENZA.txt",
@@ -202,6 +232,11 @@
           "size": 733
         },
         {
+          "path": "gesti.js",
+          "sha256": "1f621c12c5af75860dc198f85c4e7034a304754d6f2b95bea7f6650846f94738",
+          "size": 5650
+        },
+        {
           "path": "gettoni.js",
           "sha256": "06f564f9e2568931d9576896b82eafb80cc7f24d3a948a1a263d854a56cd62ad",
           "size": 5569
@@ -218,8 +253,8 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "08c3fe42f9e105e8b6aa4fb54e208e5659076ae188ba4c2dabc2054c336b78b2",
-          "size": 1409
+          "sha256": "d79fe69074b9bd15b632fa798fd198cb774c58c87fd8daf0d4f1c9a822c32e96",
+          "size": 1874
         },
         {
           "path": "negozi.js",
@@ -228,8 +263,8 @@
         },
         {
           "path": "occasioni.js",
-          "sha256": "f9c203c4023d695f4ce202b006f7ef853b0ea174cb4336a2f2d62f34b0f77656",
-          "size": 4970
+          "sha256": "ed41b62f4eb61baacf106783c5241c54b5a8324739b350ac80d9b52b109fc37a",
+          "size": 5627
         },
         {
           "path": "ordine.js",
@@ -238,8 +273,8 @@
         },
         {
           "path": "piattaforme.js",
-          "sha256": "d9c1bc7082721c5b8de671970e50b0529435c9c9e80cdb390e056b38631a2f91",
-          "size": 6267
+          "sha256": "0505b0ed87fba4883725b73e1a19524a7e3474691d0e36773c0351f4cb14a56d",
+          "size": 6618
         },
         {
           "path": "regioni.js",
@@ -253,8 +288,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "b4095977960add378746d8e02f2e6b9c34e5701601dc0355fb5ab13a0832330b",
-          "size": 23524
+          "sha256": "dd0c1c1fc0691a55df3a7e1b0a234669cc7c4deacb8c5486f443245237363232",
+          "size": 28336
         },
         {
           "path": "tipi.js",
