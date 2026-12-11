@@ -15,7 +15,12 @@
 - Aprendo un gioco la cui pagina si sta già aggiornando, la scheda aspetta quella invece di
   chiederla di nuovo al sito.
 - Rifacendo una ricerca, le copertine dei risultati sono già lì.
-- La frase che dice perché un negozio conviene sta a destra, sotto la riga.
+- Se il sito non risponde mentre apri un gioco, cerchi o aggiorni una riga, si ferma anche
+  l'aggiornamento automatico della lista: riparte con «Aggiorna tutto» o la prossima volta che
+  apri la lista.
+- Una riga aggiornata da meno di un minuto non si chiede di nuovo al sito: «Aggiorna» non fa
+  nulla e lo swipe verso sinistra dice «Aggiornato».
+- La frase che dice perché un negozio conviene è allineata a destra.
 
 ## 1.2.4
 
