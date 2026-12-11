@@ -2273,15 +2273,17 @@ const nonSalvata = (e) => avvisa(`La lista non è stata salvata: ${e.message}`, 
  * number of the last read started before: rileggiLista drops them). So a row taken away never
  * comes back, not even for a frame, also when the list drawn meanwhile was read before the
  * removal or cannot be read at all; one that could not be taken away comes back as it was (cloud
- * review and code review, 10/12/2026).
+ * review and code review, 10/12/2026). «Annulla» holds the entries it puts back here (Infinity),
+ * from before it writes them until its own redraw (second code review, 11/12/2026).
  */
 const inUscita = new Map();
 
 /** Removes the entries of a row from the list: «Togli» of the row and the swipe to the right. */
 async function togliRiga(voci, titolo, chiave, posto) {
   for (const voce of voci) inUscita.set(voce.id, Infinity);
+  let tolte;
   try {
-    await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto });
+    tolte = new Set((await togliConAnnulla(voci, { titolo, piattaforma: null, chiave, posto })).map((voce) => voce.id));
   } catch (e) {
     // Nothing was taken away: the row comes back as it was.
     for (const voce of voci) inUscita.delete(voce.id);
@@ -2289,8 +2291,13 @@ async function togliRiga(voci, titolo, chiave, posto) {
     ridisegna();
     return;
   }
-  // Over: hidden until a read started from now on is in `lista`, unless «Annulla» has shown them already.
-  for (const voce of voci) if (inUscita.get(voce.id) === Infinity) inUscita.set(voce.id, letture);
+  // Over: those taken away hidden until a read started from now on is in `lista`, unless «Annulla»
+  // has them already; those that could not be taken away come back now (second code review).
+  for (const voce of voci) {
+    if (inUscita.get(voce.id) !== Infinity) continue;
+    if (tolte.has(voce.id)) inUscita.set(voce.id, letture);
+    else inUscita.delete(voce.id);
+  }
   try {
     await rileggiLista();
   } catch {
@@ -2409,7 +2416,7 @@ avvisoAnnulla.nodo.addEventListener("pointerleave", () => fermaConto(false, "pun
 avvisoAnnulla.pulsante.addEventListener("focus", () => { if (avvisoAnnulla.pulsante.matches(":focus-visible")) fermaConto(true, "fuoco"); });
 avvisoAnnulla.pulsante.addEventListener("blur", () => fermaConto(false, "fuoco"));
 
-/** Removes entries and opens the notice that can undo it; whoever calls handles the errors. */
+/** Removes entries and opens the notice that can undo it; whoever calls handles the errors. Returns the entries taken away. */
 async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
   // Before the removal: was the focus inside the row that goes?
   const mia = ++ultimaRimozione;
@@ -2424,6 +2431,7 @@ async function togliConAnnulla(voci, { titolo, piattaforma, chiave, posto }) {
     apriAnnulla(nuovaRimozione({ voci: tolte.voci, copertine: tolte.copertine, titolo, piattaforma, secondi: contesto.annullaSecondi, t: performance.now() }), chiave, posto, fuoco);
   }
   if (errori.length) nonSalvata(errori[0]);
+  return tolte.voci;
 }
 
 /** «Annulla»: puts back what is not back already (a document that came back is never overwritten). */
@@ -2432,31 +2440,48 @@ async function rimettiTutto() {
   if (!corrente || corrente.rimettendo) return;
   corrente.rimettendo = true;
   const { rim, chiave } = corrente;
+  // The entries put back are drawn only by the redraw below, once no row moves: a read started by
+  // the change of the archive (the entries are written before the covers) would draw the row whole
+  // before it opens its space (second code review, 11/12/2026). If something fails they go back
+  // as they were.
+  const prima = rim.voci.map((voce) => [voce.id, inUscita.get(voce.id)]);
+  for (const voce of rim.voci) inUscita.set(voce.id, Infinity);
   // `rimetti` does not reject; the notice and the record stay if something failed, to try again.
   const { errori } = await rimetti(rim, { desideri, copertine });
   if (errori.length) {
+    // As rileggiLista would have left them: a read newer than their removal is in `lista` already.
+    for (const [id, era] of prima) {
+      if (era === undefined || era < letturaInLista) inUscita.delete(id);
+      else inUscita.set(id, era);
+    }
     corrente.rimettendo = false;
     nonSalvata(errori[0]);
+    // Those that did go back show, as the list read meanwhile has them.
+    ridisegna();
     return;
   }
-  // Back in the archive: the row is drawn even if its removal is still reading the list.
-  for (const voce of rim.voci) inUscita.delete(voce.id);
-  if (annullo === corrente) chiudiAnnulla();
-  announceWait(testi(rim).tornato);
-  // The list as it is now, drawn before the focus goes to the row (cloud review, 10/12/2026).
   try {
-    await rileggiLista();
-  } catch {
-    // The change of the archive redraws it by itself.
+    if (annullo === corrente) chiudiAnnulla();
+    announceWait(testi(rim).tornato);
+    // The list as it is now, drawn before the focus goes to the row (cloud review, 10/12/2026).
+    try {
+      await rileggiLista();
+    } catch {
+      // The change of the archive reads it again.
+    }
+    // While a row moves (the one that is leaving, another one) the list is not drawn: the row put
+    // back would not be there to take the focus and open its space (code review, 10/12/2026).
+    await righeFerme();
+  } finally {
+    for (const voce of rim.voci) inUscita.delete(voce.id);
   }
-  // While a row moves (the one that is leaving, another one) the list is not drawn: the row put
-  // back would not be there to take the focus and open its space (code review, 10/12/2026).
-  await righeFerme();
   ridisegna();
   const nellaLista = document.body.dataset.vista === "lista";
   const riga = nellaLista && chiave ? trovaRiga(chiave) : null;
-  const dove = (nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo");
-  dove.focus();
+  // The button that had the focus is hidden: the focus goes to the row only if it is still
+  // nowhere, not if the user put it somewhere while the rows moved (second code review).
+  const altrove = document.activeElement && document.activeElement !== document.body && document.activeElement !== avvisoAnnulla.pulsante;
+  if (!altrove) ((nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo")).focus();
   if (riga) riapriSpazio(riga);
 }
 
