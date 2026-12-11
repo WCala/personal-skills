@@ -1813,8 +1813,16 @@ function rigaBlocco(blocco, sola = false) {
   return li;
 }
 
+/**
+ * A row can be refreshed by hand only when every page of it can (SPEC 1.2.5, decision 5 bis): none
+ * is already refreshed by hand, waited for by the sheet or on its way. Else «Aggiorna» and the swipe
+ * add nothing.
+ */
+const rowRefreshable = (pagine) => pagine.every((p) => aggiornatore.refreshable(p));
+
 /** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
 function aggiornaRiga(pagine) {
+  if (!rowRefreshable(pagine)) return;
   aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { byHand: true }))));
 }
 
@@ -1890,8 +1898,9 @@ function iniziaGesto(evento, riga) {
     t: performance.now(),
     larghezza: riga.offsetWidth,
     swipe: contesto.swipe,
-    // As the row's «Aggiorna»: allowed while one of its pages has something to gain (SPEC 1.2.5, decision 5 bis).
-    aggiornabile: dati.pagine.some((p) => aggiornatore.refreshable(p)),
+    // As the row's «Aggiorna»: allowed only while every one of its pages can be refreshed (SPEC 1.2.5,
+    // decision 5 bis).
+    aggiornabile: rowRefreshable(dati.pagine),
   });
   const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false };
   gesto = g;
