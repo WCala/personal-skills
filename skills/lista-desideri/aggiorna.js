@@ -10,8 +10,8 @@ import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDell
 /**
  * - `voci()`: la lista com'è adesso, `[{ id, data }]`;
  * - `scarica(url, { priorita, byHand, utile, onQueued, onDepart })`: il testo della pagina, o
- *   `undefined` se al suo turno `utile()` ha detto che non serviva più (`onQueued(promote)` e
- *   `onDepart()` come in coda.js e in `pagina` di app.js);
+ *   `undefined` se al suo turno `utile()` ha detto che non serviva più (`onQueued(promote)` and
+ *   `onDepart()` as in coda.js and in `pagina` of app.js);
  * - `salva(id, dati)`: scrive il documento di una voce;
  * - `contesto()`: chi compra in questo momento (vedi aks.js);
  * - `letta(prodotto)`: called for every page read from the site, before its prices are saved
@@ -19,10 +19,12 @@ import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDell
  * - `cambiato()`: called when a page of a round is done, so the count on screen moves.
  */
 export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async () => {}, cambiato = () => {}, adesso = () => new Date() }) {
-  // page → job of the update in progress: `{ promessa, testo, utente, aMano, partita, promote,
-  // inPartenza }` (`utente`: the user waits for it on screen; `aMano`: asked by hand; `partita`:
-  // the request has left; `promote`: from the queue; `inPartenza`: to call when it leaves; `testo`:
-  // the text of the page, `undefined` if the job ends without it, never rejects).
+  // page → job of the update in progress: `{ promise, text, byUser, byHand, departed, promote,
+  // departListeners, waiters }` (`byUser`: the user waits for it on screen; `byHand`: asked by
+  // hand; `departed`: the request has left; `promote`: from the queue; `departListeners`: to call
+  // when it leaves; `waiters`: functions `wanted()`, one for each who waits for the page on screen
+  // and whether it still does; `text`: the text of the page, `undefined` if the job ends without
+  // it, never rejects).
   const lavori = new Map();
   const errori = new Map(); // id della voce → perché l'ultimo aggiornamento non è riuscito
   // Dopo un errore gli aggiornamenti di sfondo si fermano: se il sito non risponde, o ci
@@ -52,41 +54,45 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     }
   }
 
-  /** Promotes a page still waiting in the queue to `kind` (`"user"` or `"byHand"`). */
-  function promuovi(job, kind) {
-    if (!job.promote?.(kind)) return;
-    if (kind === "byHand") job.aMano = true;
-    else job.utente = true;
+  /** Whether somebody still waits for the page of `job` on screen. */
+  const waitedFor = (job) => job.waiters.some((wanted) => wanted());
+
+  /** Raises a page still waiting in the queue to the by-hand class. */
+  function raiseByHand(job) {
+    if (job.promote?.("byHand")) job.byHand = true;
   }
 
   /**
-   * Aggiorna le voci di una pagina. Con `priorita` è una richiesta dell'utente; con `aMano` è un
-   * aggiornamento chiesto a mano (il bottone «Aggiorna» della riga e lo swipe): promuove la
-   * pagina se è già in coda nel giro.
+   * Aggiorna le voci di una pagina. Con `priorita` è una richiesta dell'utente.
+   * With `byHand` it is a refresh asked by hand (the row's «Aggiorna» and the swipe): it raises
+   * the page if the round has already queued it.
    */
-  function aggiornaPagina(pagina, { priorita = false, aMano = false } = {}) {
-    const esistente = lavori.get(pagina);
-    if (esistente) {
-      if (aMano && !priorita) promuovi(esistente, "byHand");
-      return esistente.promessa;
+  function aggiornaPagina(pagina, { priorita = false, byHand = false } = {}) {
+    const existing = lavori.get(pagina);
+    if (existing) {
+      if (byHand && !priorita) raiseByHand(existing);
+      return existing.promise;
     }
-    const job = { promessa: null, testo: null, utente: priorita, aMano: aMano && !priorita, partita: false, promote: null, inPartenza: [] };
-    let testoLetto;
-    job.testo = new Promise((fatto) => { testoLetto = fatto; });
-    job.promessa = (async () => {
+    const job = { promise: null, text: null, byUser: priorita, byHand: byHand && !priorita, departed: false, promote: null, departListeners: [], waiters: [] };
+    // The class is fixed when the job is born: an error of a page of the round stops the round,
+    // even if the page was raised meanwhile.
+    const fromRound = !priorita && !byHand;
+    let resolveText;
+    job.text = new Promise((fatto) => { resolveText = fatto; });
+    job.promise = (async () => {
       try {
-        const utile = () => diPagina(pagina).length > 0 && (job.utente || job.aMano || !fermo);
+        const utile = () => diPagina(pagina).length > 0 && (job.byUser || job.byHand || waitedFor(job) || !fermo);
         const html = await scarica(pagina, {
-          priorita: job.utente,
-          byHand: job.aMano,
+          priorita: job.byUser,
+          byHand: job.byHand,
           utile,
           onQueued: (p) => { job.promote = p; },
           onDepart: () => {
-            job.partita = true;
-            for (const f of job.inPartenza.splice(0)) f();
+            job.departed = true;
+            for (const f of job.departListeners.splice(0)) f();
           },
         });
-        testoLetto(html);
+        resolveText(html);
         if (html !== undefined) {
           const prodotto = leggiProdotto(html);
           // The shops' archive is a side matter: a failure there never stops the prices.
@@ -95,15 +101,15 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
         }
       } catch (errore) {
         // Una pagina che non c'è più riguarda solo quel gioco: le altre voci si aggiornano lo stesso.
-        if (!job.utente && !job.aMano && !errore.soloQuestaPagina) fermo = true;
+        if (fromRound && !errore.soloQuestaPagina) fermo = true;
         for (const voce of diPagina(pagina)) errori.set(voce.id, errore.message);
       } finally {
-        testoLetto(undefined);
+        resolveText(undefined);
         lavori.delete(pagina);
       }
     })();
     lavori.set(pagina, job);
-    return job.promessa;
+    return job.promise;
   }
 
   return {
@@ -112,18 +118,21 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     /**
      * The text of a page whose update is queued or on its way, for who needs the same page (the
      * sheet, SPEC 1.2.5 decision 7): a promise of the text, `undefined` if the update ends without
-     * it; `null` when no update has the page. A page still waiting passes among those the user waits
-     * for on screen. `onDepart()`: called when the request leaves (at once if it has already left).
+     * it; `null` when no update has the page. The page passes among those the user waits for on
+     * screen as long as somebody waits for it (`wanted()`); when nobody does any more it goes back
+     * to its class before leaving. `onDepart()`: called when the request leaves (at once if it
+     * has already left).
      */
-    testoDi(pagina, { onDepart = null } = {}) {
+    waitForPage(pagina, { onDepart = null, wanted = () => true } = {}) {
       const job = lavori.get(pagina);
       if (!job) return null;
-      promuovi(job, "user");
+      job.waiters.push(wanted);
+      job.promote?.("user", () => waitedFor(job));
       if (onDepart) {
-        if (job.partita) onDepart();
-        else job.inPartenza.push(onDepart);
+        if (job.departed) onDepart();
+        else job.departListeners.push(onDepart);
       }
-      return job.testo;
+      return job.text;
     },
     /**
      * Aggiorna, sullo sfondo, le pagine delle voci date (tutta la lista se non si dice quali),
@@ -154,7 +163,7 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
      */
     refreshable(pagina) {
       const job = lavori.get(pagina);
-      return !job || (!job.aMano && !job.utente && !job.partita);
+      return !job || (!job.byHand && !job.byUser && !waitedFor(job) && !job.departed);
     },
     occupato: () => lavori.size > 0,
     /** Whether the background updates stopped after an error (the covers stop with them). */

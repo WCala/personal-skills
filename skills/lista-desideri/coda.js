@@ -8,6 +8,10 @@
 
 const pausa = (ms) => new Promise((fatto) => setTimeout(fatto, ms));
 
+// The classes from the lowest to the highest: a request is promoted upwards; one held by `keep`
+// goes back down to the class it came from.
+const RANK = { automatic: 0, byHand: 1, user: 2 };
+
 /**
  * `ultimaFa`: how many milliseconds ago this device made its last request to the site
  * (personal.net.sinceLastFetch). Asked once, before the first request; without it, or
@@ -69,8 +73,18 @@ export function creaCoda({
     try {
       if (ultimaFa) await (pronta ??= leggiUltima());
       for (scartaInutili(); firstWaiting(); scartaInutili()) {
-        // The random wait is drawn once per request, even if another one goes ahead of it.
         const head = firstWaiting();
+        // A request held by `keep` goes back to its class when the condition no longer holds.
+        if (head.keep && !head.keep()) {
+          users.shift();
+          head.kind = head.fallback;
+          head.keep = null;
+          head.fallback = null;
+          head.gap = undefined;
+          queueOf(head.kind).unshift(head);
+          continue;
+        }
+        // The random wait is drawn once per request, even if another one goes ahead of it.
         head.gap ??= head.kind === "user" ? intervallo : automaticInterval + random() * jitter;
         const manca = ultimaPartenza + head.gap - adesso();
         if (manca > 0) {
@@ -109,11 +123,15 @@ export function creaCoda({
      * first, and `priorita` wins over `byHand`); with `byHand` it waits like an automatic one
      * but goes ahead of the automatic ones, in order of arrival; otherwise it is automatic.
      * Se al suo turno `utile()` dice di no, il lavoro non parte e la promessa si risolve con
-     * `undefined`. If `onQueued` is given it is called at once with `promote(kind)`: while the
-     * request waits, `"byHand"` moves an automatic one behind the by-hand ones, `"user"` moves
+     * `undefined`. If `onQueued` is given it is called at once with `promote(kind, keep)`: while
+     * the request waits, `"byHand"` moves an automatic one behind the by-hand ones, `"user"` moves
      * an automatic or by-hand one ahead of all, with the wait of the user's. It returns `true`
      * if it moved the request, `false` otherwise (already started or dropped, already in that
-     * class or a higher one, unknown kind).
+     * class or a higher one, unknown kind). With `"user"` and a `keep` function the request is
+     * held there only while `keep()` is true: just before it would leave, if `keep()` is false it
+     * goes back to the head of the class it came from, with that class's wait. A held request
+     * asked `"byHand"` stays among the user's, and goes back as a by-hand one if it came from
+     * a lower class (`true` then).
      */
     accoda(lavoro, { priorita = false, byHand = false, utile = null, onQueued = null } = {}) {
       return new Promise((riuscita, fallita) => {
@@ -121,12 +139,21 @@ export function creaCoda({
         if (voce.kind === "user") users.unshift(voce);
         else queueOf(voce.kind).push(voce);
         if (voce.kind !== "automatic") wake?.();
-        onQueued?.((kind) => {
+        onQueued?.((kind, keep = null) => {
           const from = queueOf(voce.kind);
           const index = from.indexOf(voce);
-          const rank = { automatic: 0, byHand: 1, user: 2 };
-          if (index < 0 || !Object.hasOwn(rank, kind) || rank[kind] <= rank[voce.kind]) return false;
+          if (index < 0 || !Object.hasOwn(RANK, kind)) return false;
+          if (voce.keep && kind === "byHand") {
+            if (RANK[voce.fallback] >= RANK.byHand) return false;
+            voce.fallback = "byHand";
+            return true;
+          }
+          if (RANK[kind] <= RANK[voce.kind]) return false;
           from.splice(index, 1);
+          if (kind === "user" && keep) {
+            voce.fallback = voce.kind;
+            voce.keep = keep;
+          }
           voce.kind = kind;
           if (kind === "user") {
             voce.gap = undefined;

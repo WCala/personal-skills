@@ -957,11 +957,11 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     // An update of the list has this page queued or on its way: the sheet waits for it instead
     // of asking again, and the update saves its prices (SPEC 1.2.5, decision 7). Without it, or
     // if it ends without the page, the sheet asks as before.
-    const inCoda = aggiornatore.testoDi(gioco.pagina, { onDepart: onStart });
-    let html = inCoda ? await inCoda : undefined;
-    const dallaLista = html !== undefined;
-    if (!dallaLista) {
-      if (inCoda && !utile()) return null;
+    const queued = aggiornatore.waitForPage(gioco.pagina, { onDepart: onStart, wanted: utile });
+    let html = queued ? await queued : undefined;
+    const fromList = html !== undefined;
+    if (!fromList) {
+      if (queued && !utile()) return null;
       html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
     }
     if (html === undefined) return null;
@@ -975,7 +975,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
     // The shops not seen before go to the archive, so the prices know their names; if the
     // game is in the list, the prices just read update it too.
     await keepShops(prodotto);
-    if (!dallaLista) aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
+    if (!fromList) aggiornatore.registra(gioco.pagina, prodotto).then(() => ridisegna());
     f.lette.set(key, letta);
     // The cover, once the page of its product arrived (the others say nothing about it).
     if (foglio === f && coverKey({ prodotto: id }) === f.copertina) askSheetCover(f);
@@ -1815,7 +1815,7 @@ function rigaBlocco(blocco, sola = false) {
 
 /** The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. */
 function aggiornaRiga(pagine) {
-  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { aMano: true }))));
+  aggiorna(Promise.all(pagine.map((p) => aggiornatore.aggiornaPagina(p, { byHand: true }))));
 }
 
 // ---- Il titolo che scorre ------------------------------------------------------
@@ -1847,11 +1847,11 @@ let scartaClic = false;
 let gesto = null;
 // The list waited for a finger and is drawn after the click of the release (decision 4): the
 // timer that draws it if no click comes.
-let attesaClic = 0;
+let clickWait = 0;
 /** How long a list held by a finger waits for the click of the release before it is drawn. */
-const CLIC_MS = 300;
+const CLICK_WAIT_MS = 300;
 /** A gesture still open, or the wait for its click: the list is not drawn under the finger. */
-const listaTenuta = () => Boolean(gesto && !gesto.finito) || attesaClic !== 0;
+const listHeld = () => Boolean(gesto && !gesto.finito) || clickWait !== 0;
 // What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
 const datiRiga = new WeakMap();
 
@@ -1873,14 +1873,9 @@ function tieniTitolo(chiave) {
 
 /** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
 function iniziaGesto(evento, riga) {
-  // A second finger while the first is still down changes nothing: the gesture of the first
-  // goes on (SPEC 1.2.5, decision 2).
-  if (gesto && !gesto.finito && !evento.isPrimary) return;
-  // A gesture still open when a primary pointer goes down: its release was lost (the list drawn
-  // under a finger, a mouse released outside the frame). It is cancelled, as the system would do,
-  // and its row goes back to rest (decisions 1 and 2).
-  if (gesto && !gesto.finito) passa(gesto, { tipo: "annulla", t: performance.now() });
-  // A gesture that has ended is still finishing its animations (at most ARCHIVIO_MS).
+  // A second finger while the first is down changes nothing; a finished gesture is still closing
+  // its animations (at most ARCHIVIO_MS); an open gesture under a new primary pointer has already
+  // been cancelled by the capturing listener on `document`.
   if (gesto) return;
   const mouse = evento.pointerType === "mouse";
   if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
@@ -1898,7 +1893,7 @@ function iniziaGesto(evento, riga) {
     // As the row's «Aggiorna»: allowed while one of its pages has something to gain (SPEC 1.2.5, decision 5 bis).
     aggiornabile: dati.pagine.some((p) => aggiornatore.refreshable(p)),
   });
-  const g = { id: evento.pointerId, chiave, stato, timer: 0, silenzio: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, mossa: false };
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false };
   gesto = g;
   const ascolta = (tipo, fatto) => {
     const ascoltatore = (e) => {
@@ -1914,11 +1909,11 @@ function iniziaGesto(evento, riga) {
   ascolta("pointerup", "su");
   ascolta("pointercancel", "annulla");
   g.timer = setTimeout(() => passa(g, { tipo: "tempo", t: performance.now() }), TOCCO_MS);
-  vigila(g);
+  watchIdle(g);
   try {
     for (const azione of azioni) eseguiAzione(g, azione);
   } catch {
-    chiudiPerErrore(g);
+    closeOnError(g);
   }
 }
 
@@ -1932,23 +1927,23 @@ function passa(g, fatto) {
     for (const azione of azioni) eseguiAzione(g, azione);
   } catch {
     // An error never leaves a gesture open (SPEC 1.2.5, decision 1).
-    chiudiPerErrore(g);
+    closeOnError(g);
     return;
   }
   // A lost gesture has no more to say once the system cancels it; it ends there, not at a `su` that may not come.
   if (stato.nome === "finito" || (stato.nome === "perso" && fatto.tipo === "annulla")) smetti(g);
-  else vigila(g);
+  else watchIdle(g);
 }
 
 /** A gesture that hears nothing from its pointer for idleLimit (gesti.js) is cancelled (decision 3). */
-function vigila(g) {
-  clearTimeout(g.silenzio);
+function watchIdle(g) {
+  clearTimeout(g.idleTimer);
   const limite = idleLimit(g.stato);
-  g.silenzio = limite ? setTimeout(() => passa(g, { tipo: "annulla", t: performance.now() }), limite) : 0;
+  g.idleTimer = limite ? setTimeout(() => passa(g, { tipo: "annulla", t: performance.now() }), limite) : 0;
 }
 
 /** An error inside a gesture: the gesture ends, the title stops, a moving row goes back to rest. */
-function chiudiPerErrore(g) {
+function closeOnError(g) {
   smetti(g);
   fermaTitolo();
   if (!g.inCorso) fineMovimento(g);
@@ -1957,22 +1952,22 @@ function chiudiPerErrore(g) {
 /** The gesture has nothing more to listen to; it ends for good when its animations have too. */
 function smetti(g) {
   clearTimeout(g.timer);
-  clearTimeout(g.silenzio);
+  clearTimeout(g.idleTimer);
   for (const [tipo, ascoltatore] of g.ascolti) document.removeEventListener(tipo, ascoltatore);
   g.ascolti = [];
   g.finito = true;
   libera(g);
   // The list waited for this finger: it is drawn after the click of the release (decision 4).
   if (ridisegnoRimandato) {
-    clearTimeout(attesaClic);
-    attesaClic = setTimeout(rilasciaLista, CLIC_MS);
+    clearTimeout(clickWait);
+    clickWait = setTimeout(releaseList, CLICK_WAIT_MS);
   }
 }
 
 /** The list held by a finger is drawn, unless a row moves or another gesture holds it again. */
-function rilasciaLista() {
-  clearTimeout(attesaClic);
-  attesaClic = 0;
+function releaseList() {
+  clearTimeout(clickWait);
+  clickWait = 0;
   if (!ridisegnoRimandato || righeInMovimento || (gesto && !gesto.finito)) return;
   ridisegnoRimandato = false;
   ridisegna();
@@ -2029,7 +2024,7 @@ function iniziaSwipe(g) {
   if (!li) return;
   g.li = li;
   righeInMovimento++;
-  g.mossa = true;
+  g.moved = true;
   try {
     // Not at the pointerdown: the click of a button would go to the row.
     li.setPointerCapture(g.id);
@@ -2058,9 +2053,9 @@ function muovi(g, lavoro) {
 }
 
 function fineMovimento(g) {
-  // The count goes down once, even if chiudiPerErrore and an animation both arrive here.
-  if (!g.mossa) return;
-  g.mossa = false;
+  // The count goes down once, even if closeOnError and an animation both arrive here.
+  if (!g.moved) return;
+  g.moved = false;
   g.binario?.remove();
   g.binario = null;
   if (g.li) {
@@ -2203,10 +2198,17 @@ function accendiLato(binario, { lato, valore, bloccato }) {
 // any other press. A touch makes none after a swipe, so the next press disarms it, and the first
 // tap after a gesture always acts, «Annulla» too (cloud review, 10/12/2026). A keyboard click
 // (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
-document.addEventListener("pointerdown", () => { scartaClic = false; }, true);
+// A gesture still open when a primary pointer goes down anywhere has lost its release (the list
+// drawn under a finger, a mouse released outside the frame): it is cancelled, as the system would
+// do, and its row goes back to rest. A second finger (`isPrimary` false) changes nothing (SPEC
+// 1.2.5, decisions 1 and 2).
+document.addEventListener("pointerdown", (evento) => {
+  scartaClic = false;
+  if (gesto && !gesto.finito && evento.isPrimary) passa(gesto, { tipo: "annulla", t: performance.now() });
+}, true);
 document.addEventListener("click", (evento) => {
   // The list held by a finger is drawn after this click has reached its button (decision 4).
-  if (attesaClic) setTimeout(rilasciaLista, 0);
+  if (clickWait) setTimeout(releaseList, 0);
   const chiude = scartaClic && evento.detail > 0;
   scartaClic = false;
   if (chiude) {
@@ -2666,7 +2668,7 @@ const corpoLista = el("div", { className: "corpo-lista" });
 
 function disegnaLista() {
   // A row is moving, or a finger rests on the list: the list is drawn when it has finished (fineMovimento, smetti; SPEC 1.2.5 decision 1).
-  if (righeInMovimento || listaTenuta()) {
+  if (righeInMovimento || listHeld()) {
     ridisegnoRimandato = true;
     return;
   }
