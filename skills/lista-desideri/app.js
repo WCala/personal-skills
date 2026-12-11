@@ -16,7 +16,7 @@ import {
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { mixColors, textOn } from "./contrasto.js";
-import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS } from "./gesti.js";
+import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS, idleLimit } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
 import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
@@ -1823,10 +1823,11 @@ function aggiornaRiga(pagine) {
 // a line of its own, as wide as the row, with the prices starting under it (`sotto` on the row,
 // titleLayout; Cala, 09/12/2026). When it does not fit even there it ends with «…» and runs right
 // to left, in a loop with a short stop, only while it is looked at: the pointer over the row
-// (where there is one), a finger holding the row, the keyboard focus on it (Cala, 08/12/2026:
-// before, it ran by itself and stopped under the pointer). Left, it is still at its start again.
-// A row held down does not open the sheet, select its text or open the system menu (the click after a hold is discarded); a short tap
-// opens it. With reduced motion it never runs (CSS).
+// (where there is one), a finger holding the row (from the hold, 0.4 s, not from the contact), the
+// keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the pointer).
+// Left, it is still at its start again. A row held down does not open the sheet, select its text
+// or open the system menu (the click after a hold is discarded); a short tap opens it. With
+// reduced motion it never runs (CSS).
 
 /** Pixels per second of a running title. */
 const PASSO = 40;
@@ -1844,6 +1845,13 @@ let titoloTenuto = null;
 let scartaClic = false;
 // The gesture in progress, if any (iniziaGesto).
 let gesto = null;
+// The list waited for a finger and is drawn after the click of the release (decision 4): the
+// timer that draws it if no click comes.
+let attesaClic = 0;
+/** How long a list held by a finger waits for the click of the release before it is drawn. */
+const CLIC_MS = 300;
+/** A gesture still open, or the wait for its click: the list is not drawn under the finger. */
+const listaTenuta = () => Boolean(gesto && !gesto.finito) || attesaClic !== 0;
 // What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
 const datiRiga = new WeakMap();
 
@@ -1865,9 +1873,14 @@ function tieniTitolo(chiave) {
 
 /** The pointer goes down on a row: gesti.js decides what it is (tap, hold, swipe), this reads the events and carries out its answers. */
 function iniziaGesto(evento, riga) {
-  // The same pointer goes down again: the release of the gesture before was lost (a mouse
-  // released outside the frame). That gesture is cancelled, as the system would do.
-  if (gesto?.id === evento.pointerId) passa(gesto, { tipo: "annulla", t: performance.now() });
+  // A second finger while the first is still down changes nothing: the gesture of the first
+  // goes on (SPEC 1.2.5, decision 2).
+  if (gesto && !gesto.finito && !evento.isPrimary) return;
+  // A gesture still open when a primary pointer goes down: its release was lost (the list drawn
+  // under a finger, a mouse released outside the frame). It is cancelled, as the system would do,
+  // and its row goes back to rest (decisions 1 and 2).
+  if (gesto && !gesto.finito) passa(gesto, { tipo: "annulla", t: performance.now() });
+  // A gesture that has ended is still finishing its animations (at most ARCHIVIO_MS).
   if (gesto) return;
   const mouse = evento.pointerType === "mouse";
   if (mouse && (evento.button !== 0 || !contesto.swipe)) return;
@@ -1884,9 +1897,8 @@ function iniziaGesto(evento, riga) {
     swipe: contesto.swipe,
     aggiornabile: !dati.pagine.some((p) => aggiornatore.inCorso(p)),
   });
-  const g = { id: evento.pointerId, chiave, stato, timer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0 };
+  const g = { id: evento.pointerId, chiave, stato, timer: 0, silenzio: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, mossa: false };
   gesto = g;
-  for (const azione of azioni) eseguiAzione(g, azione);
   const ascolta = (tipo, fatto) => {
     const ascoltatore = (e) => {
       if (e.pointerId !== g.id) return;
@@ -1901,24 +1913,68 @@ function iniziaGesto(evento, riga) {
   ascolta("pointerup", "su");
   ascolta("pointercancel", "annulla");
   g.timer = setTimeout(() => passa(g, { tipo: "tempo", t: performance.now() }), TOCCO_MS);
+  vigila(g);
+  try {
+    for (const azione of azioni) eseguiAzione(g, azione);
+  } catch {
+    chiudiPerErrore(g);
+  }
 }
 
 function passa(g, fatto) {
   if (gesto !== g) return;
-  const { stato, azioni } = passo(g.stato, fatto);
-  g.stato = stato;
-  for (const azione of azioni) eseguiAzione(g, azione);
+  let stato;
+  try {
+    let azioni;
+    ({ stato, azioni } = passo(g.stato, fatto));
+    g.stato = stato;
+    for (const azione of azioni) eseguiAzione(g, azione);
+  } catch {
+    // An error never leaves a gesture open (SPEC 1.2.5, decision 1).
+    chiudiPerErrore(g);
+    return;
+  }
   // A lost gesture has no more to say once the system cancels it; it ends there, not at a `su` that may not come.
   if (stato.nome === "finito" || (stato.nome === "perso" && fatto.tipo === "annulla")) smetti(g);
+  else vigila(g);
+}
+
+/** A gesture that hears nothing from its pointer for idleLimit (gesti.js) is cancelled (decision 3). */
+function vigila(g) {
+  clearTimeout(g.silenzio);
+  const limite = idleLimit(g.stato);
+  g.silenzio = limite ? setTimeout(() => passa(g, { tipo: "annulla", t: performance.now() }), limite) : 0;
+}
+
+/** An error inside a gesture: the gesture ends, the title stops, a moving row goes back to rest. */
+function chiudiPerErrore(g) {
+  smetti(g);
+  fermaTitolo();
+  if (!g.inCorso) fineMovimento(g);
 }
 
 /** The gesture has nothing more to listen to; it ends for good when its animations have too. */
 function smetti(g) {
   clearTimeout(g.timer);
+  clearTimeout(g.silenzio);
   for (const [tipo, ascoltatore] of g.ascolti) document.removeEventListener(tipo, ascoltatore);
   g.ascolti = [];
   g.finito = true;
   libera(g);
+  // The list waited for this finger: it is drawn after the click of the release (decision 4).
+  if (ridisegnoRimandato) {
+    clearTimeout(attesaClic);
+    attesaClic = setTimeout(rilasciaLista, CLIC_MS);
+  }
+}
+
+/** The list held by a finger is drawn, unless a row moves or another gesture holds it again. */
+function rilasciaLista() {
+  clearTimeout(attesaClic);
+  attesaClic = 0;
+  if (!ridisegnoRimandato || righeInMovimento || (gesto && !gesto.finito)) return;
+  ridisegnoRimandato = false;
+  ridisegna();
 }
 
 function libera(g) {
@@ -1972,6 +2028,7 @@ function iniziaSwipe(g) {
   if (!li) return;
   g.li = li;
   righeInMovimento++;
+  g.mossa = true;
   try {
     // Not at the pointerdown: the click of a button would go to the row.
     li.setPointerCapture(g.id);
@@ -1987,14 +2044,22 @@ function iniziaSwipe(g) {
 /** Runs the animations of a row and, when they are over, puts it back to rest. */
 function muovi(g, lavoro) {
   g.inCorso++;
-  lavoro().finally(() => {
-    fineMovimento(g);
-    g.inCorso--;
-    libera(g);
+  // A synchronous error in `lavoro` becomes a rejection, and an error at the end still frees the
+  // gesture (SPEC 1.2.5, decision 1).
+  new Promise((fatto) => fatto(lavoro())).finally(() => {
+    try {
+      fineMovimento(g);
+    } finally {
+      g.inCorso--;
+      libera(g);
+    }
   });
 }
 
 function fineMovimento(g) {
+  // The count goes down once, even if chiudiPerErrore and an animation both arrive here.
+  if (!g.mossa) return;
+  g.mossa = false;
   g.binario?.remove();
   g.binario = null;
   if (g.li) {
@@ -2139,6 +2204,8 @@ function accendiLato(binario, { lato, valore, bloccato }) {
 // (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
 document.addEventListener("pointerdown", () => { scartaClic = false; }, true);
 document.addEventListener("click", (evento) => {
+  // The list held by a finger is drawn after this click has reached its button (decision 4).
+  if (attesaClic) setTimeout(rilasciaLista, 0);
   const chiude = scartaClic && evento.detail > 0;
   scartaClic = false;
   if (chiude) {
@@ -2597,8 +2664,8 @@ const testaLista = el("header", { className: "intestazione" });
 const corpoLista = el("div", { className: "corpo-lista" });
 
 function disegnaLista() {
-  // A row is moving: the list is drawn when it has finished (fineMovimento).
-  if (righeInMovimento) {
+  // A row is moving, or a finger rests on the list: the list is drawn when it has finished (fineMovimento, smetti; SPEC 1.2.5 decision 1).
+  if (righeInMovimento || listaTenuta()) {
     ridisegnoRimandato = true;
     return;
   }

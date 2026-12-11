@@ -16,6 +16,17 @@ export const MARGINE_MS = 50;
 // 10/12/2026: what a removal asks of the archive takes 13–17 ms (SPEC 1.2.4, «Limiti»).
 export const ARCHIVIO_MS = 2000;
 
+// A gesture that hears nothing from its pointer for this long is cancelled: its release was lost
+// (SPEC 1.2.5, decision 3). A held title waits longer, because a hold is for reading. A mouse has
+// no limit: its release always reaches the page.
+export const IDLE_MS = 5000;
+export const HOLD_IDLE_MS = 30_000;
+
+export function idleLimit(gesto) {
+  if (gesto.puntatore === "mouse" || gesto.nome === "finito") return null;
+  return gesto.nome === "presa" ? HOLD_IDLE_MS : IDLE_MS;
+}
+
 /**
  * Resolves when `fine` settles (an animation's `finished`; a cancelled one rejects, and that is
  * an end too) or when `tempo` resolves, the first of the two; at once without an animation.
@@ -30,7 +41,6 @@ export function margine(larghezza) {
 }
 
 export function inizia({ puntatore, bersaglio, x, y, t, larghezza, swipe, aggiornabile }) {
-  const titolo = puntatore === "touch" && bersaglio === "gioco";
   const stato = {
     nome: "premuto",
     puntatore,
@@ -42,11 +52,11 @@ export function inizia({ puntatore, bersaglio, x, y, t, larghezza, swipe, aggior
     swipe,
     aggiornabile,
     dx: 0,
-    titolo, // the title was started by this gesture
+    titolo: false, // the title was started by this gesture (at the hold, not at the contact)
     lato: null, // "togli" | "aggiorna" | null
     oltre: false, // past the margin
   };
-  return { stato, azioni: titolo ? [{ tipo: "scorri-titolo" }] : [] };
+  return { stato, azioni: [] };
 }
 
 export function passo(gesto, fatto) {
@@ -111,7 +121,8 @@ const rilascioPresa = finisce([{ tipo: "niente-clic" }]);
 
 // A mouse is never held (lunga) and never runs the title (ferma): a tap, as a short touch.
 function suPremuto(gesto, fatto) {
-  if (lunga(gesto, fatto.t)) return rilascioPresa(gesto);
+  // Lifted after the hold time but before `tempo` came: the title starts and the click is dropped.
+  if (lunga(gesto, fatto.t)) return finisce([{ tipo: "scorri-titolo" }, { tipo: "niente-clic" }])(gesto);
   return finisce([...ferma(gesto), { tipo: "tocco" }])(gesto);
 }
 
@@ -131,7 +142,7 @@ const TRANSIZIONI = {
     su: suPremuto,
     tempo: (gesto, fatto) =>
       lunga(gesto, fatto.t)
-        ? { stato: { ...gesto, nome: "presa" }, azioni: [] }
+        ? { stato: { ...gesto, nome: "presa", titolo: true }, azioni: [{ tipo: "scorri-titolo" }] }
         : { stato: gesto, azioni: [] },
     annulla: (gesto) => ({ stato: { ...gesto, nome: "perso" }, azioni: ferma(gesto) }),
   },
