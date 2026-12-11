@@ -1895,7 +1895,8 @@ function iniziaGesto(evento, riga) {
     t: performance.now(),
     larghezza: riga.offsetWidth,
     swipe: contesto.swipe,
-    aggiornabile: !dati.pagine.some((p) => aggiornatore.inCorso(p)),
+    // As the row's «Aggiorna»: allowed while one of its pages has something to gain (SPEC 1.2.5, decision 5 bis).
+    aggiornabile: dati.pagine.some((p) => aggiornatore.refreshable(p)),
   });
   const g = { id: evento.pointerId, chiave, stato, timer: 0, silenzio: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, mossa: false };
   gesto = g;

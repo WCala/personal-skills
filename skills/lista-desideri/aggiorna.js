@@ -146,6 +146,16 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     giro: () => (giro ? { n: Math.min(giro.fatte.size + 1, giro.pagine.size), di: giro.pagine.size } : null),
     errore: (id) => errori.get(id),
     inCorso: (pagina) => lavori.has(pagina),
+    /**
+     * Whether a refresh asked by hand (the row's «Aggiorna», the swipe to the left) would add
+     * something for this page: no update has it, or its update still waits in the round. Not when
+     * it is asked by hand already, awaited by the user on screen, or on its way (SPEC 1.2.5,
+     * decision 5 bis).
+     */
+    refreshable(pagina) {
+      const job = lavori.get(pagina);
+      return !job || (!job.aMano && !job.utente && !job.partita);
+    },
     occupato: () => lavori.size > 0,
     /** Whether the background updates stopped after an error (the covers stop with them). */
     stopped: () => fermo,
