@@ -2479,8 +2479,10 @@ async function rimettiTutto() {
   const nellaLista = document.body.dataset.vista === "lista";
   const riga = nellaLista && chiave ? trovaRiga(chiave) : null;
   // The button that had the focus is hidden: the focus goes to the row only if it is still
-  // nowhere, not if the user put it somewhere while the rows moved (second code review).
-  const altrove = document.activeElement && document.activeElement !== document.body && document.activeElement !== avvisoAnnulla.pulsante;
+  // nowhere, not if the user put it somewhere while the rows moved (second code review), nor if
+  // it is on the «Annulla» of a notice opened meanwhile by another removal (last code review).
+  const nascosto = document.activeElement === avvisoAnnulla.pulsante && avvisoAnnulla.nodo.hidden;
+  const altrove = document.activeElement && document.activeElement !== document.body && !nascosto;
   if (!altrove) ((nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo")).focus();
   if (riga) riapriSpazio(riga);
 }
