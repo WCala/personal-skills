@@ -87,6 +87,8 @@ export function immagineFidata(src) {
 }
 
 // ---- Ricerca ----------------------------------------------------------------
+// The skill opens `urlRicerca` in the site (sito.js). Reading the results (`leggiRicerca`,
+// `readMoreResults`, `mergeResults`) is kept but not used: since 17/12/2026 the page has none.
 
 const voce = (id, nome) => ({ id: String(id), nome: String(nome ?? id) });
 /** Un elenco di filtri: se il sito cambia forma resta vuoto, senza far fallire la ricerca. */

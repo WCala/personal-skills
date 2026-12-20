@@ -1,5 +1,6 @@
-// L'interfaccia della skill: due viste (la lista, la scheda di un gioco) dentro #vista. The
-// search opens the site inside the app (SPEC-002): what its answer means is in sito.js. La lettura del sito e le regole sui prezzi stanno in aks.js, le
+// L'interfaccia della skill: due viste (la lista, la scheda di un gioco) dentro #vista. La
+// ricerca è quella del sito, aperto dentro l'app (SPEC-002): che cosa fare del suo esito sta in
+// sito.js. La lettura del sito e le regole sui prezzi stanno in aks.js, le
 // regioni in regioni.js, i tipi di offerta in tipi.js, i negozi in negozi.js, gli avvisi in
 // avvisi.js, «Conviene» in occasioni.js, il ritmo delle richieste in coda.js, l'aggiornamento
 // dei prezzi in aggiorna.js, ciò che la scheda mostra subito dal documento salvato in saved.js,
@@ -25,7 +26,7 @@ import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readGame, readPlatforms, readProductId, platformName, shortName, shortNames } from "./piattaforme.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readGame, readPlatforms, readProductId, platformName, savedPage, shortName, shortNames } from "./piattaforme.js";
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
 import { NO_SITE, OPENING, showsReturn, siteStep } from "./sito.js";
@@ -159,8 +160,8 @@ function announceWait(testo) {
 
 /**
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
- * al suo turno `utile()` dice che non serve più. `onDepart()`: called when the request leaves, after its wait in the queue. `byHand`: asked by hand (the queue's second
- * class); `onQueued(promote)`: gets the function that moves the waiting request up a class.
+ * al suo turno `utile()` dice che non serve più. `onDepart()`: called when the request leaves, after
+ * its wait in the queue. `byHand`: asked by hand (the queue's second class); `onQueued(promote)`: gets the function that moves the waiting request up a class.
  */
 async function pagina(url, { priorita = false, byHand = false, utile = null, onDepart = null, onQueued = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
@@ -537,17 +538,15 @@ function showCover(img, url) {
 }
 
 /** `dettaglio`: the line under the title, or a list of lines (one per edition, then the types). */
-function rigaGioco({ titolo, copertina: cover, key, dettaglio, nastro = false }, alClic, fuoco) {
+function rigaGioco({ titolo, copertina: cover, key, dettaglio }, alClic, fuoco) {
   const copertina = showCover(el("img", { className: "copertina", alt: "" }), cover);
   // A cover that arrives later fills this frame (fillCover).
   if (key) copertina.dataset.cover = key;
-  // In the list the title stays on one line and, when it does not fit, runs while it is looked
+  // The title stays on one line and, when it does not fit, runs while it is looked
   // at (misuraTitoli); the copy that follows it is drawn by the CSS, so the text is there once,
   // for every reader.
-  const nome = nastro
-    ? el("strong", { className: "titolo-riga" }, el("span", { className: "nastro", textContent: titolo }))
-    : el("strong", { textContent: titolo });
-  if (nastro) nome.firstChild.dataset.copia = titolo;
+  const nome = el("strong", { className: "titolo-riga" }, el("span", { className: "nastro", textContent: titolo }));
+  nome.firstChild.dataset.copia = titolo;
   // Lines on their own: a reader hears them in the same order, apart («Standard: PC, PS5; Deluxe: Switch 2»).
   const righe = Array.isArray(dettaglio)
     ? el("span", { className: "lines" }, ...dettaglio.map((riga, i) =>
@@ -573,6 +572,8 @@ const returnButton = $("torna-ricerca");
 let lastSearch = "";
 /** Without it (an old Android, a Linux that cannot isolate the site) there is no search, and the bar says so. */
 const canSearch = personal.supports?.("site") === true;
+/** Where the focus goes when nothing in the list can take it: the bar, or the note in its place. */
+const topFocus = canSearch ? field : el("p", { id: "cerca", className: "nota", textContent: NO_SITE, tabIndex: -1 });
 
 function drawReturn() {
   returnButton.hidden = !showsReturn(lastSearch, field.value);
@@ -609,7 +610,7 @@ async function searchSite(text, button) {
 
 /** A game touched in the site: from the list, whatever the user was looking at, to its sheet. */
 function openFromSite(link, text) {
-  document.querySelector("dialog.finestra[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+  cancelDialog();
   if (document.body.dataset.vista === "lista") avvisa("");
   else apriLista();
   // What the user wrote in the meantime stays.
@@ -619,10 +620,10 @@ function openFromSite(link, text) {
     try {
       const counting = (ms) => attuale() && startCountdown(ms);
       counting(await coda.userWait());
-      const page = await gamePage(link, { onWait: counting, utile: attuale });
+      const address = savedPage(lista, link);
+      const page = await gamePage(address, { onWait: counting, utile: attuale });
       if (!page || !attuale()) return;
-      const doc = parsePage(page.html);
-      await apriScheda(readGame(doc, link), apriLista, null, null, ["torna-ricerca", "cerca-sito"], { ...page, doc });
+      await apriScheda(readGame(page.doc(), address), { ritorno: ["torna-ricerca", "cerca-sito"], given: page });
     } finally {
       if (attuale()) stopCountdown();
     }
@@ -672,7 +673,7 @@ const shownCover = (key) => [...vista.querySelectorAll("img.copertina.grande[src
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
 function sheetHeader(titolo, key, ...righe) {
-  const cover = sheetCover({ saved: covers.get(key), shown: shownCover(key) });
+  const cover = sheetCover({ saved: covers.get(key), shown: shownCover(key) ?? unsavedCovers.get(key)?.dataUrl });
   const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), cover);
   // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
   if (key) copertina.dataset.cover = key;
@@ -763,13 +764,13 @@ const parsePage = (html) => new DOMParser().parseFromString(html, "text/html");
  */
 let foglio = null;
 
-function nuovoFoglio(gioco, indietro, ritorno) {
+function nuovoFoglio(gioco, ritorno) {
   // A game already in the list keeps the title and the cover of its row (ordine.js), whichever
   // platform the sheet opens on.
   const blocco = inGroup(lista, findGroup(lista, gioco.id, [gioco.pagina]));
   const primo = blocco.length ? addedFirst(blocco).data : { titolo: gioco.titolo, prodotto: gioco.id };
   const f = {
-    titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), indietro, ritorno,
+    titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), ritorno,
     riga: [], lette: new Map(), carico: new Map(), falliti: new Map(), edizioni: new Map(), attuale: null, tipi: null, voluta: null,
   };
   f.chips = chipQueue(f);
@@ -846,21 +847,24 @@ const salvataDi = (gioco) => savedOf(gioco)[0] ?? null;
 /** Every entry of the list for this platform: two editions, when two devices added one each offline. */
 const savedOf = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
 
-/** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
-
 /**
  * A game's page for a request of the user (5 seconds). An update of the list that has it queued
  * or on its way gives it (`fromList`), instead of asking again, and saves its prices (SPEC 1.2.5,
  * decision 7); without it, or if it ends without the page, the page is asked as any other.
- * `null` if, at its turn, it is no longer wanted.
+ * `null` if, at its turn, it is no longer wanted. `doc()`: the page parsed, once.
  */
 async function gamePage(link, { onWait, onStart, utile }) {
   const queued = aggiornatore.waitForPage(link, { onDepart: onStart, wanted: utile });
   const updated = queued ? await queued : undefined;
-  if (updated !== undefined) return { html: updated, fromList: true };
+  if (updated !== undefined) return readPage(updated, true);
   if (queued && !utile()) return null;
   const html = await retryOnPace(() => pagina(link, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
-  return html === undefined ? null : { html, fromList: false };
+  return html === undefined ? null : readPage(html, false);
+}
+
+function readPage(html, fromList) {
+  let parsed;
+  return { html, fromList, doc: () => (parsed ??= parsePage(html)) };
 }
 
 /**
@@ -868,7 +872,7 @@ async function gamePage(link, { onWait, onStart, utile }) {
  * prices of the list's entry for that page are saved too. `gioco`: a game as readGame gives it;
  * for a platform of the row its id is `null` and comes from the page. `null` if, at its turn,
  * the sheet is no longer on screen. `onStart`: the request leaves (see `pagina`, `onDepart`).
- * `given`: the page already read (gamePage, with its `doc`), for a game chosen in the site.
+ * `given`: the page already read (gamePage), for a game chosen in the site.
  */
 async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => foglio === f, given = null } = {}) {
   const key = pageKey(gioco.pagina);
@@ -879,13 +883,11 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
   try {
     const read = given ?? (await gamePage(gioco.pagina, { onWait, onStart, utile }));
     if (!read) return null;
-    const { html, fromList } = read;
+    const { html, fromList, doc } = read;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
-    let { doc } = read;
-    const page = () => (doc ??= parsePage(html));
-    if (!f.riga.length) f.riga = readPlatforms(page(), gioco.pagina);
-    const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(page());
+    if (!f.riga.length) f.riga = readPlatforms(doc(), gioco.pagina);
+    const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(doc());
     const letta = { gioco: { ...gioco, id, immagine: gioco.immagine ?? prodotto.immagine }, prodotto, letto: new Date() };
     // The shops not seen before go to the archive, so the prices know their names; if the
     // game is in the list, the prices just read update it too.
@@ -1438,16 +1440,16 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
 
 // Il gioco e l'edizione della scheda che si sta guardando (vedi `ancoraQui` in `mostraScheda`).
 let schedaAperta = null;
-// How to leave the game sheet on screen: back where it was opened from (onBack, Esc).
+// How to leave the game sheet on screen: back to the list (onBack, Esc).
 let ritornoScheda = null;
 
 /**
- * Back from a game sheet: to where it was opened from, with the focus on that game. The
+ * Back from a game sheet: to the list, with the focus on what opened it. The
  * button is there only for apps without onBack.
  */
 function bottoneIndietro(f) {
   ritornoScheda = () => {
-    f.indietro();
+    apriLista();
     // The first key still on the page: a price button may be gone with its platform.
     [f.ritorno].flat().map(conFuoco).find(Boolean)?.focus();
   };
@@ -1516,8 +1518,8 @@ const latestSaved = (dati) =>
  * list of keys, the first still on the page taking the focus back. `given`: the page already
  * read, for a game chosen in the site: its data come from there (readGame).
  */
-function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`, given = null) {
-  const f = nuovoFoglio(gioco, indietro, ritorno);
+function apriScheda(gioco, { edizioneVoluta = null, salvato = null, ritorno, given = null }) {
+  const f = nuovoFoglio(gioco, ritorno);
   leaveSheet();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
@@ -1554,7 +1556,7 @@ function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, rito
         if (altra && !f.lette.has(altra) && !f.carico.has(altra)) f.falliti.set(altra, errore.message);
       }
       if (foglio === f) ridisegna();
-      if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, indietro, edizioneVoluta, latestSaved(salvato), ritorno));
+      if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, { edizioneVoluta, salvato: latestSaved(salvato), ritorno }));
       throw errore;
     }
   });
@@ -1610,8 +1612,8 @@ function prezziDelBlocco(voci, contato, titolo, fuoco) {
     const arrivo = data.inArrivo === true;
     const classe = i === 0 ? "piattaforma-prezzo primo" : "piattaforma-prezzo";
     // A button holds only spans: the CSS lays them out as lines.
-    const blocco = bottone(classe, "", () => apriScheda(giocoDaDocumento(data), apriLista, data.edizione.id, data,
-      [fuocoPrezzo(voce), fuoco]), { fuoco: fuocoPrezzo(voce) });
+    const blocco = bottone(classe, "", () => apriScheda(giocoDaDocumento(data),
+      { edizioneVoluta: data.edizione.id, salvato: data, ritorno: [fuocoPrezzo(voce), fuoco] }), { fuoco: fuocoPrezzo(voce) });
     blocco.append(el("span", { className: "solo-lettori", textContent: `${titolo}, ` }));
     if (!piu && !data.migliore) {
       blocco.append(el("span", { className: "nota-prezzo", textContent: arrivo ? "In arrivo" : noKeyText(stale, tipiDellaVoce(data)) }));
@@ -1674,9 +1676,9 @@ function rigaBlocco(blocco, sola = false) {
   const copertina = addedFirst(intero.voci).data;
   const titolo = copertina.titolo ?? "";
   const gioco = rigaGioco(
-    { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio, nastro: true },
+    { titolo, copertina: covers.get(coverKey(copertina)), key: coverKey(copertina), dettaglio },
     // The click after a hold or a swipe never gets here (the click listener of the gesture).
-    () => apriScheda(giocoDaDocumento(primo.data), apriLista, primo.data.edizione.id, primo.data, fuoco),
+    () => apriScheda(giocoDaDocumento(primo.data), { edizioneVoluta: primo.data.edizione.id, salvato: primo.data, ritorno: fuoco }),
     fuoco,
   );
   gioco.querySelector(".copertina").draggable = false;
@@ -2399,7 +2401,7 @@ function scadenza() {
     const righe = document.body.dataset.vista === "lista" && annullo.posto !== null ? righeRimaste() : [];
     // The row that took the place of the one removed, the one before it if that was the last.
     const riga = righe[Math.min(annullo.posto, righe.length - 1)];
-    (riga?.querySelector(".gioco") ?? $("testo")).focus();
+    (riga?.querySelector(".gioco") ?? topFocus).focus();
   }
   chiudiAnnulla();
 }
@@ -2486,7 +2488,7 @@ async function rimettiTutto() {
   // it is on the «Annulla» of a notice opened meanwhile by another removal (last code review).
   const nascosto = document.activeElement === avvisoAnnulla.pulsante && avvisoAnnulla.nodo.hidden;
   const altrove = document.activeElement && document.activeElement !== document.body && !nascosto;
-  if (!altrove) ((nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? $("testo")).focus();
+  if (!altrove) ((nellaLista ? (chiave ? conFuoco(chiave) : null) : conFuoco("lista")) ?? topFocus).focus();
   if (riga) riapriSpazio(riga);
 }
 
@@ -2680,6 +2682,11 @@ function drawImage(img, width, height, type, quality) {
   return canvas.toDataURL(type, quality);
 }
 const redrawCover = (url) => shrink(url, { load: loadImage, draw: drawImage });
+/**
+ * The covers asked by the sheet of a game not in the list, by product, while the skill is open:
+ * each is asked once, also if the sheet is left and opened again.
+ */
+const unsavedCovers = new Map();
 const inList = (key) => lista.some((v) => coverKey(v.data) === key);
 const coverRequests =
   typeof personal.net.image === "function"
@@ -2688,12 +2695,12 @@ const coverRequests =
         image: (url) => personal.net.image(url),
         trusted: immagineFidata,
         shrink: redrawCover,
-        // A game in the list: saved, in place of the old cover. Otherwise the open sheet keeps
-        // it in memory, and saves it if the game goes into the list. `false`: not kept.
+        // A game in the list: saved, in place of the old cover. Otherwise it stays in memory for
+        // the sheets of that game, which save it if the game goes into the list. `false`: not kept.
         save: async (key, doc) => {
           if (inList(key)) return copertine.put(key, doc).then(() => true);
           if (foglio?.copertina !== key) return false;
-          foglio.coverDoc = doc;
+          unsavedCovers.set(key, doc);
           fillCover(key, doc.dataUrl);
           return true;
         },
@@ -2720,7 +2727,7 @@ async function askSheetCover(f) {
   if (!coverRequests || !key || !page) return;
   try {
     const saved = (await copertine.get(key))?.data;
-    const memory = f.coverDoc?.dataUrl;
+    const memory = unsavedCovers.get(key)?.dataUrl;
     const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
     if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
     else if (step === "memory" && inList(key)) await keepSheetCover(f, saved);
@@ -2732,18 +2739,16 @@ async function askSheetCover(f) {
   }
 }
 
-/** The sheet's cover becomes that of `key` (the row's): the one in memory was of the other. Whether it changed. */
+/** The sheet's cover becomes that of `key` (the row's). Whether it changed. */
 function setSheetCover(f, key) {
   if (f.copertina === key) return false;
   f.copertina = key;
-  f.coverDoc = null;
   return true;
 }
 
 /**
- * A game of the sheet put in the list: the cover the sheet has in memory is saved, without
- * another request (the one it asked for), with the
- * page's image as its reference, unless one is saved. Whether the game has a cover now.
+ * A game of the sheet put in the list: the cover in memory is saved, without
+ * another request, with the page's image as its reference, unless one is saved. Whether the game has a cover now.
  */
 async function keepSheetCover(f, saved) {
   const key = f.copertina;
@@ -2751,7 +2756,7 @@ async function keepSheetCover(f, saved) {
   if (!key || !page) return false;
   // `saved`: the document just read by the caller, when there is one.
   if (validCover(saved !== undefined ? saved : (await copertine.get(key))?.data)) return true;
-  const doc = f.coverDoc;
+  const doc = unsavedCovers.get(key);
   if (doc) await copertine.put(key, { ...doc, fonte: page });
   return Boolean(doc);
 }
@@ -2814,14 +2819,17 @@ copertine.onChange(async () => {
   }
 });
 
+const openDialog = () => document.querySelector("dialog.finestra[open]");
+/** Closes the skill's open dialog, if there is one, as «Annulla». */
+const cancelDialog = () => openDialog()?.dispatchEvent(new Event("cancel", { cancelable: true }));
+
 /**
  * One step back inside the skill (back.js): a dialog of the skill closes as «Annulla», a
- * game sheet goes back where it came from. `false` on the list.
+ * game sheet goes back to the list. `false` on the list.
  */
 function tornaIndietro() {
-  const dialog = document.querySelector("dialog.finestra[open]");
-  const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
-  if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(openDialog()) });
+  if (step === "dialog") cancelDialog();
   else if (step === "sheet") ritornoScheda();
   return step !== null;
 }
@@ -2844,7 +2852,7 @@ if (canSearch) {
   returnButton.addEventListener("click", () => searchSite(lastSearch, returnButton));
   field.addEventListener("input", drawReturn);
 } else {
-  $("cerca").replaceWith(el("p", { id: "cerca", className: "nota", textContent: NO_SITE }));
+  $("cerca").replaceWith(topFocus);
 }
 
 apriLista();

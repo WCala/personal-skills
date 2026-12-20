@@ -11,7 +11,7 @@ import { cambiata, edizionePredefinita, paginaDelSito } from "./aks.js";
 
 /**
  * The platforms the row may name: `label` as the site writes it (the text to read), the
- * site's `id`, the `nome` the search gives, and `breve` as the skill shows it. Only those
+ * site's `id`, the `nome` the list saves, and `breve` as the skill shows it. Only those
  * seen; any other label is not shown.
  */
 export const PLATFORMS = [
@@ -47,6 +47,13 @@ export function pageKey(link) {
   return `${url.origin}${url.pathname.replace(/\/+$/, "").toLowerCase()}`;
 }
 
+/** The cell with the platforms of a product page, or `null`. */
+function platformsCell(doc) {
+  const label = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms");
+  const value = label?.nextElementSibling;
+  return value?.classList.contains("game-info-table-value") ? value : null;
+}
+
 /**
  * The «Platforms» row of a product page (`doc`, the page parsed; `pagina`, its address):
  * `[{ id, nome, breve, pagina, questa }]` in the row's order. `questa` is the platform of the
@@ -54,9 +61,8 @@ export function pageKey(link) {
  * platform, or a link that is not a page of the site are left out. No row: an empty list.
  */
 export function readPlatforms(doc, pagina) {
-  const label = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms");
-  const value = label?.nextElementSibling;
-  if (!value?.classList.contains("game-info-table-value")) return [];
+  const value = platformsCell(doc);
+  if (!value) return [];
   const found = [];
   for (const node of value.children) {
     const text = node.textContent.trim().replace(/\s*,$/, "");
@@ -118,14 +124,21 @@ export function readGame(doc, pagina) {
   const own = row.find((p) => p.questa);
   if (!own) {
     // The page names its platform, but not one the skill knows.
-    const named = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms")?.nextElementSibling;
-    if (named?.querySelector("span.platform-no-link")) throw refuse("La skill non riconosce la piattaforma di questo gioco.");
+    if (platformsCell(doc)?.querySelector("span.platform-no-link")) throw refuse("La skill non riconosce la piattaforma di questo gioco.");
     throw cannot();
   }
   const category = product.category?.name;
-  const path = new URL(page).pathname.replace(/\/+$/, "").toLowerCase();
-  const tipo = typeof category === "string" && /\bdlc\b/i.test(category) ? "dlc" : path.endsWith("-account-compare-prices") ? "account" : "game";
+  const tipo = typeof category === "string" && /\bdlc\b/i.test(category) ? "dlc" : pageKey(page).endsWith("-account-compare-prices") ? "account" : "game";
   return { id, titolo: title, pagina: page, tipo, piattaforma: { id: own.id, nome: own.nome }, immagine: null };
+}
+
+/**
+ * The address to read for a page chosen in the site: the saved one when the page is of an entry
+ * of the list, since the link in the site may be written in another way (a slash, a capital).
+ */
+export function savedPage(lista, link) {
+  const key = pageKey(link);
+  return lista.map((v) => v.data?.pagina).find((page) => pageKey(page) === key) ?? link;
 }
 
 const text = (value) => (typeof value === "string" && value ? value : null);

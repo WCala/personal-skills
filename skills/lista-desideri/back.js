@@ -3,8 +3,8 @@
 
 /**
  * `view`: the skill's view (`document.body.dataset.vista`); `dialogOpen`: one of the skill's
- * own dialogs is open. Returns "dialog" (close it, as «Annulla»), "sheet" (back to where
- * the game's sheet was opened from) or `null`.
+ * own dialogs is open. Returns "dialog" (close it, as «Annulla»), "sheet" (back to the
+ * list) or `null`.
  */
 export function backStep({ view, dialogOpen }) {
   if (dialogOpen) return "dialog";

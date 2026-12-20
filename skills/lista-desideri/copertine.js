@@ -89,6 +89,9 @@ export async function shrink(dataUrl, { load, draw }) {
   return null;
 }
 
+/** The errors of `personal.net.image` about that image alone (too heavy, not an image). */
+const THIS_IMAGE = new Set(["too_large", "not_image"]);
+
 /**
  * Asks once per product, in the queue as an automatic request, for a game's cover (the image
  * its page indicates), and gives it to `save(key, doc)` with `fonte`, that address (1.2.2); `save`
@@ -96,8 +99,8 @@ export async function shrink(dataUrl, { load, draw }) {
  * personal.net.image; `trusted(url)`: the address if it is an image of the site the skill
  * trusts, otherwise `null`; `shrink(dataUrl)`; `wanted(key)`: whether the cover is still
  * wanted when its turn comes. One left out at its turn was not asked to the site: it may be
- * asked again. After an error no other cover is asked for until the skill opens again: the
- * site may be saying to slow down.
+ * asked again. After an error, unless it is about that image alone, no other cover is asked
+ * for until the skill opens again: the site may be saying to slow down.
  */
 export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
   // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
@@ -119,8 +122,8 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
           const doc = img && (await redraw(img.dataUrl));
           if (doc && !(await save(key, { ...doc, fonte: url }))) asked.delete(key);
         })
-        .catch(() => {
-          stopped = true;
+        .catch((error) => {
+          if (!THIS_IMAGE.has(error?.code)) stopped = true;
         })
         .finally(() => pending.delete(key));
     },

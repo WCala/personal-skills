@@ -143,7 +143,7 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     registra,
     aggiornaPagina,
     /**
-     * A request to www made outside the updater (sheet, chip, search) failed: if it is the
+     * A request to www made outside the updater (sheet, chip) failed: if it is the
      * site's or the network's fault the round stops, as when a page of the round fails
      * (SPEC 1.2.5, decision 13). Not for a page that is gone, nor for the app's own pace.
      */
