@@ -201,6 +201,7 @@ with a dot; at most 200 characters per path. At most 500 files per skill, 20 MB 
 | `permissions` | no | `net` (network). `notifications` is accepted but not active yet. The private storage needs no permission. |
 | `net.allow` | with `net` | The reachable hosts, each written in full, as lowercase names with at least one dot: no IP addresses, no `*.` (under many names anyone can open a site), no name of this machine or of the home network (`localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, with or without the final dot: the app does not reach them). Not allowed without the `net` permission. If your skill had `*.example.com`, list the hosts it uses (`www.example.com`, `api.example.com`): a copy already installed loses the pattern, or the home-network name, and keeps its other hosts. |
 | `net.pace` | with `net` | The skill's own pace for a site: `{ "example.com": 5 }` means at least 5 seconds between two of its requests to `example.com` or any subdomain. A plain lowercase domain (no `*.`, no name of the home network), whole seconds from 1 to 60, at most 8 domains, never one domain inside another. See «Network» below. |
+| `site` | with `net` | The sites the skill can open inside the app, and the pages whose address comes back to it: `{ "hosts": [...], "picks": [...] }`. See «Opening a site inside the app» below. From app 0.1.7: it needs `minAppVersion` at least `"0.1.7"`, otherwise the manifest is rejected. |
 | `platforms` | no | Empty or missing = all. Values: `windows`, `linux`, `macos`, `android`. The app does not install a skill on a platform it does not list. |
 | `provides` | no | Data the skill will offer to connectors, read-only: `[{ "id": "…", "description": "…" }]`. Not used yet. |
 | `requires` | no | Connectors only: the skills whose data they read. |
@@ -668,6 +669,83 @@ await personal.app.openExternal("https://www.example.com/product/42");
   Call it only in response to a tap by the user.
 - If the user leaves the skill while the request is open, it counts as a refusal.
 
+### Opening a site inside the app
+
+From app 0.1.7, on Linux and on Android 9 or later. The user browses a site in a view of the
+app, and the skill receives the address of the first page they open among those it declared:
+for example, the user searches on the site and your skill gets the product they chose.
+
+```json
+"permissions": ["net"],
+"net": { "allow": ["www.example.com"] },
+"site": {
+  "hosts": ["www.example.com"],
+  "picks": ["https://www.example.com/product/*"]
+},
+"minAppVersion": "0.1.7"
+```
+
+```js
+button.hidden = true;
+await personal.ready();
+button.hidden = !personal.supports("site");
+
+button.addEventListener("click", async () => {
+  try {
+    const result = await personal.site.pick("https://www.example.com/search?q=lamp");
+    if (result.outcome === "picked") showProduct(result.url);
+    // otherwise { outcome: "closed", reason }: the user came back without choosing
+  } catch (e) {
+    if (e.code === "gesture") say("Tap again to open the site.");
+  }
+});
+```
+
+**In the manifest**
+
+- `hosts`: 1 to 4 hosts, written in full, each also in `net.allow`.
+- `picks`: 1 to 8 patterns `https://host/path`, up to 200 characters, on one of those hosts,
+  without `?` or `#`. `*` stands for one or more characters inside one part of the path: it
+  never matches a `/`. Capitals count; one `/` at the end does not.
+- The app shows both at installation. An update that adds a host or a pattern, or changes
+  one, waits for the user's consent.
+
+**The address you open** must be https, on one of `hosts`, up to 2048 characters, and must not
+be a pick already.
+
+**What comes back**
+
+| `outcome` | With | When |
+| --- | --- | --- |
+| `picked` | `url` | The user reached a page in `picks`. The address has no `?…` and no `#…`: they can carry session codes. |
+| `closed` | `reason: "button"` | The user closed the view. |
+| `closed` | `reason: "back"` | Android only: Back from the first page. |
+| `closed` | `reason: "left"` | The page went to another domain. Subdomains of the same domain are fine. |
+| `closed` | `reason: "failed"` | The view ended by itself: for example, on Android the user left the app and came back from its icon. |
+
+Check the address like any other input from outside: the site decides where its pages go. A
+pick counts only after the user has touched the page or typed in it: where a site sends the
+page by itself, the page shows and nothing comes back.
+
+**When the app refuses**, the error has a `code`:
+
+| `code` | When |
+| --- | --- |
+| `permission` | The host is not in `site.hosts`. |
+| `address` | The address does not follow the rules above. |
+| `gesture` | The user did not touch the skill just before. Call `pick` directly in the handler of a tap. Ask for another tap, do not retry by yourself. |
+| `busy` | A site is already open: one at a time. |
+| `unavailable` | Not on this device: Windows, Android before 9, or a Linux system where the web engine cannot isolate the site. |
+
+- The skill never sees the page, its content, its cookies or the other addresses visited. The
+  app adds nothing to the page. The site gets no downloads, files, camera, microphone,
+  location, notifications or full screen.
+- Cookies of the sites are kept on the device, apart from the skills' data, in one place for
+  all the skills: a user who signed in to a site from one skill is signed in there from
+  another too. «Cancella i dati dei siti» in the app's Settings deletes them.
+- Opening a site marks the pace of its domain (`net.pace`) as a request made now; what the
+  user then browses does not follow it.
+
 ### Country
 
 ```js
@@ -747,6 +825,11 @@ every entry on one page: a skill that uses them works there all the same.
 the entry is a normal one. That is why `scope` needs `minAppVersion` 0.1.6: the apps from 0.1.4
 to 0.1.5 do not install that version. The apps up to 0.1.3 ignore `minAppVersion` too: on them
 the entry is a normal one, which syncs and is in the backup.
+
+`site`, `personal.site` and `personal.supports` arrived with 0.1.7. An app before 0.1.7
+ignores `site` in the manifest; from 0.1.4 to 0.1.6 it does not install that version, because
+of `minAppVersion`. The apps up to 0.1.3 install it: if your skill must work there too, check
+`typeof personal.supports === "function"` before calling it.
 
 ## What a skill cannot do, and why
 
