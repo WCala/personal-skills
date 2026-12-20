@@ -1,8 +1,8 @@
 {
   "id": "lista-desideri",
   "name": "Lista desideri",
-  "version": "1.2.5",
-  "minAppVersion": "0.1.6",
+  "version": "1.2.6",
+  "minAppVersion": "0.1.7",
   "resetDataBelow": "1.2.0",
   "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
   "author": "WCala",
@@ -11,6 +11,7 @@
   "icon": "icon.svg",
   "permissions": ["net"],
   "net": { "allow": ["www.allkeyshop.com", "cdn.allkeyshop.com"], "pace": { "www.allkeyshop.com": 5 } },
+  "site": { "hosts": ["www.allkeyshop.com"], "picks": ["https://www.allkeyshop.com/blog/buy-*-compare-prices/"] },
   "platforms": [],
   "provides": [
     {

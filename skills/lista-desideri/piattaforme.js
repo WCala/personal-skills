@@ -69,27 +69,63 @@ export function readPlatforms(doc, pagina) {
   return found;
 }
 
+/** The JSON-LD `Product` block of a page, or `null`. */
+function productBlock(doc) {
+  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const data = JSON.parse(script.textContent);
+      if (data?.["@type"] === "Product") return data;
+    } catch {
+      // Another block that does not read: not the one we look for.
+    }
+  }
+  return null;
+}
+
 /**
  * The id of the product a page is about: `sku` of the JSON-LD `Product` block, which must be
  * the same as the page's `productId`. Otherwise the page has changed (or is not a product).
  */
 export function readProductId(doc) {
-  let product = null;
-  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
-    try {
-      const data = JSON.parse(script.textContent);
-      if (data?.["@type"] === "Product") product = data;
-    } catch {
-      // Another block that does not read: not the one we look for.
-    }
-    if (product) break;
-  }
+  const product = productBlock(doc);
   const ids = [...doc.querySelectorAll("script:not([type])")]
     .map((s) => s.textContent.match(/\bproductId\s*=\s*([0-9]{1,16})\b/)?.[1])
     .filter(Boolean);
   const sku = typeof product?.sku === "string" && /^[0-9]{1,16}$/.test(product.sku) ? Number(product.sku) : NaN;
   if (!Number.isSafeInteger(sku) || new Set(ids).size !== 1 || Number(ids[0]) !== sku) throw cambiata("manca l'id del prodotto");
   return sku;
+}
+
+/**
+ * The game of a page chosen in the site (SPEC-002), in the shape of a result of the search
+ * (`leggiRicerca`, without a cover). `doc`: the page parsed; `pagina`: its address. An error
+ * with `soloQuestaPagina` when the page does not give what the skill needs.
+ */
+export function readGame(doc, pagina) {
+  const refuse = (message) => Object.assign(new Error(message), { soloQuestaPagina: true });
+  const cannot = () => refuse("La skill non riesce a leggere questa pagina. Scegli un'altra versione del gioco.");
+  const page = paginaDelSito(pagina);
+  let id;
+  try {
+    id = readProductId(doc);
+  } catch {
+    throw cannot();
+  }
+  const product = productBlock(doc);
+  const title = typeof product?.name === "string" ? product.name.trim() : "";
+  if (!title || !page) throw cannot();
+  const row = readPlatforms(doc, page);
+  const own = row.find((p) => p.questa);
+  if (!own) {
+    // The page names its platform, but not one the skill knows.
+    const named = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms")?.nextElementSibling;
+    if (named?.querySelector("span.platform-no-link")) throw refuse("La skill non riconosce la piattaforma di questo gioco.");
+    throw cannot();
+  }
+  const category = product.category?.name;
+  const path = new URL(page).pathname.replace(/\/+$/, "").toLowerCase();
+  const tipo = typeof category === "string" && /\bdlc\b/i.test(category) ? "dlc" : path.endsWith("-account-compare-prices") ? "account" : "game";
+  return { id, titolo: title, pagina: page, tipo, piattaforma: { id: own.id, nome: own.nome }, immagine: null };
 }
 
 const text = (value) => (typeof value === "string" && value ? value : null);

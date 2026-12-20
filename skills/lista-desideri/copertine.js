@@ -136,11 +136,10 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
  * What a sheet does for its game's cover once the prices arrived (1.2.2): "ask" for it, use
  * the one in `memory` ("memory"), give the saved one its reference ("mark"), or nothing
  * (`null`). The reference is always the address of the image the game's page indicates
- * (`page`, trusted), wherever the saved pixels came from (Cala, 08/12/2026): the search's
- * come from the CDN, the page's from www. `saved`: the valid saved cover; `source`: its
+ * (`page`, trusted). `saved`: the valid saved cover; `source`: its
  * reference, absent in a cover saved before 1.2.2 (kept, and marked with the page's: an image
  * changed on the site before then shows at the next change); `memory`: a cover the sheet
- * already has (the search's, or one asked before).
+ * already has, asked before.
  */
 export function sheetCoverStep({ page, saved, source, memory }) {
   if (!page) return null;
@@ -149,64 +148,8 @@ export function sheetCoverStep({ page, saved, source, memory }) {
 }
 
 /**
- * How many search covers stay in memory: past it, the oldest goes, and a result that shows it
- * again asks for it once more.
+ * The cover a game sheet shows: the saved one, else the one the sheet already shows for the
+ * same game. A sheet drawn again (another edition, a shop avoided) must not empty its frame:
+ * the saved cover may have gone with «Togli dalla lista» while the new one waits its turn.
  */
-export const SEARCH_COVERS_MAX = 120;
-
-/**
- * The covers of the search results (the user's choice, 01/12/2026): asked all together with
- * personal.net.image (the app checks them, and its pace does not cover the images' host), kept
- * in memory from one search to the next for as long as the skill is open, at most
- * `SEARCH_COVERS_MAX` (past it the oldest goes). A cover already downloaded or already asked
- * is not asked again; one pushed out by the cap is asked again, once, when a result shows it
- * again; one that fails is not retried until the skill is reopened. Nothing is saved.
- * `onLoad(key, url)` when one arrives (SPEC 1.2.5, decision 6).
- */
-export function createSearchCovers({ image, trusted, onLoad = () => {} }) {
-  const loaded = new Map();
-  const asked = new Set();
-  return {
-    get: (key) => loaded.get(key),
-    load(results) {
-      for (const result of results) {
-        const key = coverKey({ prodotto: result?.id });
-        const url = trusted(result?.immagine);
-        if (!key || !url) continue;
-        if (loaded.has(key)) {
-          // A cover shown again counts as the newest, so the open search keeps its own when
-          // the cap pushes one out.
-          const kept = loaded.get(key);
-          loaded.delete(key);
-          loaded.set(key, kept);
-          continue;
-        }
-        if (asked.has(key)) continue;
-        asked.add(key);
-        // `new Promise` turns a synchronous throw of `image` into a rejection, and calls it now.
-        new Promise((ok) => ok(image(url)))
-          .then((img) => {
-            if (typeof img?.dataUrl !== "string" || !imageType(img.dataUrl)) return;
-            loaded.set(key, img.dataUrl);
-            // A Map keeps the order of arrival: the first key is the oldest.
-            if (loaded.size > SEARCH_COVERS_MAX) {
-              const oldest = loaded.keys().next().value;
-              loaded.delete(oldest);
-              // Out of `asked` too, so a result that shows it again asks for it (once: it is back in `asked`).
-              asked.delete(oldest);
-            }
-            onLoad(key, img.dataUrl);
-          })
-          .catch(() => {});
-      }
-    },
-  };
-}
-
-/**
- * The cover a game sheet shows: the saved one, else the one of the open search, else the one
- * the sheet already shows for the same game. A sheet drawn again (another edition, a shop
- * avoided) must not empty its frame: the saved cover may have gone with «Togli dalla lista»
- * while the new one waits its turn, and the search one may be past `SEARCH_COVERS_MAX`.
- */
-export const sheetCover = ({ saved, search, shown }) => saved ?? search ?? shown ?? undefined;
+export const sheetCover = ({ saved, shown }) => saved ?? shown ?? undefined;

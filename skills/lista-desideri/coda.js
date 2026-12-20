@@ -49,6 +49,9 @@ export function creaCoda({
   // Until the app says when this device last asked the site (`ultimaFa`), the count starts
   // at the opening: without it the first request waits a whole interval.
   let ultimaPartenza = adesso();
+  // Whether `ultimaPartenza` is a real start (a departure, the app's answer or a noted
+  // request) and not the guess of the opening: a real one is never moved back by a later one.
+  let reale = false;
   let pronta = null;
   // Wakes the wait in progress: a request of the user does not wait the long turn of an
   // automatic one (the queue computes the turn again and lets the head go).
@@ -59,11 +62,17 @@ export function creaCoda({
       Promise.resolve(attendi(ms)).then(done, done);
     });
 
+  /** Takes `start` as the last start if it is later than a real one; the guess of the opening always yields. */
+  function segna(start) {
+    if (!reale || start > ultimaPartenza) ultimaPartenza = start;
+    reale = true;
+  }
+
   /** Once: the start of the last request, from the app's answer when it is a valid age. */
   async function leggiUltima() {
     try {
       const ms = await ultimaFa();
-      if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) ultimaPartenza = adesso() - ms;
+      if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) segna(adesso() - ms);
     } catch {
       // No answer: the whole interval, as without the app's clock.
     }
@@ -103,6 +112,7 @@ export function creaCoda({
         }
         const { lavoro, riuscita, fallita } = takeHead();
         ultimaPartenza = adesso();
+        reale = true;
         try {
           riuscita(await lavoro());
         } catch (errore) {
@@ -115,6 +125,14 @@ export function creaCoda({
   }
 
   return {
+    /**
+     * A request made outside the queue `ago` milliseconds ago (opening the site, which the
+     * app's pace counts): the user's wait and the turns count from it, if it is later than
+     * the queue's last start. An age that is not valid changes nothing.
+     */
+    noteRequest(ago) {
+      if (typeof ago === "number" && Number.isFinite(ago) && ago >= 0) segna(adesso() - ago);
+    },
     /**
      * How long a request of the user queued now would wait for its turn, in milliseconds:
      * what the countdown shows. The request before it may still be on its way: then the

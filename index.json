@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-11T18:02:38.431Z",
+  "generatedAt": "2026-12-20T11:54:42.916Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,8 +50,8 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.5",
-      "minAppVersion": "0.1.6",
+      "version": "1.2.6",
+      "minAppVersion": "0.1.7",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
       "author": "WCala",
@@ -69,6 +69,14 @@
         "pace": {
           "www.allkeyshop.com": 5
         }
+      },
+      "site": {
+        "hosts": [
+          "www.allkeyshop.com"
+        ],
+        "picks": [
+          "https://www.allkeyshop.com/blog/buy-*-compare-prices/"
+        ]
       },
       "platforms": [],
       "provides": [
@@ -163,8 +171,8 @@
         },
         {
           "path": "aks.js",
-          "sha256": "6e01279d943d8663a99338bfb09cd16cae0c25aef5592f2df178517a6270d2ea",
-          "size": 23718
+          "sha256": "5a1853062c8159bd614b47fe16fe487801f4610d5b8ec1480699fc360faf3877",
+          "size": 23498
         },
         {
           "path": "annulla.js",
@@ -173,8 +181,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "dea1a728ba823f23c66363a509d95ef619c3855dc03f00ad0471a755196cdd1e",
-          "size": 148132
+          "sha256": "693eee0bea3e7225873698e9eeef984f4b117105af89e77bcfafe46e863c79c0",
+          "size": 143243
         },
         {
           "path": "avvisi.js",
@@ -183,13 +191,13 @@
         },
         {
           "path": "back.js",
-          "sha256": "bb09a7a3e4212ea5899e6dc3ef97d2635eed4559420f22fe18a52f0cbd395119",
-          "size": 628
+          "sha256": "3e02d0f167c73196257cce2b4af457edf3a294ddb5e2a770e6b574197abada22",
+          "size": 552
         },
         {
           "path": "coda.js",
-          "sha256": "d7c764349cf7bd0b6e6d744100772e2ca705a3f4348d12c2393eb951bf4b1f9c",
-          "size": 9220
+          "sha256": "09a20818a28ac4c5f46abae3b78a94657bf5a33e0e1cf54a470572005082550a",
+          "size": 10061
         },
         {
           "path": "contrasto.js",
@@ -198,8 +206,8 @@
         },
         {
           "path": "copertine.js",
-          "sha256": "455d1926a461bda4cfa22fa58302bb0819b75a7dcb2aa344ac5083c8a04a692e",
-          "size": 9741
+          "sha256": "b03a1ced01620b69de3254ffe468bacb658c6a81bbe225cfefb4229538c16b55",
+          "size": 7194
         },
         {
           "path": "costo.js",
@@ -248,13 +256,13 @@
         },
         {
           "path": "index.html",
-          "sha256": "b5f56c6aaa6cd071d8008782a4071267dd9e9a60c9d8f4af191108257e2b0d81",
-          "size": 1263
+          "sha256": "21146c6fc4eae871beac8568a7df37d8c77de8965048d7cac972735c430c36d1",
+          "size": 1119
         },
         {
           "path": "manifest.json",
-          "sha256": "651286fa853945ecf75dcd3be8edfa15ee311d4de9d7a473adc6d7ebb0e82a56",
-          "size": 1874
+          "sha256": "6af84fbe2805590d6b6c2b6e060b60828cf888e45854c4bf3f3e4402e415be76",
+          "size": 1989
         },
         {
           "path": "negozi.js",
@@ -273,8 +281,8 @@
         },
         {
           "path": "piattaforme.js",
-          "sha256": "0505b0ed87fba4883725b73e1a19524a7e3474691d0e36773c0351f4cb14a56d",
-          "size": 6618
+          "sha256": "8888b3e101f52933e0ef35db00c42bec38809887f96326eaa6286e01c25d3583",
+          "size": 8334
         },
         {
           "path": "regioni.js",
@@ -287,9 +295,14 @@
           "size": 1273
         },
         {
+          "path": "sito.js",
+          "sha256": "86d312a5d3c00b4b871226d9c419b34f5d71727cd9c3062b1ec22e0f4ce37270",
+          "size": 2189
+        },
+        {
           "path": "style.css",
-          "sha256": "ffd7bf0b8bb07e13409f16e353e5d03a9f68a6245e642980936343c616dee367",
-          "size": 28474
+          "sha256": "5e74655ed97fb74d8b6c8276535201951c60ac7bab2c9592e63693775fba527f",
+          "size": 27672
         },
         {
           "path": "tipi.js",

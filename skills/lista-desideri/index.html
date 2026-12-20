@@ -12,14 +12,9 @@
         <div class="riga">
           <label class="solo-lettori" for="testo">Cerca un gioco</label>
           <input id="testo" type="search" maxlength="80" placeholder="Cerca un gioco" required />
-          <button type="submit" class="pieno">Cerca</button>
+          <button type="submit" id="cerca-sito" class="pieno" data-fuoco="cerca-sito">Cerca</button>
         </div>
-        <div class="filtri">
-          <label>Piattaforma <select id="f-piattaforma"></select></label>
-          <label>Tipo <select id="f-tipo"></select></label>
-          <label>Genere <select id="f-genere"></select></label>
-          <label>Giocatori <select id="f-giocatori"></select></label>
-        </div>
+        <button type="button" id="torna-ricerca" class="contorno" data-fuoco="torna-ricerca" hidden>Torna alla ricerca</button>
       </form>
       <div class="avvisi">
         <p id="stato" role="status"></p>

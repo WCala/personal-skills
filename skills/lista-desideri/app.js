@@ -1,5 +1,5 @@
-// L'interfaccia della skill: tre viste (la lista, i risultati di una ricerca, la scheda di
-// un gioco) dentro #vista. La lettura del sito e le regole sui prezzi stanno in aks.js, le
+// L'interfaccia della skill: due viste (la lista, la scheda di un gioco) dentro #vista. The
+// search opens the site inside the app (SPEC-002): what its answer means is in sito.js. La lettura del sito e le regole sui prezzi stanno in aks.js, le
 // regioni in regioni.js, i tipi di offerta in tipi.js, i negozi in negozi.js, gli avvisi in
 // avvisi.js, «Conviene» in occasioni.js, il ritmo delle richieste in coda.js, l'aggiornamento
 // dei prezzi in aggiorna.js, ciò che la scheda mostra subito dal documento salvato in saved.js,
@@ -10,24 +10,25 @@ import { SECONDI, bottone as testoBottone, pausa, resta, riprendi, rimetti, rimo
 import { backStep } from "./back.js";
 import {
   altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
-  cdnImage, immagineFidata, leggiProdotto, leggiRicerca, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
-  riallineata, mergeResults, readMoreResults, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
+  immagineFidata, leggiProdotto, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
+  riallineata, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
 import { countdownText, creaCoda, explainPace, retryOnPace } from "./coda.js";
 import { mixColors, textOn } from "./contrasto.js";
 import { inizia, passo, TOCCO_MS, entro, MARGINE_MS, ARCHIVIO_MS, idleLimit } from "./gesti.js";
 import { choose, counted, isChosen, listCost, priced } from "./costo.js";
-import { coverKey, createCovers, createSearchCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
+import { coverKey, createCovers, sheetCover, sheetCoverStep, shrink, validCover } from "./copertine.js";
 import { editionLines, listEdition } from "./edizioni.js";
 import { euro, joinWords, prezzoTesto } from "./formato.js";
 import { createChipQueue } from "./gettoni.js";
 import { avoided, counts, ignored, isLabel, isShopId, MAX_SHOPS, newShops, officialId, preferred, shopOptions, STARTING_SHOPS } from "./negozi.js";
 import { occasione, sogliaInCentesimi, testoOccasione } from "./occasioni.js";
 import { blocks, cleanOrder, filterOptions, lowest, ORDERS, roundOrder, shownBlocks } from "./ordine.js";
-import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readPlatforms, readProductId, platformName, shortName, shortNames } from "./piattaforme.js";
+import { addedFirst, editionFor, findGroup, groupOf, inGroup, pageKey, readGame, readPlatforms, readProductId, platformName, shortName, shortNames } from "./piattaforme.js";
 import { etichettaStato, isDisc, linguaOfferta, nelPaese, STATI, statoOfferta } from "./regioni.js";
 import { savedSheet, staleLabel } from "./saved.js";
+import { NO_SITE, OPENING, showsReturn, siteStep } from "./sito.js";
 import { defaultTypes, FILTERS, onlyType, sameTypes, typesLabel, typesWithOffers } from "./tipi.js";
 import { titleLayout } from "./titolo.js";
 
@@ -85,32 +86,8 @@ function bottone(classe, testo, alClic, { fuoco = "", etichetta = "" } = {}) {
 // I nomi del sito sono in inglese: qui quelli che mostriamo. Per gli altri resta il nome del sito.
 const NOMI = {
   game: "Gioco", dlc: "DLC", account: "Account", software: "Software", prepaids: "Ricarica",
-  action: "Azione", adventure: "Avventura", casual: "Casual", rpg: "Gioco di ruolo", racing: "Corse",
-  simulation: "Simulazione", sports: "Sport", strategy: "Strategia",
-  singleplayer: "Giocatore singolo", multiplayer: "Multigiocatore", co_op: "Cooperativo",
-  online_co_op: "Cooperativo online", local_co_op: "Cooperativo in locale", co_op_campaign: "Campagna cooperativa",
-  local_multiplayer: "Multigiocatore in locale", massively_multiplayer: "Multigiocatore di massa",
-  asynchronous_multiplayer: "Multigiocatore asincrono", "4_player_local": "4 giocatori in locale",
 };
 const nome = (voce) => (Object.hasOwn(NOMI, voce.id) ? NOMI[voce.id] : platformName(voce));
-
-// I filtri del sito, finché una ricerca non porta l'elenco aggiornato.
-const voci = (...ids) => ids.map((id) => ({ id, nome: id }));
-const FILTRI_INIZIALI = {
-  // The names shown come from the id (`nome`, platformName).
-  piattaforme: voci("pc", "playstation-5", "playstation-4", "xbox-series-x", "xbox-one", "switch-2", "switch"),
-  tipi: voci("game", "dlc", "account", "software", "prepaids"),
-  generi: voci("action", "adventure", "casual", "rpg", "racing", "simulation", "sports", "strategy"),
-  giocatori: voci("singleplayer", "multiplayer", "co_op", "online_co_op", "local_co_op"),
-};
-
-const CAMPI = [
-  // [chiave del filtro scelto, elenco da cui pescare, id del <select>, voce «nessun filtro»]
-  ["piattaforma", "piattaforme", "f-piattaforma", "Tutte"],
-  ["tipo", "tipi", "f-tipo", "Tutti"],
-  ["genere", "generi", "f-genere", "Tutti"],
-  ["giocatori", "giocatori", "f-giocatori", "Tutti"],
-];
 
 const oraBreve = (data) => data.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 /** «oggi alle 21:30» oppure «il 25 nov alle 20:00». */
@@ -138,7 +115,7 @@ const coda = creaCoda({
 // own. Older apps have no onBack, and keep them.
 const conOnBack = typeof personal.app.onBack === "function";
 
-// The countdown next to the number of results: «Apro Elden Ring tra 3 s…». Only to be seen
+// The countdown of a game chosen in the site: «Apro la scheda tra 3 s…». Only to be seen
 // (aria-hidden): a screen reader hears it once, from `announceWait`, not every second.
 const countdown = $("conto");
 let countdownTimer = null;
@@ -149,15 +126,20 @@ function stopCountdown() {
   countdown.textContent = "";
 }
 
-/** Counts down `ms` for the game being opened; at zero it stays, without a number, until `stopCountdown`. */
-function startCountdown(titolo, ms) {
+/**
+ * Counts down `ms` for the game being opened; at zero it stays, without a number, until
+ * `stopCountdown`. Its title is not known before its page.
+ */
+function startCountdown(ms) {
   stopCountdown();
   const end = performance.now() + ms;
-  const write = () => (countdown.textContent = countdownText(titolo, end - performance.now()));
+  const write = () => (countdown.textContent = countdownText("la scheda", end - performance.now()));
   write();
+  // Too short to count: whoever asked has already said «Apro la scheda…».
+  if (ms < 500) return;
   countdownTimer = setInterval(write, 250);
   const seconds = Math.ceil(ms / 1000);
-  announceWait(`Apro ${titolo} tra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}…`);
+  announceWait(`Apro la scheda tra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}…`);
 }
 
 /** Il messaggio sotto la ricerca: ciò che la skill sta facendo per l'utente, o un errore. */
@@ -177,18 +159,16 @@ function announceWait(testo) {
 
 /**
  * Scarica una pagina del sito quando è il suo turno nella coda. Restituisce `undefined` se
- * al suo turno `utile()` dice che non serve più. Una ricerca senza risultati arriva come
- * 404 con la pagina completa: con `anche404` la si legge lo stesso. `onDepart()`: called when
- * the request leaves, after its wait in the queue. `byHand`: asked by hand (the queue's second
+ * al suo turno `utile()` dice che non serve più. `onDepart()`: called when the request leaves, after its wait in the queue. `byHand`: asked by hand (the queue's second
  * class); `onQueued(promote)`: gets the function that moves the waiting request up a class.
  */
-async function pagina(url, { priorita = false, byHand = false, anche404 = false, utile = null, onDepart = null, onQueued = null } = {}) {
+async function pagina(url, { priorita = false, byHand = false, utile = null, onDepart = null, onQueued = null } = {}) {
   // Gli indirizzi arrivano anche dall'archivio: prima di chiedere al sito si ricontrolla che
   // sia una pagina che la skill può leggere. Un errore che riguarda solo questa pagina non
   // deve fermare gli aggiornamenti delle altre (vedi aggiorna.js).
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
-  // A page the user waits for (sheet, chip, search) that fails for the site or the network
+  // A page the user waits for (sheet, chip) that fails for the site or the network
   // stops the round too (SPEC 1.2.5, decision 13). By hand and the round are the updater's.
   try {
     // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
@@ -197,8 +177,8 @@ async function pagina(url, { priorita = false, byHand = false, anche404 = false,
       return personal.net.fetch(url).catch((e) => { throw explainPace(e, { countdown: priorita }); });
     }, { priorita, byHand, utile, onQueued });
     if (risposta === undefined) return undefined;
-    if (risposta.status === 404 && !anche404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
-    if (!risposta.ok && risposta.status !== 404) {
+    if (risposta.status === 404) throw soloQuesta("Questa pagina non c'è più su Allkeyshop.");
+    if (!risposta.ok) {
       throw new Error(`Allkeyshop ha risposto con un errore (${risposta.status}). Riprova tra poco.`);
     }
     return risposta.text();
@@ -215,8 +195,6 @@ let negozi;
 /** Saved covers by product (copertine.js): only the valid ones, checked once when read. */
 let covers = new Map();
 const coverMap = (docs) => new Map(docs.map((d) => [d.id, validCover(d.data)]).filter(([, url]) => url));
-let elenchi = FILTRI_INIZIALI;
-let scelti = {};
 // The order of the list (ordine.js): saved in `impostazioni/main`, the same on every device.
 let ordineLista = "aggiunta";
 /**
@@ -339,8 +317,6 @@ try {
   // The publishers' stores are in the list from the first opening (STARTING_SHOPS).
   if (!(await keepShops(STARTING_SHOPS))) await sendShops();
   const salvate = (await impostazioni.get("main"))?.data ?? {};
-  elenchi = { ...FILTRI_INIZIALI, ...salvate.elenchi };
-  scelti = salvate.filtri ?? {};
   ordineLista = cleanOrder(salvate.ordine);
   lista = await desideri.list();
   covers = coverMap(await copertine.list());
@@ -454,21 +430,16 @@ function useLabels(offerta, stato, lingua) {
 // Il numero dell'ultima cosa chiesta dall'utente (una ricerca, una scheda, il ritorno alla
 // lista): una risposta che arriva per una richiesta più vecchia si scarta.
 let richiesta = 0;
-// User requests (`chiedi`) still waiting for their answer: more results do not jump ahead of them.
-let asking = 0;
 // Come ridisegnare ciò che si sta guardando quando la lista o gli aggiornamenti cambiano.
 // Ridisegnare non è navigare: non tocca `richiesta` né il messaggio di stato.
 let ridisegna = () => {};
 
 function cambiaVista(nomeVista, comeRidisegnare) {
   fermaTitolo();
-  // Leaving the results: their observer (and with it the old list) goes, and so does the countdown.
   stopCountdown();
   // Leaving a game's sheet: the pages of its other platforms still on their way are no longer
   // wanted, and the chips pressed but not read yet are not read.
   if (nomeVista !== "scheda") leaveSheet();
-  moreObserver?.disconnect();
-  moreObserver = null;
   document.body.dataset.vista = nomeVista;
   ridisegna = comeRidisegnare;
   // A list redraw postponed for a finger or a moving row is moot now: apriLista draws the list
@@ -476,7 +447,8 @@ function cambiaVista(nomeVista, comeRidisegnare) {
   ridisegnoRimandato = false;
 }
 
-const conFuoco = (chiave) => [...vista.querySelectorAll("[data-fuoco]")].find((nodo) => nodo.dataset.fuoco.startsWith(chiave));
+// The bar too, outside #vista: the focus comes back there from a game chosen in the site.
+const conFuoco = (chiave) => [...document.querySelectorAll("[data-fuoco]:not([hidden])")].find((nodo) => nodo.dataset.fuoco.startsWith(chiave));
 
 /**
  * Ridisegna senza far perdere il posto a chi usa la tastiera: il fuoco torna sull'elemento con lo stesso nome.
@@ -540,33 +512,14 @@ async function chiedi(messaggio, lavoro) {
   // Another choice of the user stops the countdown of the one before.
   stopCountdown();
   announceWait(messaggio);
-  asking++;
   try {
     await lavoro(attuale);
   } catch (errore) {
     if (attuale()) avvisa(errore.message, true);
-  } finally {
-    asking--;
   }
 }
 
-// ---- Filtri -----------------------------------------------------------------
-
-function disegnaFiltri() {
-  for (const [chiave, elenco, id, tutti] of CAMPI) {
-    const scelta = scelti[chiave] ?? "";
-    $(id).replaceChildren(
-      el("option", { value: "", textContent: tutti }),
-      ...elenchi[elenco].map((v) => el("option", { value: v.id, textContent: nome(v), selected: v.id === scelta })),
-    );
-  }
-}
-
-function leggiFiltri() {
-  return Object.fromEntries(CAMPI.map(([chiave, , id]) => [chiave, $(id).value]));
-}
-
-// ---- Ricerca ----------------------------------------------------------------
+// ---- Copertine e righe ------------------------------------------------------
 
 /**
  * An image element for a `data:` address only (a checked cover, or what personal.net.image
@@ -606,129 +559,73 @@ function rigaGioco({ titolo, copertina: cover, key, dettaglio, nastro = false },
   return riga;
 }
 
-let ultimaRicerca = null;
-// Loads the next results when the end of the list comes into view (one observer at a time).
-let moreObserver = null;
-
-const resultRow = (r) => {
-  const key = coverKey({ prodotto: r.id });
-  const copertina = coverFor(key);
-  return el("li", {}, rigaGioco({ ...r, copertina, key, dettaglio: descrizione(r) }, () => apriScheda(r, mostraRisultati), `apri:${r.pagina}`));
-};
-
-/**
- * Covers of the open search (copertine.js, createSearchCovers): all together, in memory only,
- * kept from one search to the next while the skill is open (SPEC 1.2.5, decision 6); only from
- * the CDN (a blog image is on www and would take the pages' turns). Older apps have no
- * net.image: the results keep their empty frame.
- */
-const searchCovers =
-  typeof personal.net.image === "function"
-    ? createSearchCovers({ image: (url) => personal.net.image(url), trusted: cdnImage, onLoad: (key, url) => fillCover(key, url) })
-    : null;
-
-/** A game's cover: the saved one, or the one of the open search. */
-const coverFor = (key) => covers.get(key) ?? searchCovers?.get(key);
-
-/** Fills the empty frames of `key` on screen (a result, a row, an open sheet) with `url`. */
+/** Fills the empty frames of `key` on screen (a row, an open sheet) with `url`. */
 function fillCover(key, url) {
   for (const img of document.querySelectorAll(`img.copertina[data-cover="${CSS.escape(key)}"]:not([src])`)) showCover(img, url);
 }
 
-/** How many results there are, under the search (not a wait: it stays on screen). */
-function countResults() {
-  const { testo, risultati, page, pages, totale } = ultimaRicerca;
-  const count = risultati.length === 1 ? "1 risultato" : `${risultati.length} risultati`;
-  if (page < pages) avvisa(`${count} di ${totale}. Per restringere, scrivi un titolo più preciso o usa i filtri.`);
-  else if (!risultati.length) avvisa(`Nessun risultato per «${testo}». Prova con un titolo più corto o togli un filtro.`);
-  else avvisa(`${count}.`);
-}
+// ---- Ricerca, nel sito aperto dentro l'app (SPEC-002) -------------------------
 
-function mostraRisultati() {
-  const { risultati, page, pages } = ultimaRicerca;
-  cambiaVista("risultati", () => {});
-  const list = el("ul", { className: "giochi" }, ...risultati.map(resultRow));
-  const more = page < pages ? el("div", { className: "more" },
-    el("div", { className: "loading" }),
-    bottone("quieto", "Mostra altri", () => loadMore(list, more), { fuoco: "altri" })) : "";
-  vista.replaceChildren(conOnBack ? "" : bottone("quieto", "Torna alla tua lista", apriLista), list, more);
-  countResults();
-  if (more) {
-    moreObserver = new IntersectionObserver((voci) => voci.some((v) => v.isIntersecting) && loadMore(list, more));
-    moreObserver.observe(more);
-  }
+const field = $("testo");
+const searchButton = $("cerca-sito");
+const returnButton = $("torna-ricerca");
+/** The last text searched in the site: in memory only, as long as the skill is open. */
+let lastSearch = "";
+/** Without it (an old Android, a Linux that cannot isolate the site) there is no search, and the bar says so. */
+const canSearch = personal.supports?.("site") === true;
+
+function drawReturn() {
+  returnButton.hidden = !showsReturn(lastSearch, field.value);
+  returnButton.setAttribute("aria-label", `${returnButton.textContent} di ${lastSearch}`);
 }
 
 /**
- * The next 24 results, in the same queue as every request (5 seconds apart, after whatever
- * the user already asked for), without a game twice. A page that arrives is kept for this
- * search even if the user has meanwhile opened a game, so Back does not ask for it again;
- * it is drawn only into the list still on screen.
+ * Opens the search of `text` in the site, and follows its end (sito.js). Called by the touch
+ * itself, with nothing awaited before `pick`: the app opens a site only on a touch. `button`:
+ * the command used.
  */
-async function loadMore(list, more) {
-  const search = ultimaRicerca;
-  if (asking || more.classList.contains("in-corso") || search.page >= search.pages) return;
-  const asked = richiesta;
-  const sameSearch = () => ultimaRicerca === search;
-  const onScreen = () => list.isConnected && richiesta === asked;
-  // Whoever is on «Mostra altri» when the results arrive goes on to the first new game (or
-  // the last one): the button may go away, and the focus must not go with it.
-  const moveOn = (row) => onScreen() && more.contains(document.activeElement) && row?.querySelector("button")?.focus();
-  const finish = () => {
-    moveOn(list.lastElementChild);
-    moreObserver?.disconnect();
-    more.remove();
-  };
-  more.classList.add("in-corso");
-  announceWait("Carico altri risultati…");
-  try {
-    const html = await pagina(urlRicerca(search.testo, search.filtri, search.page + 1), { priorita: true, anche404: true, utile: sameSearch });
-    if (html === undefined || !sameSearch()) return;
-    const read = readMoreResults(html, search.page + 1);
-    const risultati = mergeResults(search.risultati, read.risultati);
-    const added = risultati.slice(search.risultati.length);
-    ultimaRicerca = { ...search, risultati, page: read.page, pages: read.pages, totale: read.totale };
-    searchCovers?.load(added);
-    if (!onScreen()) return;
-    const rows = added.map(resultRow);
-    list.append(...rows);
-    moveOn(rows[0]);
-    if (read.page >= read.pages) finish();
-    else if (added.length) {
-      // Still in view (few new games): the observer would not fire again by itself.
-      moreObserver?.unobserve(more);
-      moreObserver?.observe(more);
-    } else {
-      // Nothing new on this page: the next one only on «Mostra altri».
-      moreObserver?.unobserve(more);
-    }
-    countResults();
-  } catch (errore) {
-    if (!sameSearch()) return;
-    if (errore.pageIgnored) ultimaRicerca = { ...ultimaRicerca, pages: ultimaRicerca.page };
-    if (!onScreen()) return;
-    if (errore.pageIgnored) finish();
-    // After an error nothing reloads by itself: «Mostra altri» tries again.
-    else moreObserver?.unobserve(more);
-    avvisa(errore.message, !errore.pageIgnored);
-  } finally {
-    more.classList.remove("in-corso");
+async function searchSite(text, button) {
+  const opened = performance.now();
+  // A new search drops the game still being opened.
+  richiesta++;
+  stopCountdown();
+  avvisa(OPENING);
+  const answer = personal.site.pick(urlRicerca(text));
+  // With the focus in the field, Android would bring the keyboard back over the list when the site closes.
+  if (contesto.android && document.activeElement === field) searchButton.focus();
+  const step = siteStep(await answer.catch((error) => ({ error })), button.textContent);
+  if (step.kind === "ignore") return;
+  if (step.searched) {
+    lastSearch = text;
+    // The app counts the opening as a request to the site: so does the wait of the next one.
+    coda.noteRequest(performance.now() - opened);
+    drawReturn();
   }
+  if (step.kind === "open") openFromSite(step.url, text);
+  else if (step.kind === "say" && document.body.dataset.vista === "lista") avvisa(step.text, true);
+  // On Linux the skill stays usable meanwhile: another message may have taken its place.
+  else if (stato.textContent === OPENING) avvisa("");
 }
 
-function cerca(testo) {
-  scelti = leggiFiltri();
-  return chiedi(`Cerco «${testo}»…`, async (attuale) => {
-    const html = await pagina(urlRicerca(testo, scelti), { priorita: true, anche404: true, utile: attuale });
-    if (html === undefined || !attuale()) return;
-    const { filtri, ...ricerca } = leggiRicerca(html);
-    // Gli elenchi dei filtri si sostituiscono solo se il sito li ha mandati.
-    for (const [, elenco] of CAMPI) if (filtri[elenco].length) elenchi = { ...elenchi, [elenco]: filtri[elenco] };
-    disegnaFiltri();
-    salvaImpostazioni({ elenchi, filtri: scelti }).catch(() => {});
-    ultimaRicerca = { testo, filtri: scelti, ...ricerca };
-    mostraRisultati();
-    searchCovers?.load(ultimaRicerca.risultati);
+/** A game touched in the site: from the list, whatever the user was looking at, to its sheet. */
+function openFromSite(link, text) {
+  document.querySelector("dialog.finestra[open]")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+  if (document.body.dataset.vista === "lista") avvisa("");
+  else apriLista();
+  // What the user wrote in the meantime stays.
+  if (field.value.trim() === text) field.value = "";
+  drawReturn();
+  return chiedi("Apro la scheda…", async (attuale) => {
+    try {
+      const counting = (ms) => attuale() && startCountdown(ms);
+      counting(await coda.userWait());
+      const page = await gamePage(link, { onWait: counting, utile: attuale });
+      if (!page || !attuale()) return;
+      const doc = parsePage(page.html);
+      await apriScheda(readGame(doc, link), apriLista, null, null, ["torna-ricerca", "cerca-sito"], { ...page, doc });
+    } finally {
+      if (attuale()) stopCountdown();
+    }
   });
 }
 
@@ -775,7 +672,7 @@ const shownCover = (key) => [...vista.querySelectorAll("img.copertina.grande[src
 
 /** The top of a game sheet: cover, title (where the focus goes, «titolo») and the lines below it. */
 function sheetHeader(titolo, key, ...righe) {
-  const cover = sheetCover({ saved: covers.get(key), search: searchCovers?.get(key), shown: shownCover(key) });
+  const cover = sheetCover({ saved: covers.get(key), shown: shownCover(key) });
   const copertina = showCover(el("img", { className: "copertina grande", alt: "" }), cover);
   // A cover that arrives while the sheet is open fills this frame (copertine.onChange).
   if (key) copertina.dataset.cover = key;
@@ -887,7 +784,7 @@ function leaveSheet() {
   stopChipTimer();
 }
 
-/** A platform of the site's «Platforms» row, as a game of the results. */
+/** A platform of the site's «Platforms» row, as a game chosen in the site (readGame). */
 const gameOfRow = (f, p) => ({ id: null, titolo: f.titolo, pagina: p.pagina, tipo: f.tipo, piattaforma: { id: p.id, nome: p.nome }, immagine: null });
 const rowOf = (f, key) => f.riga.find((p) => pageKey(p.pagina) === key);
 const nameOfRow = (f, key) => rowOf(f, key)?.breve ?? "";
@@ -952,32 +849,40 @@ const savedOf = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
 /** «PS4», «PS4 e PS5», «PC, PS4 e PS5». */
 
 /**
+ * A game's page for a request of the user (5 seconds). An update of the list that has it queued
+ * or on its way gives it (`fromList`), instead of asking again, and saves its prices (SPEC 1.2.5,
+ * decision 7); without it, or if it ends without the page, the page is asked as any other.
+ * `null` if, at its turn, it is no longer wanted.
+ */
+async function gamePage(link, { onWait, onStart, utile }) {
+  const queued = aggiornatore.waitForPage(link, { onDepart: onStart, wanted: utile });
+  const updated = queued ? await queued : undefined;
+  if (updated !== undefined) return { html: updated, fromList: true };
+  if (queued && !utile()) return null;
+  const html = await retryOnPace(() => pagina(link, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
+  return html === undefined ? null : { html, fromList: false };
+}
+
+/**
  * Reads a platform's page for the open sheet `f`: a request of the user (5 seconds). The
- * prices of the list's entry for that page are saved too. `gioco`: a game as in the results;
+ * prices of the list's entry for that page are saved too. `gioco`: a game as readGame gives it;
  * for a platform of the row its id is `null` and comes from the page. `null` if, at its turn,
  * the sheet is no longer on screen. `onStart`: the request leaves (see `pagina`, `onDepart`).
+ * `given`: the page already read (gamePage, with its `doc`), for a game chosen in the site.
  */
-async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => foglio === f } = {}) {
+async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => foglio === f, given = null } = {}) {
   const key = pageKey(gioco.pagina);
   if (!key || f.lette.has(key) || f.carico.has(key)) return null;
   f.carico.set(key, shortName(gioco.piattaforma));
   f.falliti.delete(key);
   if (foglio === f) ridisegna();
   try {
-    // An update of the list has this page queued or on its way: the sheet waits for it instead
-    // of asking again, and the update saves its prices (SPEC 1.2.5, decision 7). Without it, or
-    // if it ends without the page, the sheet asks as before.
-    const queued = aggiornatore.waitForPage(gioco.pagina, { onDepart: onStart, wanted: utile });
-    let html = queued ? await queued : undefined;
-    const fromList = html !== undefined;
-    if (!fromList) {
-      if (queued && !utile()) return null;
-      html = await retryOnPace(() => pagina(gioco.pagina, { priorita: true, utile, onDepart: onStart }), { onWait, still: utile });
-    }
-    if (html === undefined) return null;
+    const read = given ?? (await gamePage(gioco.pagina, { onWait, onStart, utile }));
+    if (!read) return null;
+    const { html, fromList } = read;
     const prodotto = leggiProdotto(html);
     // The page as a document only when its «Platforms» row or its product id is still needed.
-    let doc;
+    let { doc } = read;
     const page = () => (doc ??= parsePage(html));
     if (!f.riga.length) f.riga = readPlatforms(page(), gioco.pagina);
     const id = Number.isSafeInteger(gioco.id) ? gioco.id : readProductId(page());
@@ -1433,7 +1338,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     await Promise.all(presenti.filter((v) => v.id !== documento.id).map((v) => desideri.delete(v.id)));
     // A game new to the list has the cover of this platform, whichever the sheet opened on.
     if (!blocco.length) setSheetCover(f, coverKey(documento.dati));
-    // The cover the sheet has (the search's, or one it asked for) goes with the game, before
+    // The cover the sheet has (one it asked for) goes with the game, before
     // the buttons come back; without one, it is asked for.
     if (!(await keepSheetCover(f).catch(() => true))) askSheetCover(f);
     if (ancoraQui()) avvisa([nota, done].filter(Boolean).join(" "));
@@ -1608,24 +1513,20 @@ const latestSaved = (dati) =>
  * Opens a game's sheet by reading its page, then the pages of its other platforms in the
  * list. `salvato`: the list document, when the game comes from the list; the sheet shows it
  * at once while the page arrives. `ritorno`: the focus key of the row it was opened from, or a
- * list of keys, the first still on the page taking the focus back.
+ * list of keys, the first still on the page taking the focus back. `given`: the page already
+ * read, for a game chosen in the site: its data come from there (readGame).
  */
-function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`) {
+function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, ritorno = `apri:${gioco.pagina}`, given = null) {
   const f = nuovoFoglio(gioco, indietro, ritorno);
   leaveSheet();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
     const saved = salvato ? showSaved(f, gioco, salvato) : null;
     try {
-      // From the results nothing is on screen while the turn comes: the countdown says how
-      // long. If the app's pace refuses the request, it starts again from the app's time
-      // and the request is made once more by itself.
-      const counting = (ms) => !saved && attuale() && ms >= 500 && startCountdown(gioco.titolo, ms);
-      counting(await coda.userWait());
-      const letta = await leggiPiattaforma(f, gioco, { onWait: counting, utile: () => foglio === f && attuale() });
+      const letta = await leggiPiattaforma(f, gioco, { utile: () => foglio === f && attuale(), given });
       if (!letta || !attuale() || foglio !== f) return;
       const { prodotto } = letta;
-      // From the results, the game's platforms already in the list are known only now, from
+      // From the site, the game's platforms already in the list are known only now, from
       // the «Platforms» row of the page: the sheet takes the title and the cover of their row.
       const blocco = bloccoDel(f);
       if (blocco.length) {
@@ -1655,8 +1556,6 @@ function apriScheda(gioco, indietro, edizioneVoluta = null, salvato = null, rito
       if (foglio === f) ridisegna();
       if (saved && attuale()) saved.failed(errore, () => apriScheda(gioco, indietro, edizioneVoluta, latestSaved(salvato), ritorno));
       throw errore;
-    } finally {
-      if (attuale()) stopCountdown();
     }
   });
 }
@@ -2708,7 +2607,9 @@ function disegnaLista() {
   strumenti.aggiorna(tutti.length);
   if (!visibili.length) {
     testaLista.replaceChildren();
-    corpoLista.replaceChildren(el("p", { className: "nota", textContent: "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno." }));
+    corpoLista.replaceChildren(el("p", { className: "nota", textContent: canSearch
+      ? "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno."
+      : "La lista è vuota. Puoi riempirla con «Importa i dati», in «Altre azioni»." }));
     return;
   }
   const tempi = tempiTitoli();
@@ -2810,7 +2711,7 @@ function sheetCoverPage(f) {
 /**
  * The cover of the sheet's game, once a page's prices arrived: asked when there is no valid
  * saved one, or when the page indicates another image than its reference; the one the sheet
- * already has (the search's) is not asked again (copertine.js, sheetCoverStep). The saved
+ * already has is not asked again (copertine.js, sheetCoverStep). The saved
  * cover is read here, not from `covers`: one written a moment ago may not be there yet.
  */
 async function askSheetCover(f) {
@@ -2819,7 +2720,7 @@ async function askSheetCover(f) {
   if (!coverRequests || !key || !page) return;
   try {
     const saved = (await copertine.get(key))?.data;
-    const memory = f.coverDoc?.dataUrl ?? searchCovers?.get(key);
+    const memory = f.coverDoc?.dataUrl;
     const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
     if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
     else if (step === "memory" && inList(key)) await keepSheetCover(f, saved);
@@ -2841,7 +2742,7 @@ function setSheetCover(f, key) {
 
 /**
  * A game of the sheet put in the list: the cover the sheet has in memory is saved, without
- * another request (the one it asked for, or the search's from the CDN redrawn small), with the
+ * another request (the one it asked for), with the
  * page's image as its reference, unless one is saved. Whether the game has a cover now.
  */
 async function keepSheetCover(f, saved) {
@@ -2850,8 +2751,7 @@ async function keepSheetCover(f, saved) {
   if (!key || !page) return false;
   // `saved`: the document just read by the caller, when there is one.
   if (validCover(saved !== undefined ? saved : (await copertine.get(key))?.data)) return true;
-  const search = searchCovers?.get(key);
-  const doc = f.coverDoc ?? (search ? await redrawCover(search) : null);
+  const doc = f.coverDoc;
   if (doc) await copertine.put(key, { ...doc, fonte: page });
   return Boolean(doc);
 }
@@ -2916,13 +2816,12 @@ copertine.onChange(async () => {
 
 /**
  * One step back inside the skill (back.js): a dialog of the skill closes as «Annulla», a
- * game sheet goes back where it came from, the results go to the list. `false` on the list.
+ * game sheet goes back where it came from. `false` on the list.
  */
 function tornaIndietro() {
   const dialog = document.querySelector("dialog.finestra[open]");
   const step = backStep({ view: document.body.dataset.vista, dialogOpen: Boolean(dialog) });
   if (step === "dialog") dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-  else if (step === "results") apriLista();
   else if (step === "sheet") ritornoScheda();
   return step !== null;
 }
@@ -2936,13 +2835,18 @@ document.addEventListener("keydown", (evento) => {
   if (tornaIndietro()) evento.preventDefault();
 });
 
-$("cerca").addEventListener("submit", (evento) => {
-  evento.preventDefault();
-  const testo = $("testo").value.trim();
-  if (testo) cerca(testo);
-});
+if (canSearch) {
+  $("cerca").addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    const text = field.value.trim();
+    if (text) searchSite(text, searchButton);
+  });
+  returnButton.addEventListener("click", () => searchSite(lastSearch, returnButton));
+  field.addEventListener("input", drawReturn);
+} else {
+  $("cerca").replaceWith(el("p", { id: "cerca", className: "nota", textContent: NO_SITE }));
+}
 
-disegnaFiltri();
 apriLista();
 // Si riaggiornano da soli i prezzi più vecchi di 12 ore e quelli che non valgono più per
 // chi compra (un altro paese, altri segni sui negozi). The queue keeps 5

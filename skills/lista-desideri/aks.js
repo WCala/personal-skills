@@ -86,12 +86,6 @@ export function immagineFidata(src) {
   return url.origin === IMMAGINI || delBlog ? url.href : null;
 }
 
-/** Only an image of the CDN: the search covers, asked all together, stay out of www's pace. */
-export function cdnImage(src) {
-  const url = indirizzo(src);
-  return url && url.origin === IMMAGINI ? url.href : null;
-}
-
 // ---- Ricerca ----------------------------------------------------------------
 
 const voce = (id, nome) => ({ id: String(id), nome: String(nome ?? id) });
