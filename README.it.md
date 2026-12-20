@@ -203,6 +203,7 @@ skill, 20 MB per file, 60 MB in tutto.
 | `permissions` | no | `net` (rete). `notifications` è accettato ma non ancora attivo. L'archivio privato non richiede permessi. |
 | `net.allow` | con `net` | Gli host raggiungibili, ciascuno per intero, come nomi in minuscolo con almeno un punto: niente indirizzi IP, niente `*.` (sotto molti nomi chiunque può aprire un sito), nessun nome di questa macchina o della rete di casa (`localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, con o senza il punto finale: l'app non li raggiunge). Non ammesso senza il permesso `net`. Se la tua skill aveva `*.example.com`, elenca gli host che usa (`www.example.com`, `api.example.com`): una copia già installata perde il modello, o il nome della rete di casa, e tiene gli altri host. |
 | `net.pace` | con `net` | Il ritmo che la skill tiene con un sito: `{ "example.com": 5 }` vuol dire almeno 5 secondi tra due sue richieste a `example.com` o a un suo sottodominio. Un dominio semplice in minuscolo (senza `*.`, mai un nome della rete di casa), secondi interi da 1 a 60, al massimo 8 domini, mai un dominio dentro un altro. Vedi «Rete» qui sotto. |
+| `site` | con `net` | I siti che la skill può aprire dentro l'app, e le pagine il cui indirizzo torna a lei: `{ "hosts": [...], "picks": [...] }`. Vedi «Aprire un sito dentro l'app» qui sotto. Dall'app 0.1.7: vuole `minAppVersion` almeno `"0.1.7"`, altrimenti il manifest si rifiuta. |
 | `platforms` | no | Vuoto o assente = tutte. Valori: `windows`, `linux`, `macos`, `android`. L'app non installa una skill su una piattaforma che non elenca. |
 | `provides` | no | Dati che la skill offrirà ai connettori, in sola lettura: `[{ "id": "…", "description": "…" }]`. Non ancora usato. |
 | `requires` | no | Solo per i connettori: le skill di cui leggono i dati. |
@@ -679,6 +680,83 @@ await personal.app.openExternal("https://www.example.com/product/42");
   apertura di seguito»). Chiamalo solo in risposta a un tocco dell'utente.
 - Se l'utente lascia la skill mentre la richiesta è aperta, vale come un rifiuto.
 
+### Aprire un sito dentro l'app
+
+Dall'app 0.1.7, su Linux e su Android 9 o successivi. L'utente naviga un sito in una vista
+dell'app, e la skill riceve l'indirizzo della prima pagina che apre tra quelle dichiarate:
+per esempio, l'utente cerca sul sito e la tua skill riceve il prodotto che ha scelto.
+
+```json
+"permissions": ["net"],
+"net": { "allow": ["www.example.com"] },
+"site": {
+  "hosts": ["www.example.com"],
+  "picks": ["https://www.example.com/product/*"]
+},
+"minAppVersion": "0.1.7"
+```
+
+```js
+button.hidden = true;
+await personal.ready();
+button.hidden = !personal.supports("site");
+
+button.addEventListener("click", async () => {
+  try {
+    const result = await personal.site.pick("https://www.example.com/search?q=lamp");
+    if (result.outcome === "picked") showProduct(result.url);
+    // altrimenti { outcome: "closed", reason }: l'utente è tornato senza scegliere
+  } catch (e) {
+    if (e.code === "gesture") say("Tocca di nuovo per aprire il sito.");
+  }
+});
+```
+
+**Nel manifest**
+
+- `hosts`: da 1 a 4 host, scritti per intero, ciascuno anche in `net.allow`.
+- `picks`: da 1 a 8 schemi `https://host/percorso`, fino a 200 caratteri, su uno di quegli
+  host, senza `?` né `#`. `*` sta per uno o più caratteri dentro una parte del percorso: non
+  prende mai una `/`. Le maiuscole contano; una `/` alla fine no.
+- L'app li mostra tutti e due all'installazione. Un aggiornamento che aggiunge un host o uno
+  schema, o ne cambia uno, aspetta il sì dell'utente.
+
+**L'indirizzo che apri** deve essere https, su uno degli `hosts`, fino a 2048 caratteri, e non
+deve essere già una scelta.
+
+**Che cosa torna**
+
+| `outcome` | Con | Quando |
+| --- | --- | --- |
+| `picked` | `url` | L'utente è arrivato a una pagina tra i `picks`. L'indirizzo è senza `?…` e senza `#…`: possono portare codici di sessione. |
+| `closed` | `reason: "button"` | L'utente ha chiuso la vista. |
+| `closed` | `reason: "back"` | Solo Android: Indietro dalla prima pagina. |
+| `closed` | `reason: "left"` | La pagina è andata su un altro dominio. I sottodomini dello stesso dominio vanno bene. |
+| `closed` | `reason: "failed"` | La vista è finita da sé: per esempio, su Android l'utente è uscito dall'app ed è rientrato dalla sua icona. |
+
+Controlla l'indirizzo come ogni altra cosa che arriva da fuori: dove portano le pagine lo
+decide il sito. Una scelta conta solo dopo che l'utente ha toccato la pagina o ci ha scritto:
+dove il sito manda la pagina da sé, la pagina si vede e non torna nulla.
+
+**Quando l'app rifiuta**, l'errore ha un `code`:
+
+| `code` | Quando |
+| --- | --- |
+| `permission` | L'host non è in `site.hosts`. |
+| `address` | L'indirizzo non segue le regole qui sopra. |
+| `gesture` | L'utente non ha toccato la skill subito prima. Chiama `pick` direttamente nel gestore di un tocco. Chiedi un altro tocco, non riprovare da solo. |
+| `busy` | C'è già un sito aperto: uno alla volta. |
+| `unavailable` | Non su questo dispositivo: Windows, Android prima della 9, o un sistema Linux dove il motore web non può isolare il sito. |
+
+- La skill non vede mai la pagina, il suo contenuto, i suoi cookie né gli altri indirizzi
+  visitati. L'app non aggiunge nulla alla pagina. Il sito non ha scaricamenti, file,
+  fotocamera, microfono, posizione, notifiche né schermo intero.
+- I cookie dei siti restano sul dispositivo, separati dai dati delle skill, in un posto solo
+  per tutte le skill: chi è entrato in un sito da una skill ci risulta entrato anche da
+  un'altra. «Cancella i dati dei siti», nelle Impostazioni dell'app, li cancella.
+- Aprire un sito segna il ritmo del suo dominio (`net.pace`) come una richiesta fatta adesso;
+  ciò che l'utente naviga poi non lo segue.
+
 ### Paese
 
 ```js
@@ -762,6 +840,11 @@ e mostra tutte le voci in una pagina: una skill che li usa lì funziona lo stess
 lì la voce è una voce normale. Per questo `scope` vuole `minAppVersion` 0.1.6: le app dalla
 0.1.4 alla 0.1.5 non installano quella versione. Le app fino alla 0.1.3 ignorano anche
 `minAppVersion`: per loro la voce è normale, si sincronizza ed entra nel backup.
+
+`site`, `personal.site` e `personal.supports` sono arrivati con la 0.1.7. Un'app prima della
+0.1.7 ignora `site` nel manifest; dalla 0.1.4 alla 0.1.6 non installa quella versione, per
+`minAppVersion`. Le app fino alla 0.1.3 la installano: se la tua skill deve funzionare anche
+lì, controlla `typeof personal.supports === "function"` prima di chiamarlo.
 
 ## Che cosa una skill non può fare, e perché
 
