@@ -6,12 +6,12 @@ il negozio ufficiale e con i negozi che preferisci.
 
 **La 1.2.0 riparte da zero.** Aggiornando da una versione precedente la lista, le copertine
 e le impostazioni della skill si azzerano: l'app te lo chiede prima di aggiornare, e finché
-non dici di sì resta la versione che hai. Serve Personal 0.1.6 o più recente.
+non dici di sì resta la versione che hai. Serve Personal 0.1.7 o più recente.
 
 ## Cosa fa
 
-- Cerca un gioco per titolo, con i filtri del sito: piattaforma, tipo, genere, giocatori.
-  Arrivando in fondo ai risultati carica i 24 successivi; da tastiera c'è «Mostra altri».
+- Cerca un gioco per titolo **sul sito, dentro l'app**: «Cerca» apre la ricerca di Allkeyshop,
+  con i suoi filtri e le sue pagine. Tocca un gioco e torni alla sua scheda (vedi «La ricerca»).
 - Per ogni gioco mostra l'offerta più economica che puoi usare, da quale negozio arriva e
   quanto risparmi rispetto al negozio ufficiale (Steam, PS Store…). Un bottone mostra tutti
   gli altri prezzi.
@@ -34,16 +34,30 @@ non dici di sì resta la versione che hai. Serve Personal 0.1.6 o più recente.
   più di 12 ore, oppure quando lo chiedi tu. Nella lista cerchi, ordini e filtri (vedi «La
   lista»).
 - Aprendo un gioco della lista mostra subito i prezzi salvati, mentre legge quelli di adesso.
-  Aprendone uno dai risultati, se il sito chiede di aspettare, dice quanti secondi mancano
-  («Apro Elden Ring tra 3 s…»).
-- La freccia in alto e il tasto Indietro tornano alla pagina precedente: dalla scheda di un
-  gioco ai risultati della ricerca (gli stessi, senza rifarla) o alla lista, dai risultati
-  alla lista. Dalla lista si torna alla Home dell'app. Da tastiera, Esc fa lo stesso.
+  Aprendone uno appena scelto nel sito, se c'è da aspettare, dice quanti secondi mancano
+  («Apro la scheda tra 3 s…»).
+- La freccia in alto e il tasto Indietro tornano dalla scheda di un gioco alla lista, e dalla
+  lista alla Home dell'app. Da tastiera, Esc fa lo stesso.
 - Apre l'offerta nel browser, con il coupon già nel link. L'app ti chiede conferma ogni volta.
 
 I prezzi sono una fotografia del momento in cui sono stati letti: prima di comprare
 controlla sempre sulla pagina del sito. La scheda di ogni gioco ha il bottone «Apri la pagina
 su Allkeyshop».
+
+## La ricerca
+
+- Scrivi un titolo e tocca «Cerca», o premi Invio: si apre Allkeyshop dentro l'app, già sulla
+  ricerca. Da lì navighi tu, come in un browser. Su un computer il sito è in una finestra a parte.
+- Quando tocchi un gioco il sito si chiude e la skill apre la sua scheda, da cui lo aggiungi alla
+  lista. Alla skill torna solo l'indirizzo di quella pagina: non vede che cosa guardi o scrivi
+  nel sito.
+- Tornando alla lista c'è «Torna alla ricerca»: riapre la prima pagina dell'ultima ricerca. Il testo
+  resta solo in memoria, finché la skill è aperta.
+- La X e il tasto Indietro chiudono il sito e non cambiano nulla.
+- Alcune pagine (per esempio per PS3 o Xbox 360) la skill non le sa leggere: lo dice, e
+  non aggiunge nulla.
+- Se sul dispositivo l'app non può aprire il sito, al posto della ricerca c'è una frase che lo
+  dice. La lista e i suoi prezzi funzionano lo stesso.
 
 ## I tipi di offerta
 
@@ -234,22 +248,25 @@ Le trovi nelle Impostazioni dell'app, alla voce «Lista desideri»:
 
 Il permesso serve per due soli siti:
 
-- `www.allkeyshop.com`: le pagine di ricerca e dei prodotti, da cui legge i prezzi, le
-  copertine dei giochi che apri e i link delle offerte che apri nel browser;
-- `cdn.allkeyshop.com`: le copertine dei risultati della ricerca.
+- `www.allkeyshop.com`: le pagine dei giochi, da cui legge i prezzi, le copertine dei giochi che
+  apri e i link delle offerte che apri nel browser;
+- `cdn.allkeyshop.com`: le copertine dei giochi, se la pagina di un gioco le indica lì.
+
+Un permesso a parte, «Aprire nell'app il sito www.allkeyshop.com», serve per la ricerca. Lì è il sito
+a caricare le sue pagine, e tiene i suoi cookie su questo dispositivo, separati dai dati della
+skill: li cancelli dalle Impostazioni dell'app, con «Cancella i dati dei siti».
 
 La skill rispetta le regole che il sito dà ai programmi automatici per le sue pagine: una
 richiesta alla volta, mai più di una ogni 5 secondi, solo le pagine consentite e i link delle
-offerte lasciati intatti (le copertine della ricerca, dal cdn, arrivano invece tutte insieme:
-vedi sotto). Per questo una ricerca fatta subito dopo un'altra aspetta qualche secondo,
-e i risultati arrivano 24 alla volta: per restringere usa un titolo più preciso o i filtri.
+offerte lasciati intatti. Anche aprire il sito per una ricerca conta: se un'altra pagina è appena
+stata letta il sito si apre dopo qualche secondo, e così la scheda di un gioco scelto subito.
 Le richieste che partono da sole (l'aggiornamento dei prezzi, la copertina di un gioco che
 apri) aspettano di più: almeno 10 secondi dall'ultima, più qualche secondo a caso, perché
 anche il telefono e il computer di casa chiedono allo stesso sito. Lo stesso vale per i prezzi
 di una riga che aggiorni tu («Aggiorna» o lo swipe), che però passano davanti a quelli
 automatici, nell'ordine in cui li chiedi, e la riga dice «Aggiorno…»; restano a 5 secondi, e
 passano davanti a tutto, solo le pagine che aspetti sullo schermo: la scheda di un gioco, i
-bottoni delle sue piattaforme, la ricerca. Se apri un gioco la cui pagina è già in coda per
+bottoni delle sue piattaforme. Se apri un gioco la cui pagina è già in coda per
 l'aggiornamento, la scheda aspetta quella invece di chiederla di nuovo. Dall'app 0.1.3 anche l'app
 tiene i 5 secondi tra le pagine di `www.allkeyshop.com` (`net.pace` nel manifest).
 
@@ -257,23 +274,17 @@ La skill non mette nella pagina immagini prese dal sito: le chiede all'app, che 
 La copertina di un gioco la chiede solo quando ne apri la scheda, dopo i prezzi, e mai dalla
 lista: una volta, e di nuovo solo se la pagina del gioco indica un'altra immagine. La ridisegna
 (al massimo 320 px sul lato più lungo) e la salva se il gioco è in lista; se esci dalla scheda
-di un gioco che non è in lista prima che arrivi, non la chiede più. Aggiungendo un gioco dalla
-ricerca salva la copertina arrivata con i risultati, senza chiederla di nuovo. Quelle dei risultati di una ricerca arrivano tutte insieme da `cdn.allkeyshop.com`
-(che non aspetta i 5 secondi: è fuori da `net.pace`) e restano in memoria da una ricerca
-all'altra finché la skill è aperta, senza salvarle: rifacendo una ricerca non si chiedono di
-nuovo. Al massimo 120: oltre, le più vecchie escono, e quei risultati restano con il riquadro
-vuoto fino alla prossima apertura della skill. Un risultato con la copertina sulle pagine del blog resta con il
-riquadro vuoto, per non togliere turni alle pagine. Con un'app più vecchia della 0.1.3 le copertine non ci sono.
+di un gioco che non è in lista prima che arrivi, non la chiede più.
 
 ## Dove finiscono i dati
 
 La lista resta nell'archivio dell'app, nello spazio riservato a questa skill, con le
 copertine dei giochi in lista (raccolta `covers`, una per prodotto, al massimo 24 KB), con
 i nomi dei negozi di chiavi incontrati (raccolta `negozi`, uno per negozio) e con l'ordine
-della lista e i filtri dell'ultima ricerca (raccolta `impostazioni`). Al
-sito arrivano il titolo che cerchi con i filtri scelti, le richieste delle pagine dei giochi
+della lista (raccolta `impostazioni`). Al sito arrivano ciò che cerchi e fai nelle
+sue pagine, le richieste delle pagine dei giochi
 che apri o che hai in lista (per aggiornarne i prezzi), quelle delle copertine dei giochi che
-apri, una volta ciascuna (di nuovo solo se il sito cambia l'immagine), e quelle delle copertine dei risultati di ogni ricerca.
+apri, una volta ciascuna (di nuovo solo se il sito cambia l'immagine).
 
 <!-- personal:end -->
 
@@ -350,16 +361,18 @@ prima (`dal`, `ufficialeCentesimi`).
   prodotto di una pagina) e il `gruppo` delle voci.
 - `ordine.js`: la lista com'è mostrata: un blocco per gioco, ricerca, filtri e ordine.
 - `costo.js`: il costo della lista, una piattaforma per gioco, e la scelta «Nel totale».
+- `sito.js`: la ricerca nel sito: che cosa fare di ciò che torna, quando c'è «Torna alla ricerca».
 - `back.js`: dove porta «Indietro» dentro la skill.
 - `gesti.js`: tocco, presa e swipe su una riga della lista, a stati, senza DOM.
 - `annulla.js`: la rimozione da annullare: il tempo che resta, le pause, i testi, che cosa rimettere.
 - `titolo.js`: dove sta il titolo di una riga, di fianco ai prezzi o sopra, e se scorre.
 - `app.js`: l'interfaccia.
 
-Serve Personal 0.1.6 (`minAppVersion` nel manifest), per l'impostazione a segni
+Serve Personal 0.1.7 (`minAppVersion` nel manifest), per la ricerca nel sito (`site` e
+`personal.site.pick`), l'impostazione a segni
 (`personal.settings.setOptions`, dalla 0.1.4), l'impostazione del dispositivo
 (`"scope": "device"` di `swipe-lista`) e la pagina «Negozi» (`settingsPages`): un'app più
-vecchia non installa e non aggiorna la 1.2.4, e tiene la versione che ha.
+vecchia non installa e non aggiorna la 1.2.6, e tiene la versione che ha.
 
 Se il sito cambia la forma delle sue pagine, la skill lo dice («La pagina di Allkeyshop è
 cambiata») e la lista conserva gli ultimi prezzi letti.
