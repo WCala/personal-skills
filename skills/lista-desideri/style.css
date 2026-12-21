@@ -50,15 +50,20 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 /* Ricerca (SPEC-004): in the list the bar stays at the bottom of the frame, inside the safe
-   areas, with «Torna alla ricerca» above the field. In the sheet it is hidden (below). */
+   areas, with «Torna alla ricerca» above the field. In the sheet it is hidden (below). The band
+   is transparent (decision 5): only the field and the buttons show, each filled as everywhere,
+   with a light shadow over the rows behind; a touch between them goes to the row it sees. */
 body[data-vista="lista"] form#cerca {
   position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
   display: flex; flex-direction: column; gap: 8px;
   padding: 10px max(12px, env(safe-area-inset-right, 0px), calc((100vw - 42rem) / 2 + 1.25rem))
            calc(10px + env(safe-area-inset-bottom, 0px))
            max(12px, env(safe-area-inset-left, 0px), calc((100vw - 42rem) / 2 + 1.25rem));
-  background: #fff; border-top: 1px solid var(--linea);
-  box-shadow: 0 -6px 20px color-mix(in srgb, var(--inchiostro) 7%, transparent);
+}
+body[data-vista="lista"] form#cerca, body[data-vista="lista"] form#cerca .riga { pointer-events: none; }
+body[data-vista="lista"] form#cerca :is(input, button) {
+  pointer-events: auto;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--inchiostro) 18%, transparent);
 }
 #torna-ricerca { order: -1; align-self: flex-start; margin: 0; padding: 0.45rem 1rem; font-size: 0.9375rem; }
 /* On Android the keyboard covers the bottom of the frame, and the frame does not get shorter:
@@ -66,8 +71,6 @@ body[data-vista="lista"] form#cerca {
 body.barra-in-alto[data-vista="lista"] form#cerca {
   top: 0; bottom: auto;
   padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px;
-  border-top: 0; border-bottom: 1px solid var(--linea);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--inchiostro) 7%, transparent);
 }
 /* Room under the list, and under the scroll for the focus (2.4.11), for the bar and «Annulla». */
 body[data-vista="lista"] main { padding-bottom: calc(var(--barra-alto, 0px) + var(--annulla-alto, 0px) + 1.5rem); }
