@@ -572,6 +572,8 @@ const returnButton = $("torna-ricerca");
 let lastSearch = "";
 /** Without it (an old Android, a Linux that cannot isolate the site) there is no search, and the bar says so. */
 const canSearch = personal.supports?.("site") === true;
+// On Android the search bar goes to the top of the frame while the field has the focus (below).
+const onTop = (on) => document.body.classList.toggle("barra-in-alto", on && contesto.android);
 /** Where the focus goes when nothing in the list can take it: the bar, or the note in its place. */
 const topFocus = canSearch ? field : el("p", { id: "cerca", className: "nota", textContent: NO_SITE, tabIndex: -1 });
 
@@ -595,7 +597,7 @@ async function searchSite(text, button) {
   // With the focus in the field, Android would bring the keyboard back over the list when the site closes.
   if (contesto.android && document.activeElement === field) searchButton.focus();
   // The touch is over: the bar at the top goes back down while the site opens.
-  document.body.classList.remove("barra-in-alto");
+  onTop(false);
   const step = siteStep(await answer.catch((error) => ({ error })), button.textContent);
   if (step.kind === "ignore") return;
   if (step.searched) {
@@ -625,7 +627,7 @@ function openFromSite(link, text) {
       const address = savedPage(lista, link);
       const page = await gamePage(address, { onWait: counting, utile: attuale });
       if (!page || !attuale()) return;
-      await apriScheda(readGame(page.doc(), address), { ritorno: ["torna-ricerca", "cerca-sito"], given: page, dalSito: true });
+      await apriScheda(readGame(page.doc(), address), { ritorno: ["torna-ricerca", "cerca-sito"], given: page });
     } finally {
       if (attuale()) stopCountdown();
     }
@@ -1518,11 +1520,11 @@ const latestSaved = (dati) =>
  * list. `salvato`: the list document, when the game comes from the list; the sheet shows it
  * at once while the page arrives. `ritorno`: the focus key of the row it was opened from, or a
  * list of keys, the first still on the page taking the focus back. `given`: the page already
- * read, for a game chosen in the site: its data come from there (readGame). `dalSito`: the game
- * was chosen in the site (its cover is asked ahead of the automatic ones if it is not in the list).
+ * read, for a game chosen in the site: its data come from there (readGame), and its cover is asked
+ * ahead of the automatic ones if it is not in the list.
  */
-function apriScheda(gioco, { edizioneVoluta = null, salvato = null, ritorno, given = null, dalSito = false }) {
-  const f = nuovoFoglio(gioco, ritorno, dalSito);
+function apriScheda(gioco, { edizioneVoluta = null, salvato = null, ritorno, given = null }) {
+  const f = nuovoFoglio(gioco, ritorno, given !== null);
   leaveSheet();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
@@ -2864,7 +2866,6 @@ if (canSearch) {
   // «Annulla» expires) does not raise it: no keyboard comes with it. The bar stays at the top
   // while a touch moves the focus from the field to «Cerca», or the touch would end where the
   // button no longer is; it goes down when the search starts (searchSite).
-  const onTop = (on) => document.body.classList.toggle("barra-in-alto", on && contesto.android);
   let fieldTouched = -Infinity;
   field.addEventListener("pointerdown", () => { fieldTouched = performance.now(); });
   field.addEventListener("focus", () => onTop(performance.now() - fieldTouched < 1000));
@@ -2886,9 +2887,9 @@ if (canSearch) {
   });
   // The click comes after the finger is lifted; a touch held long or ended without one goes down
   // a moment after.
-  document.addEventListener("click", () => setTimeout(touchOver), true);
+  document.addEventListener("click", () => { if (touchOutside) setTimeout(touchOver); }, true);
   document.addEventListener("pointercancel", touchOver, true);
-  document.addEventListener("pointerup", () => setTimeout(touchOver, 600), true);
+  document.addEventListener("pointerup", () => { if (touchOutside) setTimeout(touchOver, 600); }, true);
 } else {
   $("cerca").replaceWith(topFocus);
 }

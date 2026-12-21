@@ -107,11 +107,10 @@ const THIS_IMAGE = new Set(["too_large", "not_image"]);
  * ahead of them (`byHand`) when its game is then chosen in the site.
  */
 export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true, outsidePace = () => false }) {
-  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
+  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight, with the
+  // `promote` of the queue for those that wait there (see `accoda` in coda.js).
   const asked = new Set();
-  const pending = new Set();
-  // `promote` of the requests waiting in the queue, by key (see `accoda` in coda.js).
-  const promotions = new Map();
+  const pending = new Map();
   let stopped = false;
   return {
     request(data, { fromSite = false } = {}) {
@@ -119,19 +118,19 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
       const url = trusted(data?.immagine);
       if (stopped || !key || !url) return Promise.resolve();
       if (asked.has(key)) {
-        if (fromSite) promotions.get(key)?.("byHand");
+        if (fromSite) pending.get(key)?.("byHand");
         return Promise.resolve();
       }
       const immediate = fromSite && outsidePace(url);
       if (immediate && !wanted(key)) return Promise.resolve();
       asked.add(key);
-      pending.add(key);
+      pending.set(key, null);
       const turn = immediate
         ? Promise.resolve().then(() => image(url))
         : queue.accoda(() => image(url), {
             byHand: fromSite,
             utile: () => !stopped && wanted(key),
-            onQueued: (promote) => promotions.set(key, promote),
+            onQueued: (promote) => pending.set(key, promote),
           });
       return turn
         .then(async (img) => {
@@ -143,10 +142,7 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
         .catch((error) => {
           if (!THIS_IMAGE.has(error?.code)) stopped = true;
         })
-        .finally(() => {
-          pending.delete(key);
-          promotions.delete(key);
-        });
+        .finally(() => pending.delete(key));
     },
     /** The cover of `key` was dropped (its game removed): it may be asked for again, once the
      * request in the queue, if any, is over (at most one per game). */
