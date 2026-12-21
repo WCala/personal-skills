@@ -2859,18 +2859,36 @@ if (canSearch) {
   // The bar's height, for the room under the list and the place of «Annulla» (style.css).
   const bar = $("cerca");
   new ResizeObserver(() => document.documentElement.style.setProperty("--barra-alto", `${bar.offsetHeight}px`)).observe(bar);
-  // On Android the bar goes to the top while the field has the focus: the keyboard would cover
-  // it. It stays there while a touch moves the focus from the field to «Cerca», or the touch would
-  // end where the button no longer is; it goes down when the search starts (searchSite). A focus
-  // the skill puts back on a button of the bar does not raise it.
+  // On Android the bar goes to the top while the field has the focus the user gave it with a
+  // touch: the keyboard would cover it. A focus the skill gives the field by itself (when
+  // «Annulla» expires) does not raise it: no keyboard comes with it. The bar stays at the top
+  // while a touch moves the focus from the field to «Cerca», or the touch would end where the
+  // button no longer is; it goes down when the search starts (searchSite).
   const onTop = (on) => document.body.classList.toggle("barra-in-alto", on && contesto.android);
-  field.addEventListener("focus", () => onTop(true));
-  bar.addEventListener("focusout", (evento) => { if (!bar.contains(evento.relatedTarget)) onTop(false); });
+  let fieldTouched = -Infinity;
+  field.addEventListener("pointerdown", () => { fieldTouched = performance.now(); });
+  field.addEventListener("focus", () => onTop(performance.now() - fieldTouched < 1000));
   // Android's «Indietro» closes the keyboard and leaves the focus in the field: a touch outside
-  // the bar takes it away, and the bar goes back down.
+  // the bar takes it away. The bar goes down only when that touch is over (its click, or the
+  // scroll it became): going down at once it would land under the finger, and the touch would
+  // end on it instead of on the row.
+  let touchOutside = false;
+  const touchOver = () => {
+    if (!touchOutside) return;
+    touchOutside = false;
+    if (!bar.contains(document.activeElement)) onTop(false);
+  };
+  bar.addEventListener("focusout", (evento) => { if (!touchOutside && !bar.contains(evento.relatedTarget)) onTop(false); });
   document.addEventListener("pointerdown", (evento) => {
-    if (document.body.classList.contains("barra-in-alto") && !bar.contains(evento.target)) document.activeElement.blur();
+    if (!document.body.classList.contains("barra-in-alto") || bar.contains(evento.target)) return;
+    touchOutside = true;
+    document.activeElement.blur();
   });
+  // The click comes after the finger is lifted; a touch held long or ended without one goes down
+  // a moment after.
+  document.addEventListener("click", () => setTimeout(touchOver), true);
+  document.addEventListener("pointercancel", touchOver, true);
+  document.addEventListener("pointerup", () => setTimeout(touchOver, 600), true);
 } else {
   $("cerca").replaceWith(topFocus);
 }
