@@ -100,22 +100,39 @@ const THIS_IMAGE = new Set(["too_large", "not_image"]);
  * trusts, otherwise `null`; `shrink(dataUrl)`; `wanted(key)`: whether the cover is still
  * wanted when its turn comes. One left out at its turn was not asked to the site: it may be
  * asked again. After an error, unless it is about that image alone, no other cover is asked
- * for until the skill opens again: the site may be saying to slow down.
+ * for until the skill opens again: the site may be saying to slow down. A cover asked from the
+ * sheet of a game chosen in the site, not in the list (`fromSite`), goes ahead of the automatic
+ * ones (`byHand`), and leaves at once, outside the queue, if `outsidePace(url)` says its image is
+ * outside the pace of the skill. A cover already waiting in the queue as an automatic one moves
+ * ahead of them (`byHand`) when its game is then chosen in the site.
  */
-export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true }) {
-  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
+export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true, outsidePace = () => false }) {
+  // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight, with the
+  // `promote` of the queue for those that wait there (see `accoda` in coda.js).
   const asked = new Set();
-  const pending = new Set();
+  const pending = new Map();
   let stopped = false;
   return {
-    request(data) {
+    request(data, { fromSite = false } = {}) {
       const key = coverKey(data);
       const url = trusted(data?.immagine);
-      if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
+      if (stopped || !key || !url) return Promise.resolve();
+      if (asked.has(key)) {
+        if (fromSite) pending.get(key)?.("byHand");
+        return Promise.resolve();
+      }
+      const immediate = fromSite && outsidePace(url);
+      if (immediate && !wanted(key)) return Promise.resolve();
       asked.add(key);
-      pending.add(key);
-      return queue
-        .accoda(() => image(url), { utile: () => !stopped && wanted(key) })
+      pending.set(key, null);
+      const turn = immediate
+        ? Promise.resolve().then(() => image(url))
+        : queue.accoda(() => image(url), {
+            byHand: fromSite,
+            utile: () => !stopped && wanted(key),
+            onQueued: (promote) => pending.set(key, promote),
+          });
+      return turn
         .then(async (img) => {
           // Skipped at its turn, or arrived and not kept (`save` says so): it may be asked again.
           if (img === undefined) return asked.delete(key);

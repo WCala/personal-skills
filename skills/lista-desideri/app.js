@@ -11,7 +11,7 @@ import { SECONDI, bottone as testoBottone, pausa, resta, riprendi, rimetti, rimo
 import { backStep } from "./back.js";
 import {
   altriPrezzi, daAggiornare, documentoDesiderio, edizionePredefinita, giocoDaDocumento, inArrivo,
-  immagineFidata, leggiProdotto, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
+  cdnImage, immagineFidata, leggiProdotto, linkOfferta, migliorOfferta, paginaDelSito, prezziPreferiti, prezzoUfficiale,
   riallineata, risparmio, sceltaDi, seguite, SITO, tipiDellaVoce, urlRicerca,
 } from "./aks.js";
 import { percorsoAggiunta } from "./avvisi.js";
@@ -572,6 +572,8 @@ const returnButton = $("torna-ricerca");
 let lastSearch = "";
 /** Without it (an old Android, a Linux that cannot isolate the site) there is no search, and the bar says so. */
 const canSearch = personal.supports?.("site") === true;
+// On Android the search bar goes to the top of the frame while the field has the focus (below).
+const onTop = (on) => document.body.classList.toggle("barra-in-alto", on && contesto.android);
 /** Where the focus goes when nothing in the list can take it: the bar, or the note in its place. */
 const topFocus = canSearch ? field : el("p", { id: "cerca", className: "nota", textContent: NO_SITE, tabIndex: -1 });
 
@@ -594,6 +596,8 @@ async function searchSite(text, button) {
   const answer = personal.site.pick(urlRicerca(text));
   // With the focus in the field, Android would bring the keyboard back over the list when the site closes.
   if (contesto.android && document.activeElement === field) searchButton.focus();
+  // The touch is over: the bar at the top goes back down while the site opens.
+  onTop(false);
   const step = siteStep(await answer.catch((error) => ({ error })), button.textContent);
   if (step.kind === "ignore") return;
   if (step.searched) {
@@ -764,13 +768,13 @@ const parsePage = (html) => new DOMParser().parseFromString(html, "text/html");
  */
 let foglio = null;
 
-function nuovoFoglio(gioco, ritorno) {
+function nuovoFoglio(gioco, ritorno, dalSito = false) {
   // A game already in the list keeps the title and the cover of its row (ordine.js), whichever
   // platform the sheet opens on.
   const blocco = inGroup(lista, findGroup(lista, gioco.id, [gioco.pagina]));
   const primo = blocco.length ? addedFirst(blocco).data : { titolo: gioco.titolo, prodotto: gioco.id };
   const f = {
-    titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), ritorno,
+    titolo: primo.titolo, tipo: gioco.tipo, prodotto: gioco.id, copertina: coverKey(primo), ritorno, dalSito,
     riga: [], lette: new Map(), carico: new Map(), falliti: new Map(), edizioni: new Map(), attuale: null, tipi: null, voluta: null,
   };
   f.chips = chipQueue(f);
@@ -1516,10 +1520,11 @@ const latestSaved = (dati) =>
  * list. `salvato`: the list document, when the game comes from the list; the sheet shows it
  * at once while the page arrives. `ritorno`: the focus key of the row it was opened from, or a
  * list of keys, the first still on the page taking the focus back. `given`: the page already
- * read, for a game chosen in the site: its data come from there (readGame).
+ * read, for a game chosen in the site: its data come from there (readGame), and its cover is asked
+ * ahead of the automatic ones if it is not in the list.
  */
 function apriScheda(gioco, { edizioneVoluta = null, salvato = null, ritorno, given = null }) {
-  const f = nuovoFoglio(gioco, ritorno);
+  const f = nuovoFoglio(gioco, ritorno, given !== null);
   leaveSheet();
   foglio = f;
   return chiedi(`Leggo i prezzi di «${gioco.titolo}»…`, async (attuale) => {
@@ -1699,11 +1704,11 @@ function rigaBlocco(blocco, sola = false) {
   const errore = voci.map((v) => aggiornatore.errore(v.id)).find(Boolean);
   const inCorso = pagine.some((p) => aggiornatore.inCorso(p));
   const vecchio = voci.map((v) => v.data.aggiornato).sort()[0];
-  const situazione = el("span", {
-    className: errore && !inCorso ? "errore" : "",
-    textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
-  });
+  // The error on a line of its own above the buttons; the date of the saved prices stays above
+  // it because it is still true, and the row keeps its layout (SPEC-004, decision 4).
+  const situazione = el("span", { textContent: inCorso ? "Aggiorno…" : `Prezzi di ${quando(vecchio)}` });
   const piede = el("div", { className: "piede" }, situazione,
+    errore && !inCorso ? el("p", { className: "errore", textContent: `Non aggiornato: ${errore}` }) : "",
     el("div", { className: "azioni-riga" },
       bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
         fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
@@ -2610,7 +2615,7 @@ function disegnaLista() {
   if (!visibili.length) {
     testaLista.replaceChildren();
     corpoLista.replaceChildren(el("p", { className: "nota", textContent: canSearch
-      ? "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno."
+      ? "La lista è vuota. Cerca un gioco qui sotto e aggiungilo: vedrai dove costa meno."
       : "La lista è vuota. Puoi riempirla con «Importa i dati», in «Altre azioni»." }));
     return;
   }
@@ -2670,7 +2675,8 @@ function apriLista() {
 
 // Covers of the games (copertine.js): asked from a sheet only, once its prices arrived (1.2.2:
 // the list never asks, so its updates do not wait behind them), with personal.net.image, in
-// the queue as automatic requests, redrawn small on a canvas. Older apps have no net.image:
+// the queue as automatic requests (that of a game chosen in the site, not in the list, goes ahead of
+// the round as `byHand`, and from the CDN leaves at once: SPEC-004), redrawn small on a canvas. Older apps have no net.image:
 // the rows keep their empty frame.
 const loadImage = (url) => {
   const img = dataImage(new Image(), url);
@@ -2694,14 +2700,15 @@ const coverRequests =
         queue: coda,
         image: (url) => personal.net.image(url),
         trusted: immagineFidata,
+        outsidePace: (url) => cdnImage(url) !== null,
         shrink: redrawCover,
-        // A game in the list: saved, in place of the old cover. Otherwise it stays in memory for
-        // the sheets of that game, which save it if the game goes into the list. `false`: not kept.
+        // A game in the list: saved, in place of the old cover. Otherwise it stays in memory, also
+        // when its sheet was left while the image came, for the sheets of that game, which save it
+        // if the game goes into the list: at most one request per game (SPEC-004, decision 1).
         save: async (key, doc) => {
           if (inList(key)) return copertine.put(key, doc).then(() => true);
-          if (foglio?.copertina !== key) return false;
           unsavedCovers.set(key, doc);
-          fillCover(key, doc.dataUrl);
+          if (foglio?.copertina === key) fillCover(key, doc.dataUrl);
           return true;
         },
         // In the list, or the sheet still open, and the background updates not stopped by the site.
@@ -2729,7 +2736,7 @@ async function askSheetCover(f) {
     const saved = (await copertine.get(key))?.data;
     const memory = unsavedCovers.get(key)?.dataUrl;
     const step = sheetCoverStep({ page, saved: validCover(saved), source: saved?.fonte, memory });
-    if (step === "ask") coverRequests.request({ prodotto: key, immagine: page });
+    if (step === "ask") coverRequests.request({ prodotto: key, immagine: page }, { fromSite: f.dalSito && !inList(key) });
     else if (step === "memory" && inList(key)) await keepSheetCover(f, saved);
     // A cover saved before 1.2.2 gets the page's image as its reference, without a request; only
     // the known fields are written again (a synced document may carry others).
@@ -2851,6 +2858,38 @@ if (canSearch) {
   });
   returnButton.addEventListener("click", () => searchSite(lastSearch, returnButton));
   field.addEventListener("input", drawReturn);
+  // The bar's height, for the room under the list and the place of «Annulla» (style.css).
+  const bar = $("cerca");
+  new ResizeObserver(() => document.documentElement.style.setProperty("--barra-alto", `${bar.offsetHeight}px`)).observe(bar);
+  // On Android the bar goes to the top while the field has the focus the user gave it with a
+  // touch: the keyboard would cover it. A focus the skill gives the field by itself (when
+  // «Annulla» expires) does not raise it: no keyboard comes with it. The bar stays at the top
+  // while a touch moves the focus from the field to «Cerca», or the touch would end where the
+  // button no longer is; it goes down when the search starts (searchSite).
+  let fieldTouched = -Infinity;
+  field.addEventListener("pointerdown", () => { fieldTouched = performance.now(); });
+  field.addEventListener("focus", () => onTop(performance.now() - fieldTouched < 1000));
+  // Android's «Indietro» closes the keyboard and leaves the focus in the field: a touch outside
+  // the bar takes it away. The bar goes down only when that touch is over (its click, or the
+  // scroll it became): going down at once it would land under the finger, and the touch would
+  // end on it instead of on the row.
+  let touchOutside = false;
+  const touchOver = () => {
+    if (!touchOutside) return;
+    touchOutside = false;
+    if (!bar.contains(document.activeElement)) onTop(false);
+  };
+  bar.addEventListener("focusout", (evento) => { if (!touchOutside && !bar.contains(evento.relatedTarget)) onTop(false); });
+  document.addEventListener("pointerdown", (evento) => {
+    if (!document.body.classList.contains("barra-in-alto") || bar.contains(evento.target)) return;
+    touchOutside = true;
+    document.activeElement.blur();
+  });
+  // The click comes after the finger is lifted; a touch held long or ended without one goes down
+  // a moment after.
+  document.addEventListener("click", () => { if (touchOutside) setTimeout(touchOver); }, true);
+  document.addEventListener("pointercancel", touchOver, true);
+  document.addEventListener("pointerup", () => { if (touchOutside) setTimeout(touchOver, 600); }, true);
 } else {
   $("cerca").replaceWith(topFocus);
 }

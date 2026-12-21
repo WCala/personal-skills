@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-21T15:46:32.154Z",
+  "generatedAt": "2026-12-21T22:10:49.550Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "minAppVersion": "0.1.7",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
@@ -156,8 +156,8 @@
       "files": [
         {
           "path": "NOVITA.md",
-          "sha256": "533b9ef6a370bc95d569cabb03c3ec253894d410b30568af4b6edd9711c011bd",
-          "size": 10093
+          "sha256": "7a440685f9ec09d34bba7b2e809a983d4985826b68ec9cc235860b0b28c0ffe5",
+          "size": 10743
         },
         {
           "path": "README.md",
@@ -171,8 +171,8 @@
         },
         {
           "path": "aks.js",
-          "sha256": "5d0d94c0a5537125630795b697a28e13a4766bc08db2b18a922c630cd8532682",
-          "size": 23686
+          "sha256": "9a0338531516cbae47fbbff14447d21256e31198a4b9209bea98eaa29daaddbb",
+          "size": 23932
         },
         {
           "path": "annulla.js",
@@ -181,8 +181,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "e531450d2f21ae8b4ead9757d01e4b56510401ff5ffbe8beed29990552907454",
-          "size": 143525
+          "sha256": "f6f530b8f3908d87749cbbef31edaf6d1e1c1136f7b5c0edf52e53ff3fbf0022",
+          "size": 146583
         },
         {
           "path": "avvisi.js",
@@ -206,8 +206,8 @@
         },
         {
           "path": "copertine.js",
-          "sha256": "8b508178f94658657da523eefc3e45bd910b94f4d6da92c6a5c1475db6c2924e",
-          "size": 7420
+          "sha256": "c74b309089c74f0d0da7b6947357b699af1dcbc7e47b91198798bec1455508e9",
+          "size": 8379
         },
         {
           "path": "costo.js",
@@ -261,7 +261,7 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "6af84fbe2805590d6b6c2b6e060b60828cf888e45854c4bf3f3e4402e415be76",
+          "sha256": "b3319e86f090f911d39945018dfab598387b985bf909d1adbae7edc46f192362",
           "size": 1989
         },
         {
@@ -301,8 +301,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "e70e111fa81efbe923bef0f7b4702d56a043d79e58d8f6d1570dbfaca162ed70",
-          "size": 27828
+          "sha256": "f30c090a4c9042f49863b993955ac5443b305c63ad3ad49dd9fb79549322170f",
+          "size": 29647
         },
         {
           "path": "tipi.js",

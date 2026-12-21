@@ -86,6 +86,12 @@ export function immagineFidata(src) {
   return url.origin === IMMAGINI || delBlog ? url.href : null;
 }
 
+/** Only an image of the CDN, which is outside the pace of www: the cover of a game chosen in the site leaves at once. */
+export function cdnImage(src) {
+  const url = indirizzo(src);
+  return url && url.origin === IMMAGINI ? url.href : null;
+}
+
 // ---- Ricerca ----------------------------------------------------------------
 // The skill opens `urlRicerca` in the site (sito.js). Reading the results (`leggiRicerca`,
 // `readMoreResults`, `mergeResults`) is kept but not used: since 17/12/2026 the page has none.

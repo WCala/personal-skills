@@ -1,5 +1,17 @@
 # Novità della Lista desideri
 
+## 1.2.7
+
+### Cosa cambia per te
+
+- La barra di ricerca sta in fondo allo schermo della lista, sempre a portata di pollice, con
+  «Cerca» e «Torna alla ricerca». Sul telefono, mentre scrivi, sale in cima così la tastiera non la
+  copre; tocca la lista per farla tornare giù.
+- In ogni riga «Aggiorna» e «Togli» stanno in fondo, uno accanto all'altro. Se l'aggiornamento non
+  riesce, il messaggio compare sopra i bottoni, e la data dei prezzi che hai resta lì sopra.
+- La copertina di un gioco che scegli nel sito arriva prima: non aspetta più l'aggiornamento dei
+  prezzi della lista. Se aggiungi il gioco, resta senza altre richieste.
+
 ## 1.2.6
 
 ### Cosa cambia per te
