@@ -594,6 +594,8 @@ async function searchSite(text, button) {
   const answer = personal.site.pick(urlRicerca(text));
   // With the focus in the field, Android would bring the keyboard back over the list when the site closes.
   if (contesto.android && document.activeElement === field) searchButton.focus();
+  // The touch is over: the bar at the top goes back down while the site opens.
+  document.body.classList.remove("barra-in-alto");
   const step = siteStep(await answer.catch((error) => ({ error })), button.textContent);
   if (step.kind === "ignore") return;
   if (step.searched) {
@@ -2857,13 +2859,17 @@ if (canSearch) {
   // The bar's height, for the room under the list and the place of «Annulla» (style.css).
   const bar = $("cerca");
   new ResizeObserver(() => document.documentElement.style.setProperty("--barra-alto", `${bar.offsetHeight}px`)).observe(bar);
-  // On Android the bar goes to the top while the field has the focus: the keyboard would cover it.
-  field.addEventListener("focus", () => document.body.classList.toggle("barra-in-alto", contesto.android));
-  field.addEventListener("blur", () => document.body.classList.remove("barra-in-alto"));
+  // On Android the bar goes to the top while the field has the focus: the keyboard would cover
+  // it. It stays there while a touch moves the focus from the field to «Cerca», or the touch would
+  // end where the button no longer is; it goes down when the search starts (searchSite). A focus
+  // the skill puts back on a button of the bar does not raise it.
+  const onTop = (on) => document.body.classList.toggle("barra-in-alto", on && contesto.android);
+  field.addEventListener("focus", () => onTop(true));
+  bar.addEventListener("focusout", (evento) => { if (!bar.contains(evento.relatedTarget)) onTop(false); });
   // Android's «Indietro» closes the keyboard and leaves the focus in the field: a touch outside
   // the bar takes it away, and the bar goes back down.
   document.addEventListener("pointerdown", (evento) => {
-    if (document.body.classList.contains("barra-in-alto") && !bar.contains(evento.target)) field.blur();
+    if (document.body.classList.contains("barra-in-alto") && !bar.contains(evento.target)) document.activeElement.blur();
   });
 } else {
   $("cerca").replaceWith(topFocus);
