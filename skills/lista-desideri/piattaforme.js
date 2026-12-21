@@ -102,6 +102,9 @@ export function readProductId(doc) {
   return sku;
 }
 
+/** The end of the address of an account page. */
+const ACCOUNT_PAGE = "-account-compare-prices";
+
 /**
  * The game of a page chosen in the site (SPEC-002), in the shape of a result of the search
  * (`leggiRicerca`, without a cover). `doc`: the page parsed; `pagina`: its address. An error
@@ -121,14 +124,20 @@ export function readGame(doc, pagina) {
   const title = typeof product?.name === "string" ? product.name.trim() : "";
   if (!title || !page) throw cannot();
   const row = readPlatforms(doc, page);
-  const own = row.find((p) => p.questa);
+  const account = pageKey(page).endsWith(ACCOUNT_PAGE);
+  // An account page's row is the game's, all links: its platform is the one of the same address
+  // without «-account» (seen on the site on 21/12/2026).
+  const sameGame = account ? pageKey(page).slice(0, -ACCOUNT_PAGE.length) + "-compare-prices" : null;
+  const own = row.find((p) => p.questa) ?? row.find((p) => sameGame && pageKey(p.pagina) === sameGame);
   if (!own) {
     // The page names its platform, but not one the skill knows.
     if (platformsCell(doc)?.querySelector("span.platform-no-link")) throw refuse("La skill non riconosce la piattaforma di questo gioco.");
     throw cannot();
   }
   const category = product.category?.name;
-  const tipo = typeof category === "string" && /\bdlc\b/i.test(category) ? "dlc" : pageKey(page).endsWith("-account-compare-prices") ? "account" : "game";
+  const said = (word) => typeof category === "string" && new RegExp(`\\b${word}\\b`, "i").test(category);
+  // A program is «software», the kind the search gave it up to 1.2.5. Anything else is a game.
+  const tipo = said("dlc") ? "dlc" : account ? "account" : said("software") ? "software" : "game";
   return { id, titolo: title, pagina: page, tipo, piattaforma: { id: own.id, nome: own.nome }, immagine: null };
 }
 
