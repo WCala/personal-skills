@@ -2700,13 +2700,13 @@ const coverRequests =
         trusted: immagineFidata,
         outsidePace: (url) => cdnImage(url) !== null,
         shrink: redrawCover,
-        // A game in the list: saved, in place of the old cover. Otherwise it stays in memory for
-        // the sheets of that game, which save it if the game goes into the list. `false`: not kept.
+        // A game in the list: saved, in place of the old cover. Otherwise it stays in memory, also
+        // when its sheet was left while the image came, for the sheets of that game, which save it
+        // if the game goes into the list: at most one request per game (SPEC-004, decision 1).
         save: async (key, doc) => {
           if (inList(key)) return copertine.put(key, doc).then(() => true);
-          if (foglio?.copertina !== key) return false;
           unsavedCovers.set(key, doc);
-          fillCover(key, doc.dataUrl);
+          if (foglio?.copertina === key) fillCover(key, doc.dataUrl);
           return true;
         },
         // In the list, or the sheet still open, and the background updates not stopped by the site.

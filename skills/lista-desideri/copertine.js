@@ -103,25 +103,36 @@ const THIS_IMAGE = new Set(["too_large", "not_image"]);
  * for until the skill opens again: the site may be saying to slow down. A cover asked from the
  * sheet of a game chosen in the site, not in the list (`fromSite`), goes ahead of the automatic
  * ones (`byHand`), and leaves at once, outside the queue, if `outsidePace(url)` says its image is
- * outside the pace of the skill.
+ * outside the pace of the skill. A cover already waiting in the queue as an automatic one moves
+ * ahead of them (`byHand`) when its game is then chosen in the site.
  */
 export function createCovers({ queue, image, trusted, shrink: redraw, save, wanted = () => true, outsidePace = () => false }) {
   // `asked`: asked once, in the queue or done; `pending`: in the queue or in flight.
   const asked = new Set();
   const pending = new Set();
+  // `promote` of the requests waiting in the queue, by key (see `accoda` in coda.js).
+  const promotions = new Map();
   let stopped = false;
   return {
     request(data, { fromSite = false } = {}) {
       const key = coverKey(data);
       const url = trusted(data?.immagine);
-      if (stopped || !key || !url || asked.has(key)) return Promise.resolve();
+      if (stopped || !key || !url) return Promise.resolve();
+      if (asked.has(key)) {
+        if (fromSite) promotions.get(key)?.("byHand");
+        return Promise.resolve();
+      }
       const immediate = fromSite && outsidePace(url);
       if (immediate && !wanted(key)) return Promise.resolve();
       asked.add(key);
       pending.add(key);
       const turn = immediate
         ? Promise.resolve().then(() => image(url))
-        : queue.accoda(() => image(url), { byHand: fromSite, utile: () => !stopped && wanted(key) });
+        : queue.accoda(() => image(url), {
+            byHand: fromSite,
+            utile: () => !stopped && wanted(key),
+            onQueued: (promote) => promotions.set(key, promote),
+          });
       return turn
         .then(async (img) => {
           // Skipped at its turn, or arrived and not kept (`save` says so): it may be asked again.
@@ -132,7 +143,10 @@ export function createCovers({ queue, image, trusted, shrink: redraw, save, want
         .catch((error) => {
           if (!THIS_IMAGE.has(error?.code)) stopped = true;
         })
-        .finally(() => pending.delete(key));
+        .finally(() => {
+          pending.delete(key);
+          promotions.delete(key);
+        });
     },
     /** The cover of `key` was dropped (its game removed): it may be asked for again, once the
      * request in the queue, if any, is over (at most one per game). */
