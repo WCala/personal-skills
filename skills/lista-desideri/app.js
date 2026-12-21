@@ -1700,11 +1700,11 @@ function rigaBlocco(blocco, sola = false) {
   const errore = voci.map((v) => aggiornatore.errore(v.id)).find(Boolean);
   const inCorso = pagine.some((p) => aggiornatore.inCorso(p));
   const vecchio = voci.map((v) => v.data.aggiornato).sort()[0];
-  const situazione = el("span", {
-    className: errore && !inCorso ? "errore" : "",
-    textContent: inCorso ? "Aggiorno…" : errore ? `Non aggiornato: ${errore}` : `Prezzi di ${quando(vecchio)}`,
-  });
+  // The error on a line of its own above the buttons; the date of the saved prices stays above
+  // it because it is still true, and the row keeps its layout (SPEC-004, decision 4).
+  const situazione = el("span", { textContent: inCorso ? "Aggiorno…" : `Prezzi di ${quando(vecchio)}` });
   const piede = el("div", { className: "piede" }, situazione,
+    errore && !inCorso ? el("p", { className: "errore", textContent: `Non aggiornato: ${errore}` }) : "",
     el("div", { className: "azioni-riga" },
       bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
         fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
@@ -2611,7 +2611,7 @@ function disegnaLista() {
   if (!visibili.length) {
     testaLista.replaceChildren();
     corpoLista.replaceChildren(el("p", { className: "nota", textContent: canSearch
-      ? "La lista è vuota. Cerca un gioco qui sopra e aggiungilo: vedrai dove costa meno."
+      ? "La lista è vuota. Cerca un gioco qui sotto e aggiungilo: vedrai dove costa meno."
       : "La lista è vuota. Puoi riempirla con «Importa i dati», in «Altre azioni»." }));
     return;
   }
@@ -2854,6 +2854,17 @@ if (canSearch) {
   });
   returnButton.addEventListener("click", () => searchSite(lastSearch, returnButton));
   field.addEventListener("input", drawReturn);
+  // The bar's height, for the room under the list and the place of «Annulla» (style.css).
+  const bar = $("cerca");
+  new ResizeObserver(() => document.documentElement.style.setProperty("--barra-alto", `${bar.offsetHeight}px`)).observe(bar);
+  // On Android the bar goes to the top while the field has the focus: the keyboard would cover it.
+  field.addEventListener("focus", () => document.body.classList.toggle("barra-in-alto", contesto.android));
+  field.addEventListener("blur", () => document.body.classList.remove("barra-in-alto"));
+  // Android's «Indietro» closes the keyboard and leaves the focus in the field: a touch outside
+  // the bar takes it away, and the bar goes back down.
+  document.addEventListener("pointerdown", (evento) => {
+    if (document.body.classList.contains("barra-in-alto") && !bar.contains(evento.target)) field.blur();
+  });
 } else {
   $("cerca").replaceWith(topFocus);
 }

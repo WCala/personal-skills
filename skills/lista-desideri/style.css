@@ -49,13 +49,30 @@ button:disabled { opacity: 0.5; cursor: default; }
   background: var(--gp-accent); color: var(--gp-accent-ink);
 }
 
-/* Ricerca: «Torna alla ricerca» under the field, or beside «Cerca» where there is room. */
-#torna-ricerca { margin-top: 0.75rem; }
-@media (min-width: 30rem) {
-  form#cerca { display: flex; gap: 0.5rem; }
-  form#cerca .riga { flex: 1; min-width: 0; }
-  #torna-ricerca { margin-top: 0; white-space: nowrap; }
+/* Ricerca (SPEC-004): in the list the bar stays at the bottom of the frame, inside the safe
+   areas, with «Torna alla ricerca» above the field. In the sheet it is hidden (below). */
+body[data-vista="lista"] form#cerca {
+  position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px), calc((100vw - 42rem) / 2 + 1.25rem))
+           calc(10px + env(safe-area-inset-bottom, 0px))
+           max(12px, env(safe-area-inset-left, 0px), calc((100vw - 42rem) / 2 + 1.25rem));
+  background: #fff; border-top: 1px solid var(--linea);
+  box-shadow: 0 -6px 20px color-mix(in srgb, var(--inchiostro) 7%, transparent);
 }
+#torna-ricerca { order: -1; align-self: flex-start; margin: 0; padding: 0.45rem 1rem; font-size: 0.9375rem; }
+/* On Android the keyboard covers the bottom of the frame, and the frame does not get shorter:
+   while the field has the focus the bar is at the top (decision 2). */
+body.barra-in-alto[data-vista="lista"] form#cerca {
+  top: 0; bottom: auto;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px;
+  border-top: 0; border-bottom: 1px solid var(--linea);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--inchiostro) 7%, transparent);
+}
+/* Room under the list, and under the scroll for the focus (2.4.11), for the bar and «Annulla». */
+body[data-vista="lista"] main { padding-bottom: calc(var(--barra-alto, 0px) + var(--annulla-alto, 0px) + 1.5rem); }
+html { scroll-padding-bottom: calc(var(--barra-alto, 0px) + var(--annulla-alto, 0px)); }
+body[data-vista="lista"] #stato:empty { margin: 0 0 0.5rem; }
 .riga { display: flex; gap: 0.5rem; }
 #testo {
   flex: 1; min-width: 0; padding: 0.7rem 1.1rem;
@@ -261,18 +278,18 @@ body[data-vista="scheda"] #cerca { display: none; }
   .voce .gioco:hover .titolo-riga.scorre .nastro { display: inline-block; animation: scorre var(--durata, 8s) linear infinite; }
   .voce .gioco:hover .titolo-riga.scorre .nastro::after { content: attr(data-copia); content: attr(data-copia) / ""; padding-left: 2.5rem; }
 }
-.piede { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-left: 4.4rem; font-size: 0.875rem; color: var(--grigio); }
-.piede span { margin-right: auto; }
-/* «Aggiorna» with «Togli» under it, on the right. */
-.azioni-riga { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
-.piede .errore { color: #a4282c; }
+/* The foot of a row (SPEC-004): the date of the prices, the error on a line of its own when
+   there is one, then the buttons side by side, each half the row («Aggiorna» alone takes it all). */
+.piede { grid-column: 1 / -1; display: grid; gap: 0.15rem; padding-left: 0.25rem; font-size: 0.875rem; color: var(--grigio); }
+.piede .errore { margin: 0; color: #a4282c; overflow-wrap: anywhere; }
+.azioni-riga { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; margin-top: 0.1rem; }
+.piede .quieto { margin: 0; min-height: 44px; text-align: center; }
 /* Sotto il nome del gioco: chi fa convenire un prezzo, per esteso. */
 /* On the right, and its wrapped lines fill from the right edge (SPEC 1.2.5, decision 10). */
 .etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0.3rem 0.6rem; text-align: end; padding: 0 0 0.35rem 0.25rem; font-size: 0.875rem; color: var(--grigio); }
 .etichette .etichetta { margin-left: 0; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
 .filtro input { width: 1.1rem; height: 1.1rem; accent-color: var(--gp-accent); }
-.piede .quieto { margin-left: 0; }
 
 /* The other platforms of a game on its sheet, under the big price: a ladder of prices, the
    lowest first, all rows alike; each row is a button that puts that platform in the big price.
@@ -441,6 +458,8 @@ body[data-vista="scheda"] #cerca { display: none; }
   background: #fff; border: 1.5px solid var(--linea); border-radius: 14px;
   box-shadow: 0 6px 24px color-mix(in srgb, var(--inchiostro) 14%, transparent);
 }
+/* In the list «Annulla» stays above the search bar. */
+body[data-vista="lista"]:not(.barra-in-alto) .annulla { bottom: calc(var(--barra-alto, 0px) + 8px); }
 .annulla[hidden] { display: none; }
 .annulla-testo {
   flex: 1; margin: 0; font: 400 15px/1.35 var(--testo); color: var(--inchiostro);
@@ -454,9 +473,8 @@ body[data-vista="scheda"] #cerca { display: none; }
   position: absolute; left: 0; right: 0; bottom: 0; height: 4px; transform-origin: left;
   background: var(--accento-scuro);
 }
-/* The last row and its buttons stay reachable, also with Tab (2.4.11): room under the list and under the scroll. */
+/* The last row and its buttons stay reachable, also with Tab (2.4.11): room under the sheet; the scroll is given by the `html` rule of the search bar. */
 .con-annulla main { padding-bottom: var(--annulla-alto); }
-html.con-annulla { scroll-padding-bottom: var(--annulla-alto); }
 @media (prefers-reduced-motion: reduce) {
   .annulla-barra { display: none; }
 }
