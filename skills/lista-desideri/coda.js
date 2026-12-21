@@ -46,9 +46,11 @@ export function creaCoda({
     } else queues[voce.kind].push(voce);
   };
   let attiva = false;
-  // Until the app says when this device last asked the site (`ultimaFa`), the count starts
-  // at the opening: without it the first request waits a whole interval.
-  let ultimaPartenza = adesso();
+  // The last start known: a departure, the app's answer (`ultimaFa`) or a noted request. Until
+  // there is one the count starts at the opening, so the first request waits a whole interval.
+  const apertura = adesso();
+  let ultimaPartenza = null;
+  const daQuando = () => ultimaPartenza ?? apertura;
   let pronta = null;
   // Wakes the wait in progress: a request of the user does not wait the long turn of an
   // automatic one (the queue computes the turn again and lets the head go).
@@ -59,11 +61,20 @@ export function creaCoda({
       Promise.resolve(attendi(ms)).then(done, done);
     });
 
-  /** Once: the start of the last request, from the app's answer when it is a valid age. */
+  /**
+   * A request left `ago` milliseconds ago, outside the queue: the last start, unless a later one
+   * is known. An age that is not valid changes nothing.
+   */
+  function segna(ago) {
+    if (typeof ago !== "number" || !Number.isFinite(ago) || ago < 0) return;
+    const start = adesso() - ago;
+    if (ultimaPartenza === null || start > ultimaPartenza) ultimaPartenza = start;
+  }
+
+  /** Once: the start of the last request, from the app's answer. */
   async function leggiUltima() {
     try {
-      const ms = await ultimaFa();
-      if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) ultimaPartenza = adesso() - ms;
+      segna(await ultimaFa());
     } catch {
       // No answer: the whole interval, as without the app's clock.
     }
@@ -93,7 +104,7 @@ export function creaCoda({
         }
         // The random wait is drawn once per request, even if another one goes ahead of it.
         head.gap ??= head.kind === "user" ? intervallo : automaticInterval + random() * jitter;
-        const manca = ultimaPartenza + head.gap - adesso();
+        const manca = daQuando() + head.gap - adesso();
         if (manca > 0) {
           await waitOrWake(manca);
           wake = null;
@@ -116,13 +127,18 @@ export function creaCoda({
 
   return {
     /**
+     * A request made outside the queue `ago` milliseconds ago (opening the site, which the
+     * app's pace counts): the user's wait and the turns count from it (`segna`).
+     */
+    noteRequest: segna,
+    /**
      * How long a request of the user queued now would wait for its turn, in milliseconds:
      * what the countdown shows. The request before it may still be on its way: then the
      * wait is longer than this, by nobody knows how much.
      */
     async userWait() {
       if (ultimaFa) await (pronta ??= leggiUltima());
-      return Math.max(0, ultimaPartenza + intervallo - adesso());
+      return Math.max(0, daQuando() + intervallo - adesso());
     },
     /**
      * Esegue `lavoro` quando è il suo turno. Three classes: with `priorita` it is the user's

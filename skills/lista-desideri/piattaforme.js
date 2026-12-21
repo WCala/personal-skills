@@ -11,7 +11,7 @@ import { cambiata, edizionePredefinita, paginaDelSito } from "./aks.js";
 
 /**
  * The platforms the row may name: `label` as the site writes it (the text to read), the
- * site's `id`, the `nome` the search gives, and `breve` as the skill shows it. Only those
+ * site's `id`, the `nome` the list saves, and `breve` as the skill shows it. Only those
  * seen; any other label is not shown.
  */
 export const PLATFORMS = [
@@ -47,6 +47,13 @@ export function pageKey(link) {
   return `${url.origin}${url.pathname.replace(/\/+$/, "").toLowerCase()}`;
 }
 
+/** The cell with the platforms of a product page, or `null`. */
+function platformsCell(doc) {
+  const label = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms");
+  const value = label?.nextElementSibling;
+  return value?.classList.contains("game-info-table-value") ? value : null;
+}
+
 /**
  * The «Platforms» row of a product page (`doc`, the page parsed; `pagina`, its address):
  * `[{ id, nome, breve, pagina, questa }]` in the row's order. `questa` is the platform of the
@@ -54,9 +61,8 @@ export function pageKey(link) {
  * platform, or a link that is not a page of the site are left out. No row: an empty list.
  */
 export function readPlatforms(doc, pagina) {
-  const label = [...doc.querySelectorAll(".game-info-table-label")].find((n) => n.textContent.trim() === "Platforms");
-  const value = label?.nextElementSibling;
-  if (!value?.classList.contains("game-info-table-value")) return [];
+  const value = platformsCell(doc);
+  if (!value) return [];
   const found = [];
   for (const node of value.children) {
     const text = node.textContent.trim().replace(/\s*,$/, "");
@@ -69,27 +75,79 @@ export function readPlatforms(doc, pagina) {
   return found;
 }
 
+/** The JSON-LD `Product` block of a page, or `null`. */
+function productBlock(doc) {
+  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const data = JSON.parse(script.textContent);
+      if (data?.["@type"] === "Product") return data;
+    } catch {
+      // Another block that does not read: not the one we look for.
+    }
+  }
+  return null;
+}
+
 /**
  * The id of the product a page is about: `sku` of the JSON-LD `Product` block, which must be
  * the same as the page's `productId`. Otherwise the page has changed (or is not a product).
  */
 export function readProductId(doc) {
-  let product = null;
-  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
-    try {
-      const data = JSON.parse(script.textContent);
-      if (data?.["@type"] === "Product") product = data;
-    } catch {
-      // Another block that does not read: not the one we look for.
-    }
-    if (product) break;
-  }
+  const product = productBlock(doc);
   const ids = [...doc.querySelectorAll("script:not([type])")]
     .map((s) => s.textContent.match(/\bproductId\s*=\s*([0-9]{1,16})\b/)?.[1])
     .filter(Boolean);
   const sku = typeof product?.sku === "string" && /^[0-9]{1,16}$/.test(product.sku) ? Number(product.sku) : NaN;
   if (!Number.isSafeInteger(sku) || new Set(ids).size !== 1 || Number(ids[0]) !== sku) throw cambiata("manca l'id del prodotto");
   return sku;
+}
+
+/** The end of the address of an account page. */
+const ACCOUNT_PAGE = "-account-compare-prices";
+
+/**
+ * The game of a page chosen in the site (SPEC-002), in the shape of a result of the search
+ * (`leggiRicerca`, without a cover). `doc`: the page parsed; `pagina`: its address. An error
+ * with `soloQuestaPagina` when the page does not give what the skill needs.
+ */
+export function readGame(doc, pagina) {
+  const refuse = (message) => Object.assign(new Error(message), { soloQuestaPagina: true });
+  const cannot = () => refuse("La skill non riesce a leggere questa pagina. Scegli un'altra versione del gioco.");
+  const page = paginaDelSito(pagina);
+  let id;
+  try {
+    id = readProductId(doc);
+  } catch {
+    throw cannot();
+  }
+  const product = productBlock(doc);
+  const title = typeof product?.name === "string" ? product.name.trim() : "";
+  if (!title || !page) throw cannot();
+  const row = readPlatforms(doc, page);
+  const account = pageKey(page).endsWith(ACCOUNT_PAGE);
+  // An account page's row is the game's, all links: its platform is the one of the same address
+  // without «-account» (seen on the site on 21/12/2026).
+  const sameGame = account ? pageKey(page).slice(0, -ACCOUNT_PAGE.length) + "-compare-prices" : null;
+  const own = row.find((p) => p.questa) ?? row.find((p) => sameGame && pageKey(p.pagina) === sameGame);
+  if (!own) {
+    // The page names its platform, but not one the skill knows.
+    if (platformsCell(doc)?.querySelector("span.platform-no-link")) throw refuse("La skill non riconosce la piattaforma di questo gioco.");
+    throw cannot();
+  }
+  const category = product.category?.name;
+  const said = (word) => typeof category === "string" && new RegExp(`\\b${word}\\b`, "i").test(category);
+  // A program is «software», the kind the search gave it up to 1.2.5. Anything else is a game.
+  const tipo = said("dlc") ? "dlc" : account ? "account" : said("software") ? "software" : "game";
+  return { id, titolo: title, pagina: page, tipo, piattaforma: { id: own.id, nome: own.nome }, immagine: null };
+}
+
+/**
+ * The address to read for a page chosen in the site: the saved one when the page is of an entry
+ * of the list, since the link in the site may be written in another way (a slash, a capital).
+ */
+export function savedPage(lista, link) {
+  const key = pageKey(link);
+  return lista.map((v) => v.data?.pagina).find((page) => pageKey(page) === key) ?? link;
 }
 
 const text = (value) => (typeof value === "string" && value ? value : null);

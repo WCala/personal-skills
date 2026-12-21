@@ -1,5 +1,18 @@
 # Novità della Lista desideri
 
+## 1.2.6
+
+### Cosa cambia per te
+
+- La ricerca funziona di nuovo. «Cerca» apre Allkeyshop dentro l'app, con i filtri e le pagine
+  del sito: tocchi un gioco e si apre la sua scheda, da cui lo aggiungi alla lista.
+- Tornando alla lista trovi «Torna alla ricerca», che riapre l'ultima.
+- Per questo l'app ti chiede un permesso nuovo. Alla skill torna solo l'indirizzo del gioco che
+  tocchi; i cookie del sito restano sul dispositivo e li cancelli dalle Impostazioni dell'app.
+- Non ci sono più i risultati e i filtri di ricerca dentro la skill.
+- La copertina di un gioco appena aggiunto arriva dalla sua scheda, qualche secondo dopo i prezzi.
+- Serve Personal 0.1.7.
+
 ## 1.2.5
 
 ### Cosa cambia per te

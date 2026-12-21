@@ -49,7 +49,13 @@ button:disabled { opacity: 0.5; cursor: default; }
   background: var(--gp-accent); color: var(--gp-accent-ink);
 }
 
-/* Ricerca */
+/* Ricerca: «Torna alla ricerca» under the field, or beside «Cerca» where there is room. */
+#torna-ricerca { margin-top: 0.75rem; }
+@media (min-width: 30rem) {
+  form#cerca { display: flex; gap: 0.5rem; }
+  form#cerca .riga { flex: 1; min-width: 0; }
+  #torna-ricerca { margin-top: 0; white-space: nowrap; }
+}
 .riga { display: flex; gap: 0.5rem; }
 #testo {
   flex: 1; min-width: 0; padding: 0.7rem 1.1rem;
@@ -62,22 +68,19 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-radius: 10px; background: #fff; min-width: 0; width: 100%;
 }
 
-/* Next to the number of results, the countdown of the game being opened: on the same line
-   when it fits. Under 30rem it has a line of its own, kept even when empty, so that the
-   results do not move when it appears. */
-.avvisi { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+/* The countdown of the game being opened: in the place of the message, or beside it. */
+.avvisi { display: flex; flex-wrap: wrap; align-items: baseline; }
 #conto { margin: 0; font-weight: 700; }
-@media (max-width: 30rem) {
-  body[data-vista="risultati"] #conto { flex-basis: 100%; min-height: 1.5em; margin-bottom: 0.5rem; }
-  body[data-vista="risultati"] #stato { margin-bottom: 0; }
-}
+#conto:not(:empty) { margin: 1.25rem 0 0.5rem; }
+#stato:not(:empty) + #conto:not(:empty) { margin-left: 0.75rem; }
 #stato { color: var(--grigio); margin: 1.25rem 0 0.5rem; }
 #stato:empty { margin: 0 0 1.25rem; }
-/* Nella scheda la ricerca non serve: lascia il posto al prezzo. Torna, com'era, nei risultati. */
+#stato:empty:has(+ #conto:not(:empty)) { margin: 0; }
+/* Nella scheda la ricerca non serve: lascia il posto al prezzo. Torna nella lista. */
 body[data-vista="scheda"] #cerca { display: none; }
 #stato.errore { color: #a4282c; }
 
-/* Elenchi di giochi: risultati della ricerca e lista */
+/* Elenchi di giochi */
 .giochi { list-style: none; margin: 0; padding: 0; }
 .giochi > li { border-bottom: 1px solid var(--linea); }
 .gioco {
@@ -271,20 +274,6 @@ body[data-vista="scheda"] #cerca { display: none; }
 .filtro input { width: 1.1rem; height: 1.1rem; accent-color: var(--gp-accent); }
 .piede .quieto { margin-left: 0; }
 
-/* More results: under the list, «Mostra altri» for the keyboard; while the next page comes,
-   the list's last line fills with the accent, like the savings bar. Still with reduced motion. */
-.more { display: grid; justify-items: start; gap: 0.75rem; }
-.loading { height: 2px; width: 100%; margin-top: -1px; }
-.more.in-corso .loading {
-  background: linear-gradient(90deg, var(--gp-accent) 0 40%, transparent 40%);
-  background-size: 250% 100%;
-  animation: loading 1.2s ease-in-out infinite;
-}
-@keyframes loading { from { background-position: 100% 0; } to { background-position: -50% 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .more.in-corso .loading { animation: none; background: var(--gp-accent); }
-}
-
 /* The other platforms of a game on its sheet, under the big price: a ladder of prices, the
    lowest first, all rows alike; each row is a button that puts that platform in the big price.
    The platforms of the list on their way share one row, with the loading sign. */
@@ -442,7 +431,7 @@ body[data-vista="scheda"] #cerca { display: none; }
   .binario .lato.acceso .disegno { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
 
-/* L'avviso «Annulla» dopo una rimozione (annulla.js): fuori dalla vista, resta passando a ricerca o scheda. */
+/* L'avviso «Annulla» dopo una rimozione (annulla.js): fuori dalla vista, resta passando alla scheda. */
 .annulla {
   position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
