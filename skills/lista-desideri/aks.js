@@ -404,7 +404,7 @@ export function documentoDesiderio(gioco, prodotto, scelta, adesso, contesto, pr
       ...(inArrivo(prodotto, scelta.edizione) ? { inArrivo: true } : {}),
       aggiornato: quando,
       aggiunto: precedente?.aggiunto ?? quando,
-      // The platform Cala chose for the cost of the list (costo.js): kept, never created here.
+      // The platform the user chose for the cost of the list (costo.js): kept, never created here.
       ...(precedente?.conta === true ? { conta: true } : {}),
     },
   };

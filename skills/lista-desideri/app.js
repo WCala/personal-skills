@@ -45,11 +45,11 @@ function el(tag, proprieta = {}, ...figli) {
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-/** The seal of the deal: a star with a negative percent sign, drawn here (Cala, 09/12/2026). */
+/** The seal of the deal: a star with a negative percent sign, drawn here (decided on 09/12/2026). */
 const SIGILLO = "M12 0L13.63 1.73L15.71 0.59L16.72 2.73L19.05 2.29L19.35 4.65L21.71 4.95L21.27 7.28L23.41 8.29L22.27 10.37L24 12L22.27 13.63L23.41 15.71L21.27 16.72L21.71 19.05L19.35 19.35L19.05 21.71L16.72 21.27L15.71 23.41L13.63 22.27L12 24L10.37 22.27L8.29 23.41L7.28 21.27L4.95 21.71L4.65 19.35L2.29 19.05L2.73 16.72L0.59 15.71L1.73 13.63L0 12L1.73 10.37L0.59 8.29L2.73 7.28L2.29 4.95L4.65 4.65L4.95 2.29L7.28 2.73L8.29 0.59L10.37 1.73ZM5.70 8.4a2.7 2.7 0 1 0 5.40 0a2.7 2.7 0 1 0 -5.40 0ZM7.15 8.4a1.25 1.25 0 1 0 2.50 0a1.25 1.25 0 1 0 -2.50 0ZM12.90 15.6a2.7 2.7 0 1 0 5.40 0a2.7 2.7 0 1 0 -5.40 0ZM14.35 15.6a1.25 1.25 0 1 0 2.50 0a1.25 1.25 0 1 0 -2.50 0ZM7.37 15.29L15.29 7.37L16.63 8.71L8.71 16.63Z";
 
 /**
- * The seal that says a shop is worth it, right after its name in the list (Cala, 09/12/2026),
+ * The seal that says a shop is worth it, right after its name in the list (decided on 09/12/2026),
  * in the app's colour. Readers do not see it: they hear «conviene» after the name.
  */
 function sigillo(negozio) {
@@ -72,7 +72,7 @@ const SIGILLO_SVG = (() => {
   return svg;
 })();
 
-/** «In arrivo», next to a price or among the labels under it: the game is not out yet (Cala, 09/12/2026). */
+/** «In arrivo», next to a price or among the labels under it: the game is not out yet (decided on 09/12/2026). */
 const labelArrivo = () => el("em", { className: "etichetta arrivo", textContent: "In arrivo" });
 
 /** Un bottone. `fuoco` è il nome con cui ritrovarlo dopo un ridisegno (vedi `conIlFuoco`). */
@@ -170,7 +170,7 @@ async function pagina(url, { priorita = false, byHand = false, utile = null, onD
   const soloQuesta = (messaggio) => Object.assign(new Error(messaggio), { soloQuestaPagina: true });
   if (!paginaDelSito(url)) throw soloQuesta("Questo indirizzo non è una pagina di Allkeyshop che la skill può leggere.");
   // A page the user waits for (sheet, chip) that fails for the site or the network
-  // stops the round too (SPEC 1.2.5, decision 13). By hand and the round are the updater's.
+  // stops the round too, as a page of the round does. By hand and the round are the updater's.
   try {
     // `onDepart`: the turn has come and the request leaves now (the platform chips stop waiting).
     const risposta = await coda.accoda(() => {
@@ -283,7 +283,7 @@ const INCHIOSTRO = "#14232b";
 
 /**
  * The text on a pressed platform chip, whose background is the accent: the app's ink or the
- * skill's, whichever stands out more (contrasto.js; SPEC 1.2.2, decision 1). Invalid colours
+ * skill's, whichever stands out more (contrasto.js). Invalid colours
  * leave the app's ink of the stylesheet.
  */
 function inkForChips(theme) {
@@ -328,7 +328,7 @@ try {
 
 /**
  * Writes an entry of the list with `conta` as it is stored now: only «Nel totale della lista»
- * (sceltaTotale) writes Cala's choice, so a write built from the list in memory (a price
+ * (sceltaTotale) writes the user's choice, so a write built from the list in memory (a price
  * refresh, a sheet) does not undo a choice made meanwhile. `da`: the stored entry the choice
  * comes from, when the entry changes id (another edition).
  */
@@ -444,7 +444,7 @@ function cambiaVista(nomeVista, comeRidisegnare) {
   document.body.dataset.vista = nomeVista;
   ridisegna = comeRidisegnare;
   // A list redraw postponed for a finger or a moving row is moot now: apriLista draws the list
-  // when it comes back, and the new view must not be drawn again for it (SPEC 1.2.5, decision 4).
+  // when it comes back, and the new view must not be drawn again for it.
   ridisegnoRimandato = false;
 }
 
@@ -704,7 +704,7 @@ function priceLines(migliore, ...etichette) {
  * `nonScelto`: an official store sells the edition, but the user's marks leave it out.
  */
 function confronto(migliore, ufficiale, nonScelto = false) {
-  // A free price is the official store's own gift: nothing to compare (Cala, 09/12/2026).
+  // A free price is the official store's own gift: nothing to compare (decided on 09/12/2026).
   if (migliore?.centesimi === 0) return "";
   const r = risparmio(migliore, ufficiale);
   if (!r) {
@@ -853,8 +853,8 @@ const savedOf = (gioco) => lista.filter((v) => v.data?.prodotto === gioco.id);
 
 /**
  * A game's page for a request of the user (5 seconds). An update of the list that has it queued
- * or on its way gives it (`fromList`), instead of asking again, and saves its prices (SPEC 1.2.5,
- * decision 7); without it, or if it ends without the page, the page is asked as any other.
+ * or on its way gives it (`fromList`), instead of asking again, and saves its prices;
+ * without it, or if it ends without the page, the page is asked as any other.
  * `null` if, at its turn, it is no longer wanted. `doc()`: the page parsed, once.
  */
 async function gamePage(link, { onWait, onStart, utile }) {
@@ -914,7 +914,7 @@ async function leggiPiattaforma(f, gioco, { onWait, onStart, utile = () => fogli
  * The edition shown for a page read in the sheet: the one chosen here, else the one in the list,
  * else as on the page shown. `listFirst`: the one in the list comes first, for «Piattaforme»
  * (not the big price): an edition picked in the menu is only for the big price, until «Aggiorna la lista»
- * (Cala, 08/12/2026).
+ * (decided on 08/12/2026).
  */
 function edizioneDi(f, key, letta, listFirst = false) {
   const scelta = f.edizioni.get(key);
@@ -961,7 +961,7 @@ function scalaDel(f) {
   return { righe: [...righe.values()].sort((a, b) => prezzo(a) - prezzo(b)), carico };
 }
 
-/** The «Conviene» label of a price, next to it (Cala, 04/12/2026), or nothing. */
+/** The «Conviene» label of a price, next to it (decided on 04/12/2026), or nothing. */
 const worthLabel = (dati) => worthIt(dati)[0] ?? "";
 /** The «Conviene» line of a sheet, from worthIt's nodes, or nothing. */
 const worthLine = (nodi) => (nodi.length ? el("p", { className: "conviene" }, ...nodi) : "");
@@ -1112,7 +1112,7 @@ function drawChips(box, f) {
 
 /**
  * «Nel totale della lista»: which platform of the game counts in the cost of the list. The
- * cheapest, by default, or one Cala chooses; choosing again moves `conta` (costo.js).
+ * cheapest, by default, or one the user chooses; choosing again moves `conta` (costo.js).
  */
 function sceltaTotale(f, inLista, contato) {
   const piu = (v) => shortName(v.data.piattaforma);
@@ -1189,7 +1189,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
     return these.find((v) => v.data.edizione?.id === edizione) ?? these[0] ?? null;
   };
   const breve = shortName(gioco.piattaforma);
-  // The types pressed hold for this platform (Cala, 08/12/2026): those given (a chip, the
+  // The types pressed hold for this platform (decided on 08/12/2026): those given (a chip, the
   // edition menu), else its saved ones if it is in the list, else those pressed before that
   // this edition sells, else the keys (or the first type on sale).
   const dellEdizione = altriPrezzi(prodotto, edizione);
@@ -1221,7 +1221,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   drawChips(chipBox, f);
 
   // Under the big price «Piattaforme», then «Nel totale della lista», then the buttons, then
-  // the offer types (Cala, 09/12/2026): the order of the page is the order seen.
+  // the offer types (decided on 09/12/2026): the order of the page is the order seen.
   const scala = el("section", { className: "piattaforme" });
   const totalBox = el("div");
   const disegnaScala = () => {
@@ -1231,7 +1231,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   };
   disegnaScala();
 
-  // The menu only changes what the sheet shows (Cala, 08/12/2026): with another edition than
+  // The menu only changes what the sheet shows (decided on 08/12/2026): with another edition than
   // the one in the list, «Aggiorna la lista» under the price puts it there (one edition per platform).
   const shown = prodotto.edizioni.find((e) => e.id === edizione);
   const selezione = el("select", {}, ...prodotto.edizioni.map((e) => el("option", { value: e.id, textContent: e.nome, selected: e.id === edizione })));
@@ -1274,7 +1274,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
       confronto(migliore, ufficiale, nonScelto),
       worthLine(chiConviene));
   } else if (arrivo && !dellEdizione.length) {
-    // Only placeholders: no shop gives a price yet (Cala, 09/12/2026).
+    // Only placeholders: no shop gives a price yet (decided on 09/12/2026).
     const nota = el("p", { className: "nota", textContent: "In arrivo: nessun negozio dà ancora un prezzo per questa edizione.", tabIndex: -1 });
     nota.dataset.fuoco = "prezzo";
     prezzo.append(nota);
@@ -1328,7 +1328,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   // Adds to the list, or puts in it what the sheet shows (the edition and the types pressed:
   // «Aggiorna la lista»): first the warnings (avvisi.js), then the entry, which carries the
   // prices just read and holds for who buys at that moment. Only this platform: the others
-  // keep their types (Cala, 08/12/2026). Its other entries go, `conta` stays if one had it, and
+  // keep their types (decided on 08/12/2026). Its other entries go, `conta` stays if one had it, and
   // the date of adding is kept. `done`: what the announcement says after it.
   const aggiungi = async (done) => {
     const { aggiungere, nota } = await percorsoAggiunta(prodotto, scelta, { contesto: () => contesto, chiedi, evita });
@@ -1421,7 +1421,7 @@ function mostraScheda(f, key, fuoco = "titolo", tipi = null) {
   mostra.setAttribute("aria-controls", elenco.id);
   mostra.setAttribute("aria-expanded", String(!elenco.hidden));
 
-  // The user chose (30/11/2026) not to show «Prezzi letti alle…» here: the README says the
+  // «Prezzi letti alle…» is not shown here (decided on 30/11/2026): the README says the
   // prices are a snapshot. The site's page stays one tap away.
   const fotografia = el("p", { className: "nota" },
     bottone("quieto", "Apri la pagina su Allkeyshop", () => apriNelBrowser(gioco.pagina)));
@@ -1579,7 +1579,7 @@ function aggiorna(lavoro) {
 /**
  * Where the seal of the deal goes for an entry: after the official store in «N% in meno di …»
  * when that store is the one worth it and the line is there; otherwise after the shop's name in
- * the sentence under the title. Once per platform (Cala, 09/12/2026).
+ * the sentence under the title. Once per platform (decided on 09/12/2026).
  */
 function sealInSaving(data) {
   if (!convieneOra(data) || data.occasione?.chi !== "ufficiale") return false;
@@ -1605,7 +1605,7 @@ function nomePiattaforma(piattaforma) {
  * lowest first and bigger, each with its shop, «N% in meno di …» and its labels under it
  * (activation, language, «In arrivo», «da riaggiornare»); with one platform the bar of the
  * saving too. Every price is a button that opens the sheet on its platform
- * (Cala, 09/12/2026; with one platform too), named with the game (`titolo`), and the one that counts in the cost of the
+ * (decided on 09/12/2026; with one platform too), named with the game (`titolo`), and the one that counts in the cost of the
  * list says so (costo.js, `contato`).
  */
 function prezziDelBlocco(voci, contato, titolo, fuoco) {
@@ -1670,7 +1670,7 @@ function rigaBlocco(blocco, sola = false) {
   const piu = voci.length > 1;
   const typesText = onlyKeys(tipi) ? [] : [typesLabel(tipi)];
   // Platforms with different editions or types: one line for each, in the order of the prices
-  // (Cala, 08/12/2026), with the types unless only keys; the same for all keeps the single line.
+  // (decided on 08/12/2026), with the types unless only keys; the same for all keeps the single line.
   const byEdition = editionLines(voci);
   const dettaglio = byEdition
     ?? (piu ? [data.edizione.nome] : [data.edizione.nome, platformName(data.piattaforma)]).concat(typesText).join(", ");
@@ -1713,7 +1713,7 @@ function rigaBlocco(blocco, sola = false) {
       bottone("quieto", "Aggiorna", () => aggiornaRiga(pagine), {
         fuoco: `aggiorna:${blocco.gruppo}|`, etichetta: `Aggiorna i prezzi di ${titolo}`,
       }),
-      // With swipes on Android the row has no «Togli»: the swipe and the sheet do it (SPEC A8).
+      // With swipes on Android the row has no «Togli»: the swipe and the sheet do it.
       contesto.android && contesto.swipe ? "" : bottone("quieto", "Togli", (evento) => togliConChiusura(evento.currentTarget.closest(".voce"), voci, titolo, fuoco), {
         fuoco: `togli:${blocco.gruppo}|`, etichetta: `Togli ${titolo} dalla lista`,
       })));
@@ -1732,7 +1732,7 @@ function rigaBlocco(blocco, sola = false) {
 /**
  * The update of the pages of a row: «Aggiorna» of the row and the swipe to the left. It asks only
  * the pages `rowRefresh` gives: not those read less than 60 s ago, and nothing when one of the
- * others is already by hand, awaited by the sheet or on its way (SPEC 1.2.5, decisions 5 bis and 14).
+ * others is already by hand, awaited by the sheet or on its way.
  */
 function aggiornaRiga(pagine) {
   const { pages } = aggiornatore.rowRefresh(pagine);
@@ -1743,10 +1743,10 @@ function aggiornaRiga(pagine) {
 // ---- Il titolo che scorre ------------------------------------------------------
 // The title of a list row stays on one line, beside the prices when it fits there whole; else on
 // a line of its own, as wide as the row, with the prices starting under it (`sotto` on the row,
-// titleLayout; Cala, 09/12/2026). When it does not fit even there it ends with «…» and runs right
+// titleLayout; decided on 09/12/2026). When it does not fit even there it ends with «…» and runs right
 // to left, in a loop with a short stop, only while it is looked at: the pointer over the row
 // (where there is one), a finger holding the row (from the hold, 0.4 s, not from the contact), the
-// keyboard focus on it (Cala, 08/12/2026: before, it ran by itself and stopped under the pointer).
+// keyboard focus on it (since 08/12/2026: before, it ran by itself and stopped under the pointer).
 // Left, it is still at its start again. A row held down does not open the sheet, select its text
 // or open the system menu (the click after a hold is discarded); a short tap opens it. With
 // reduced motion it never runs (CSS).
@@ -1767,8 +1767,8 @@ let titoloTenuto = null;
 let scartaClic = false;
 // The gesture in progress, if any (iniziaGesto).
 let gesto = null;
-// The list waited for a finger and is drawn after the click of the release (decision 4): the
-// timer that draws it if no click comes.
+// The list waited for a finger and is drawn after the click of the release, which a button
+// replaced meanwhile would lose: the timer that draws it if no click comes.
 let clickWait = 0;
 /** How long a list held by a finger waits for the click of the release before it is drawn. */
 const CLICK_WAIT_MS = 300;
@@ -1776,7 +1776,8 @@ const CLICK_WAIT_MS = 300;
 const gestoAperto = () => Boolean(gesto && !gesto.finito);
 /** A gesture still open, or the wait for its click: the list is not drawn under the finger. */
 const listHeld = () => gestoAperto() || clickWait !== 0;
-// What a row was drawn with, by its `li`: the entries and pages it shows (SPEC E), never looked up by game.
+// What a row was drawn with, by its `li`: the entries and pages it shows, never looked
+// up by game: a row acts on what it shows, not on the other platforms of the game.
 const datiRiga = new WeakMap();
 
 const movimentoRidottoQuery = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1815,8 +1816,7 @@ function iniziaGesto(evento, riga) {
     t: performance.now(),
     larghezza: riga.offsetWidth,
     swipe: contesto.swipe,
-    // As the row's «Aggiorna»: allowed only when it would ask a page (SPEC 1.2.5, decisions 5 bis
-    // and 14).
+    // As the row's «Aggiorna»: allowed only when it would ask a page.
     aggiornabile: !blocked,
   });
   const g = { id: evento.pointerId, chiave, stato, timer: 0, idleTimer: 0, ascolti: [], finito: false, inCorso: 0, li: null, binario: null, dx: 0, moved: false,
@@ -1853,7 +1853,7 @@ function passa(g, fatto) {
     g.stato = stato;
     for (const azione of azioni) eseguiAzione(g, azione);
   } catch {
-    // An error never leaves a gesture open (SPEC 1.2.5, decision 1).
+    // An error never leaves a gesture open: the list would wait for it.
     closeOnError(g);
     return;
   }
@@ -1862,7 +1862,7 @@ function passa(g, fatto) {
   else watchIdle(g);
 }
 
-/** A gesture that hears nothing from its pointer for idleLimit (gesti.js) is cancelled (decision 3). */
+/** A gesture that hears nothing from its pointer for idleLimit (gesti.js) is cancelled: its release was lost. */
 function watchIdle(g) {
   clearTimeout(g.idleTimer);
   const limite = idleLimit(g.stato);
@@ -1884,7 +1884,7 @@ function smetti(g) {
   g.ascolti = [];
   g.finito = true;
   libera(g);
-  // The list waited for this finger: it is drawn after the click of the release (decision 4).
+  // The list waited for this finger: it is drawn after the click of the release (`clickWait`).
   if (ridisegnoRimandato) {
     clearTimeout(clickWait);
     clickWait = setTimeout(releaseList, CLICK_WAIT_MS);
@@ -1968,7 +1968,7 @@ function iniziaSwipe(g) {
 function muovi(g, lavoro) {
   g.inCorso++;
   // A synchronous error in `lavoro` becomes a rejection, and an error at the end still frees the
-  // gesture (SPEC 1.2.5, decision 1).
+  // gesture: the list waits for it.
   new Promise((fatto) => fatto(lavoro())).finally(() => {
     try {
       fineMovimento(g);
@@ -2054,7 +2054,7 @@ function altezzaPiena(li) {
 }
 const CHIUSA = { height: "0px", paddingBottom: "0px", borderBottomWidth: "0px" };
 
-/** The rows below climb instead of jumping (SPEC, decision 3). */
+/** The rows below climb instead of jumping. */
 function chiudiSpazio(li) {
   const da = altezzaPiena(li);
   li.style.overflow = "hidden";
@@ -2127,17 +2127,17 @@ function accendiLato(binario, { lato, valore, bloccato }, parola = "Aggiorno…"
 // Only the click that closes a hold or a swipe is discarded: it comes after the release and before
 // any other press. A touch makes none after a swipe, so the next press disarms it, and the first
 // tap after a gesture always acts, «Annulla» too (cloud review, 10/12/2026). A keyboard click
-// (`detail` 0) is never one. Any other click is another action, and the held title stops (SPEC C3).
+// (`detail` 0) is never one. Any other click is another action, and the held title stops.
 // A gesture still open when a primary pointer goes down anywhere has lost its release (the list
 // drawn under a finger, a mouse released outside the frame): it is cancelled, as the system would
-// do, and its row goes back to rest. A second finger (`isPrimary` false) changes nothing (SPEC
-// 1.2.5, decisions 1 and 2).
+// do, and its row goes back to rest. A second finger (`isPrimary` false) changes nothing:
+// the gesture of the first goes on.
 document.addEventListener("pointerdown", (evento) => {
   scartaClic = false;
   if (gestoAperto() && evento.isPrimary) passa(gesto, { tipo: "annulla", t: performance.now() });
 }, true);
 document.addEventListener("click", (evento) => {
-  // The list held by a finger is drawn after this click has reached its button (decision 4).
+  // The list held by a finger is drawn after this click has reached its button.
   if (clickWait) setTimeout(releaseList, 0);
   const chiude = scartaClic && evento.detail > 0;
   scartaClic = false;
@@ -2152,7 +2152,7 @@ document.addEventListener("click", (evento) => {
 /**
  * Where the line of a row's title ends when it stays beside the prices: a little before the
  * button of the first price, past its tint and its focus ring (every price is a button, also the
- * note of a row with no price, Cala, 09/12/2026); the end of the game's column (`cell`) when the
+ * note of a row with no price, decided on 09/12/2026); the end of the game's column (`cell`) when the
  * row has none.
  */
 function titleEnd(row, cell, gap) {
@@ -2330,7 +2330,7 @@ async function togliTutte(voci) {
 }
 
 // ---- L'avviso «Annulla» ------------------------------------------------------
-// One element, made once, outside `#vista`: it stays when the view changes (SPEC B5). The
+// One element, made once, outside `#vista`: it stays when the view changes. The
 // removal it can undo is `annullo`; the time and the texts come from annulla.js.
 
 const avvisoAnnulla = (() => {
@@ -2379,7 +2379,7 @@ function apriAnnulla(rim, chiave, posto, fuoco) {
   // The focus was in the row that is gone: it goes to «Annulla», not nowhere.
   if (fuoco) pulsante.focus({ preventScroll: true });
   // A notice that replaces another while the keyboard focus is already on the button gets no
-  // `focus` event: the time must stop all the same (SPEC, decision 8).
+  // `focus` event: the time must stop all the same, while the keyboard is on it.
   if (document.activeElement === pulsante && pulsante.matches(":focus-visible")) fermaConto(true, "fuoco");
 }
 
@@ -2597,8 +2597,9 @@ const testaLista = el("header", { className: "intestazione" });
 const corpoLista = el("div", { className: "corpo-lista" });
 
 /**
- * Whether the list must wait: a row moves or a finger holds it (SPEC 1.2.5, decision 1). It is
- * drawn when they finish (liberaLista, smetti, releaseList).
+ * Whether the list must wait: a row moves or a finger holds it, and a row replaced under
+ * the finger would lose its release. It is drawn when they finish (liberaLista, smetti,
+ * releaseList).
  */
 function postponeList() {
   if (!righeInMovimento && !listHeld()) return false;
@@ -2640,7 +2641,7 @@ function disegnaLista() {
       });
     }
   });
-  // One platform per game: the one Cala chose, else the cheapest (costo.js).
+  // One platform per game: the one the user chose, else the cheapest (costo.js).
   const totale = listCost(tutti.map((b) => b.voci));
   const scelte = tutti.some((b) => b.voci.length > 1 && b.voci.some((v) => isChosen(v.data)));
   const giro = aggiornatore.giro();

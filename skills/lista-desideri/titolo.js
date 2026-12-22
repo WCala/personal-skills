@@ -1,4 +1,4 @@
-// Where the title of a list row goes (Cala, 09/12/2026), as a choice on widths alone, so that it
+// Where the title of a list row goes (decided on 09/12/2026), as a choice on widths alone, so that it
 // can be tested without a page.
 
 /**

@@ -51,8 +51,8 @@ export const plain = (name) => String(name ?? "").normalize("NFKC").trim().repla
 /**
  * True if a shop the site marks as the platform's own (`isFirstParty`) is one of the official
  * stores above, for any country: only those are official for the skill. The others the site
- * marks so (EA app, Battle.net and Ubisoft Store sell only their publisher's games: Cala,
- * 04/12/2026) are read as key shops.
+ * marks so (EA app, Battle.net and Ubisoft Store sell only their publisher's games; decided
+ * on 04/12/2026) are read as key shops.
  */
 export function isOfficialName(nome) {
   const name = plain(nome);
@@ -61,8 +61,8 @@ export function isOfficialName(nome) {
 }
 
 /**
- * The key shops in the «Negozi» list from the first opening, even right after a reset (Cala,
- * 04/12/2026): the stores of a publisher, with the site's ids and names. Shaped as a page,
+ * The key shops in the «Negozi» list from the first opening, even right after a reset (decided
+ * on 04/12/2026): the stores of a publisher, with the site's ids and names. Shaped as a page,
  * they are kept like the shops of a page read (`newShops`), and only if missing.
  */
 export const STARTING_SHOPS = {

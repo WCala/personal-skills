@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Skill di WCala",
   "maintainer": "WCala",
-  "generatedAt": "2026-12-21T22:10:49.550Z",
+  "generatedAt": "2026-12-22T14:49:39.625Z",
   "skills": [
     {
       "id": "blocco-note",
@@ -50,7 +50,7 @@
     {
       "id": "lista-desideri",
       "name": "Lista desideri",
-      "version": "1.2.7",
+      "version": "1.2.8",
       "minAppVersion": "0.1.7",
       "resetDataBelow": "1.2.0",
       "description": "I giochi che vuoi comprare, con la chiave più conveniente che si attiva nel tuo paese.",
@@ -166,13 +166,13 @@
         },
         {
           "path": "aggiorna.js",
-          "sha256": "abed038e14935ee31ba23ad542e2aa42037703bb91548fa9c2e004f5e9134b6f",
-          "size": 10106
+          "sha256": "979f99bc1442283b398d47106ec23690fd69bc03f4a7c55b377774bb9617010a",
+          "size": 10100
         },
         {
           "path": "aks.js",
-          "sha256": "9a0338531516cbae47fbbff14447d21256e31198a4b9209bea98eaa29daaddbb",
-          "size": 23932
+          "sha256": "34d28a44f86b842d0e949a4402c1a6db4f9d33052464fb53194f8b5b696a079d",
+          "size": 23936
         },
         {
           "path": "annulla.js",
@@ -181,8 +181,8 @@
         },
         {
           "path": "app.js",
-          "sha256": "f6f530b8f3908d87749cbbef31edaf6d1e1c1136f7b5c0edf52e53ff3fbf0022",
-          "size": 146583
+          "sha256": "ab68c606161afa6264b1664def9cb9129a16b3564646495c350d40d11662dc30",
+          "size": 146615
         },
         {
           "path": "avvisi.js",
@@ -201,8 +201,8 @@
         },
         {
           "path": "contrasto.js",
-          "sha256": "f439482760be4d8494e09643ab2cad1dd4e393dc04da81f5e015ea82c5f8b4bd",
-          "size": 2173
+          "sha256": "c25bac371abf24a40c3a51056f925bb56673970654baba1980934054aa4ee7fe",
+          "size": 2148
         },
         {
           "path": "copertine.js",
@@ -211,8 +211,8 @@
         },
         {
           "path": "costo.js",
-          "sha256": "1fba8ed8f51ae4de3c06926990bfe67d0e769d8e806425f205b491647b778c93",
-          "size": 3278
+          "sha256": "f7b4dfbf2fcdfde61309178667c4b6b389549fd35b53d5194be40aff446e758b",
+          "size": 3300
         },
         {
           "path": "edizioni.js",
@@ -241,8 +241,8 @@
         },
         {
           "path": "gesti.js",
-          "sha256": "2fac0a8356fea1c01494a197350fff85f20abce67f04a491d3f3cba7e5fc8065",
-          "size": 6258
+          "sha256": "7fd67c673cc2fdc61eed56a37173dc4212887232fdb1460a5a951bdd8e8107b2",
+          "size": 6235
         },
         {
           "path": "gettoni.js",
@@ -261,13 +261,13 @@
         },
         {
           "path": "manifest.json",
-          "sha256": "b3319e86f090f911d39945018dfab598387b985bf909d1adbae7edc46f192362",
+          "sha256": "09119c95ab51e150d6516787e46217860fb5e847753960585f5aece6f42c3f2c",
           "size": 1989
         },
         {
           "path": "negozi.js",
-          "sha256": "b8a4e78252e46da5ac343abd1ae2606d9d803d89e4a373be4c9a5cd7dc47113c",
-          "size": 10909
+          "sha256": "a7d71b87af10cced17a8e50e9f4b0fd7b07100dd454223ce4999d6ac13285881",
+          "size": 10919
         },
         {
           "path": "occasioni.js",
@@ -286,8 +286,8 @@
         },
         {
           "path": "regioni.js",
-          "sha256": "f3f7d41d8881178d547ece36c692848f53b9fac8185e388fec1dacb5c805a546",
-          "size": 11651
+          "sha256": "8e9285dc4bdaeea767a155118d998c39613be6fe995f9a80b1565708aa0668a7",
+          "size": 11622
         },
         {
           "path": "saved.js",
@@ -301,8 +301,8 @@
         },
         {
           "path": "style.css",
-          "sha256": "f30c090a4c9042f49863b993955ac5443b305c63ad3ad49dd9fb79549322170f",
-          "size": 29647
+          "sha256": "5471eed1dd579dea28151ee695ee5b34da9c46046023ccf46d85d555ab903d75",
+          "size": 29569
         },
         {
           "path": "tipi.js",
@@ -311,8 +311,8 @@
         },
         {
           "path": "titolo.js",
-          "sha256": "e48b3b071ebe5a1c648bc5c8afb1f6693e92cabc21ddc2621e308095b25ef006",
-          "size": 749
+          "sha256": "49954f1e7c4305703713f8594d0b4980cbd6baf3aad9a1aaf76e8d7ac88436f0",
+          "size": 754
         }
       ]
     }

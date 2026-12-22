@@ -8,15 +8,15 @@
 import { documentoDesiderio, giocoDaDocumento, leggiProdotto, sceltaDi, tipiDellaVoce } from "./aks.js";
 
 /**
- * Whether a failed request to www stops the round (SPEC 1.2.5, decision 13): any error of the
- * site or the network, except a page that is gone (`soloQuestaPagina`) and the app's own pace
- * (`code: "rate"`).
+ * Whether a failed request to www stops the round, so as not to insist on a site that is not
+ * answering: any error of the site or the network, except a page that is gone
+ * (`soloQuestaPagina`) and the app's own pace (`code: "rate"`).
  */
 const stopsRound = (error) => !error?.soloQuestaPagina && error?.code !== "rate";
 
 /**
- * Prices read from the site less than this long ago are not asked again by hand (SPEC 1.2.5,
- * decision 14).
+ * Prices read from the site less than this long ago are not asked again by hand: a second
+ * request so soon would bring nothing new.
  */
 export const JUST_READ_MS = 60_000;
 
@@ -114,8 +114,8 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
             },
           });
         } catch (errore) {
-          // A refresh by hand stops the round only if the request failed (decision 13); what
-          // comes after (reading, saving) is not the site's fault.
+          // A refresh by hand stops the round only if the request failed; what comes
+          // after (reading, saving) is not the site's fault.
           if (!fromRound && stopsRound(errore)) fermo = true;
           throw errore;
         }
@@ -144,16 +144,16 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     aggiornaPagina,
     /**
      * A request to www made outside the updater (sheet, chip) failed: if it is the
-     * site's or the network's fault the round stops, as when a page of the round fails
-     * (SPEC 1.2.5, decision 13). Not for a page that is gone, nor for the app's own pace.
+     * site's or the network's fault the round stops, as when a page of the round fails.
+     * Not for a page that is gone, nor for the app's own pace.
      */
     requestFailed(error) {
       if (stopsRound(error)) fermo = true;
     },
     /**
      * The text of a page whose update is queued or on its way, for who needs the same page (the
-     * sheet, SPEC 1.2.5 decision 7): a promise of the text, `undefined` if the update ends without
-     * it; `null` when no update has the page. The page passes among those the user waits for on
+     * sheet), so it is not asked twice: a promise of the text, `undefined` if the update ends
+     * without it; `null` when no update has the page. The page passes among those the user waits for on
      * screen as long as somebody waits for it (`wanted()`); when nobody does any more it goes back
      * to its class before leaving. `onDepart()`: called when the request leaves (at once if it
      * has already left).
@@ -193,13 +193,13 @@ export function creaAggiornatore({ voci, scarica, salva, contesto, letta = async
     /**
      * Whether a refresh asked by hand (the row's «Aggiorna», the swipe to the left) would add
      * something for this page: no update has it, or its update still waits in the round. Not when
-     * it is asked by hand already, awaited by the user on screen, or on its way (SPEC 1.2.5,
-     * decision 5 bis).
+     * it is asked by hand already, awaited by the user on screen, or on its way: a second
+     * request would bring the same prices.
      */
     refreshable: canRefresh,
     /**
-     * What a refresh by hand of a row asks (SPEC 1.2.5, decisions 5 bis and 14): the pages not just
-     * read, when every one of them is refreshable. Else none, and `blocked` says why: `"updated"`
+     * What a refresh by hand of a row asks: the pages not just read, when every one of them
+     * is refreshable. Else none, and `blocked` says why: `"updated"`
      * (all just read) or `"updating"` (one is already by hand, awaited by the sheet or on its way).
      */
     rowRefresh(pagine) {

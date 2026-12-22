@@ -1,6 +1,6 @@
 // The text on the solid background of the «Altre piattaforme» chips: the background is the
 // exact accent colour, the text is whichever of `--gp-accent-ink` and the skill's ink
-// contrasts more (WCAG 2.x ratio). Pure functions only, no DOM (SPEC 1.2.2, decision 1).
+// contrasts more (WCAG 2.x ratio). Pure functions only, no DOM.
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 

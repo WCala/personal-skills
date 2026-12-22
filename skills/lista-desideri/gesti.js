@@ -13,11 +13,11 @@ export const MARGINE_MS = 50;
 
 // A row that waits on the archive (a removal) moves at most this long: past it the list is drawn
 // and gestures start again even if the archive does not answer. Measured on the emulator on
-// 10/12/2026: what a removal asks of the archive takes 13–17 ms (SPEC 1.2.4, «Limiti»).
+// 10/12/2026: what a removal asks of the archive takes 13–17 ms.
 export const ARCHIVIO_MS = 2000;
 
-// A gesture that hears nothing from its pointer for this long is cancelled: its release was lost
-// (SPEC 1.2.5, decision 3). A held title waits longer, because a hold is for reading. A mouse has
+// A gesture that hears nothing from its pointer for this long is cancelled: its release was lost,
+// and the list waits for it. A held title waits longer, because a hold is for reading. A mouse has
 // no limit: its release always reaches the page.
 export const IDLE_MS = 5000;
 export const HOLD_IDLE_MS = 30_000;

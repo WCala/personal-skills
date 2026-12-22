@@ -51,7 +51,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Ricerca (SPEC-004): in the list the bar stays at the bottom of the frame, inside the safe
    areas, with «Torna alla ricerca» above the field. In the sheet it is hidden (below). The band
-   is transparent (decision 5): only the field and the buttons show, each filled as everywhere,
+   is transparent: only the field and the buttons show, each filled as everywhere,
    with a light shadow over the rows behind; a touch between them goes to the row it sees. */
 body[data-vista="lista"] form#cerca {
   position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
@@ -67,7 +67,7 @@ body[data-vista="lista"] form#cerca :is(input, button) {
 }
 #torna-ricerca { order: -1; align-self: flex-start; margin: 0; padding: 0.45rem 1rem; font-size: 0.9375rem; }
 /* On Android the keyboard covers the bottom of the frame, and the frame does not get shorter:
-   while the field has the focus the bar is at the top (decision 2). */
+   while the field has the focus the bar is at the top. */
 body.barra-in-alto[data-vista="lista"] form#cerca {
   top: 0; bottom: auto;
   padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px;
@@ -237,8 +237,8 @@ body[data-vista="scheda"] #cerca { display: none; }
    title's line, and a tap there would miss the row. Only its buttons take the pointer. */
 .prezzo-riga { text-align: right; min-width: 7.5rem; padding-top: 0.55rem; pointer-events: none; }
 .prezzo-riga button { pointer-events: auto; }
-/* A title that does not fit beside the prices has a line of its own (`sotto`, misuraTitoli; Cala,
-   09/12/2026): the prices start under it, past the row's padding and the title's line (.gioco,
+/* A title that does not fit beside the prices has a line of its own (`sotto`, misuraTitoli;
+   decided on 09/12/2026): the prices start under it, past the row's padding and the title's line (.gioco,
    .gioco strong), so the first price stands next to the edition. */
 .voce.sotto .prezzo-riga { padding-top: 0; margin-top: calc(0.7rem + 1.0625rem * 1.25); }
 /* The small lines under a price wrap, so the column is as wide as its prices only. */
@@ -288,7 +288,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 .azioni-riga { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; margin-top: 0.1rem; }
 .piede .quieto { margin: 0; min-height: 44px; text-align: center; }
 /* Sotto il nome del gioco: chi fa convenire un prezzo, per esteso. */
-/* On the right, and its wrapped lines fill from the right edge (SPEC 1.2.5, decision 10). */
+/* On the right, and its wrapped lines fill from the right edge. */
 .etichette { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0.3rem 0.6rem; text-align: end; padding: 0 0 0.35rem 0.25rem; font-size: 0.875rem; color: var(--grigio); }
 .etichette .etichetta { margin-left: 0; }
 .filtro { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; }
@@ -319,7 +319,7 @@ body[data-vista="scheda"] #cerca { display: none; }
   animation: gira 0.9s linear infinite;
 }
 @keyframes gira { to { transform: rotate(1turn); } }
-/* With reduced motion the sign stays still (SPEC 3a). */
+/* With reduced motion the sign stays still. */
 @media (prefers-reduced-motion: reduce) { .simbolo { animation: none; } }
 /* «Altre piattaforme», under the cover. A pressed chip (queued, or being read): the accent
    fills it inside a white gap and a 2.5px ring, with the text that stands out most on it
@@ -358,7 +358,7 @@ body[data-vista="scheda"] #cerca { display: none; }
 }
 
 /* In the list, the prices of a game on more platforms: stacked where the price is, the lowest
-   first and bigger, each a button that opens its platform (Cala, 09/12/2026). */
+   first and bigger, each a button that opens its platform (decided on 09/12/2026). */
 .cifra-riga { display: flex; justify-content: flex-end; white-space: nowrap; }
 .valore { display: inline-flex; align-items: baseline; gap: 0.15rem 0.45rem; }
 /* The button reaches a little past the column on both sides, so its text stays where a price
@@ -410,7 +410,7 @@ body[data-vista="scheda"] #cerca { display: none; }
    The row slides over a track of the accent's tint; the uncovered side shows its sign. */
 .corpo-lista { position: relative; }
 /* While a row is moved aside, leaving or coming back, what passes the edge is cut: no sideways
-   scrolling at 360 px (SPEC 1.2.4, decision 14). A class set by the gesture, not :has(), which
+   scrolling at 360 px. A class set by the gesture, not :has(), which
    WebView 101–104 lack; at rest nothing is cut, so focus rings at the edges stay whole. */
 .corpo-lista.taglia-lato { overflow-x: clip; }
 .swipe .voce { touch-action: pan-y; -webkit-user-select: none; user-select: none; }

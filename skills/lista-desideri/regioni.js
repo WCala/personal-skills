@@ -3,18 +3,17 @@
 //
 // The region labels are the names the site shows next to every offer (`filter_name`). The
 // site explains each with a sentence but never lists the countries: which countries are
-// «Europe» is decided here. The rules cover only the words of the 65 labels seen on the site
-// (docs/lista-desideri-analisi.md in the work repository); a label with any other word is
-// never taken as usable: «regione non chiara». «GLOBAL» in the label holds for every country
-// (Cala, 09/12/2026); a disc is bought, not activated (`amazonCountry`).
+// «Europe» is decided here. The rules cover only the words of the 65 labels seen on the site;
+// a label with any other word is never taken as usable: «regione non chiara». «GLOBAL» in the label holds for every country
+// (decided on 09/12/2026); a disc is bought, not activated (`amazonCountry`).
 
 import { joinWords } from "./formato.js";
 
 /** I 27 paesi dell'Unione europea. */
 const UE = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
-// «EU», «EUROPE» and «EMEA» surely activate only in the 27 countries of the Union (Cala, 08/12/2026,
-// replacing the decision of 04/12/2026 that counted the United Kingdom too). The other European
-// countries, the United Kingdom included, stay unknown.
+// «EU», «EUROPE» and «EMEA» surely activate only in the 27 countries of the Union (decided on
+// 08/12/2026, replacing the decision of 04/12/2026 that counted the United Kingdom too). The other
+// European countries, the United Kingdom included, stay unknown.
 const EUROPE_SURE = UE;
 /** Gli altri paesi europei: per loro «Europa» resta da verificare. */
 const EUROPA_ALTRI = "AD AL BA BY CH FO GB GG GI IM IS JE LI MC MD ME MK NO RS SM TR UA VA XK".split(" ");
@@ -129,7 +128,7 @@ export function paeseDelNegozio(nome) {
  * publisher's own (`firstParty`, or `ufficiale`) and its name ends with a country: that
  * country, or for a key shop the 27 of the Union with «EU» («Ubisoft Store EU»; an official
  * store with «EU» is read by its label, as before). `null` for any other offer. The store
- * says where one can buy; the label, where the key activates (Cala, 04/12/2026).
+ * says where one can buy; the label, where the key activates (decided on 04/12/2026).
  */
 export function soldIn(offerta) {
   if (!offerta.ufficiale && !offerta.firstParty) return null;
@@ -161,12 +160,12 @@ const negatedInBrackets = (label) => (label.match(/\([^)]*\)/g) ?? []).some((par
  *   only from the rule above, for a store tied to another country.
  * - «GLOBAL» as a word of the label holds for every country, after the two rules above and
  *   before all the others: whatever the activation, whatever other word or region is next
- *   to it, a negation too, in brackets or not (Cala, 09/12/2026). It holds also when it comes
+ *   to it, a negation too, in brackets or not (decided on 09/12/2026). It holds also when it comes
  *   from the site's sentence, for a label with no region.
  * - Otherwise the label, read by parts; the text in brackets explains the region before it
- *   and does not count, but a negation in it makes the label not clear (Cala, 04/12/2026).
+ *   and does not count, but a negation in it makes the label not clear (decided on 04/12/2026).
  *   With no region in the label, the site's sentence is read, for the same region words. More than one region: "si" if all of them hold, "no" if all of them are
- *   known and none holds («USA/UK» for Italy), otherwise not clear (Cala, 04/12/2026).
+ *   known and none holds («USA/UK» for Italy), otherwise not clear (decided on 04/12/2026).
  */
 export function statoOfferta(offerta, paese) {
   const sold = soldIn(offerta);
