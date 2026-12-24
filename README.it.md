@@ -548,9 +548,10 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
   gli elenchi della skill insieme. Un elemento che non passa rifiuta tutta la chiamata, e non
   cambia nulla. Chiamala all'avvio e ogni volta che l'elenco cambia: un elenco uguale a quello
   salvato non scrive nulla.
-- Il valore è una mappa dall'id dell'elemento a `"yes"` o `"no"`; un elemento senza segno non
-  c'è. `set(id, mappa)` scrive la mappa intera: ogni chiave deve essere un elemento
-  dell'elenco che non è `readOnly`.
+- Il valore è una mappa dall'id dell'elemento a `"yes"` o `"no"`; un elemento senza segno
+  non c'è. `set(id, mappa)` scrive i segni di tutti gli elementi dell'elenco: uno che manca
+  nella mappa perde il segno. Ogni chiave deve essere un elemento dell'elenco che non è
+  `readOnly`.
 - Una scrittura che lascerebbe un gruppo con meno di `min` elementi non segnati "no" è
   rifiutata («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), dalle
   Impostazioni dell'app come dalla skill. Un elemento `readOnly` non si segna mai, quindi
@@ -558,10 +559,18 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 - Che cosa vogliono dire sì e no lo decide la skill: dillo nella `note` del gruppo.
 - L'elenco si salva con i dati della skill, in un secondo documento di `_impostazioni`
   (`opzioni`): si sincronizza ed entra nel backup, così un dispositivo su cui la skill non è
-  mai stata aperta lo mostra subito. La skill non può rileggerlo: è lei che lo fornisce. I
-  segni di elementi che non sono nell'elenco non vengono restituiti, ma restano salvati finché
-  i segni non si riscrivono: se per errore fornisci un elenco più corto, i segni dell'utente
-  tornano con quello intero.
+  mai stata aperta lo mostra subito. La skill non può rileggerlo: è lei che lo fornisce.
+- I segni di elementi che non sono nell'elenco, o che sono `readOnly`, non vengono
+  restituiti, ma restano salvati, e una scrittura non li tocca: se per errore fornisci un
+  elenco più corto, i segni dell'utente tornano con quello intero. Per un'impostazione si
+  salvano al massimo 500 segni: oltre, cadono per primi quelli non restituiti.
+- Un'app fino alla 0.1.7 toglie i segni non restituiti alla prima scrittura dei segni: una
+  skill che toglie un gruppo, ne cambia l'`id` o rende `readOnly` un elemento chiede una
+  versione successiva con `minAppVersion`.
+- In una skill già pubblicata non aggiungere né alzare un `min`, non spostare elementi in un
+  altro gruppo e non sostituire gli elementi di un gruppo che ha un `min`: i segni salvati
+  potrebbero lasciare il gruppo sotto il minimo, e allora nessun segno di quell'impostazione
+  viene restituito.
 - L'app ricontrolla elenco e segni a ogni lettura: ciò che non passa resta fuori.
 - Un'app prima della 0.1.4 non conosce `marks` e lascia tutta la skill fuori dal suo catalogo
   (la versione che ha installato resta).
