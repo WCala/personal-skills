@@ -548,7 +548,7 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 - What yes and no mean is the skill's business: say it in the group's `note`.
 - The list is saved with the skill's data, in a second document of `_impostazioni`
   (`opzioni`): it syncs and is in the backup, so a device where the skill was never opened
-  shows it at once. The skill cannot read it back: it is the one that gives it.
+  shows it at once. `settings.get` does not return it: the skill is the one that gives it.
 - The marks of elements that are not in the list, or are `readOnly`, are not returned, but
   they stay saved, and a write does not touch them: give a shorter list by mistake, and the
   user's marks come back with the full one. At most 500 marks are saved for a setting:

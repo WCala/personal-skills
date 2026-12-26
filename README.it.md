@@ -559,7 +559,8 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 - Che cosa vogliono dire sì e no lo decide la skill: dillo nella `note` del gruppo.
 - L'elenco si salva con i dati della skill, in un secondo documento di `_impostazioni`
   (`opzioni`): si sincronizza ed entra nel backup, così un dispositivo su cui la skill non è
-  mai stata aperta lo mostra subito. La skill non può rileggerlo: è lei che lo fornisce.
+  mai stata aperta lo mostra subito. `settings.get` non lo restituisce: è la skill che lo
+  fornisce.
 - I segni di elementi che non sono nell'elenco, o che sono `readOnly`, non vengono
   restituiti, ma restano salvati, e una scrittura non li tocca: se per errore fornisci un
   elenco più corto, i segni dell'utente tornano con quello intero. Per un'impostazione si
