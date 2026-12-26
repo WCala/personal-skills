@@ -539,8 +539,8 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
   nothing changes. Call it at start and whenever the list changes: a list equal to the saved
   one writes nothing.
 - The value is a map from element id to `"yes"` or `"no"`; an element without a mark is not
-  in it. `set(id, map)` writes the whole map: every key must be an element of the list that
-  is not `readOnly`.
+  in it. `set(id, map)` writes the marks of all the elements in the list: one left out of
+  the map loses its mark. Every key must be an element of the list that is not `readOnly`.
 - A write that would leave a group with fewer than `min` elements not marked "no" is refused
   («Impostazione …: in «…» deve restare almeno 1 elemento non escluso»), from the app's
   Settings and from the skill alike. A `readOnly` element is never marked, so it counts among
@@ -548,9 +548,17 @@ await personal.settings.set("stores", { ...stores, "store-a": "yes" });
 - What yes and no mean is the skill's business: say it in the group's `note`.
 - The list is saved with the skill's data, in a second document of `_impostazioni`
   (`opzioni`): it syncs and is in the backup, so a device where the skill was never opened
-  shows it at once. The skill cannot read it back: it is the one that gives it. The marks of
-  elements not in the list are not returned, but they stay saved until the marks are written
-  again: give a shorter list by mistake, and the user's marks come back with the full one.
+  shows it at once. `settings.get` does not return it: the skill is the one that gives it.
+- The marks of elements that are not in the list, or are `readOnly`, are not returned, but
+  they stay saved, and a write does not touch them: give a shorter list by mistake, and the
+  user's marks come back with the full one. At most 500 marks are saved for a setting:
+  beyond that, those not returned go first.
+- An app up to 0.1.7 drops the marks that are not returned at the next write of the marks: a
+  skill that removes a group, changes its `id` or makes an element `readOnly` asks for a
+  later version with `minAppVersion`.
+- In a published skill do not add or raise a `min`, do not move elements to another group,
+  and do not replace the elements of a group that has a `min`: the saved marks could leave
+  the group under its minimum, and then no mark of that setting is returned.
 - The app checks list and marks again at every reading: what does not pass is left out.
 - An app before 0.1.4 does not know `marks` and leaves the whole skill out of its catalog
   (the version it has installed stays).
